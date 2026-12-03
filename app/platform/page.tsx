@@ -1,0 +1,89 @@
+"use client";
+import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import { Activity, ArrowDownToLine, Building2, Check, ChevronRight, CircleDollarSign, CreditCard, LoaderCircle, LogOut, Plus, RefreshCw, ShieldCheck, Store, Users, X } from "lucide-react";
+import { getSupabaseBrowserClient } from "@/lib/supabase/client";
+
+type Plan={id:string;code:string;name:string;description:string;price_paise:number;billing_interval:string;limits:Record<string,number>;features:string[];is_active:boolean;created_at:string};
+type Restaurant={id:string;name:string;slug:string;status:string;created_at:string;primary_owner_user_id:string|null};
+type Subscription={id:string;restaurant_id:string;status:string;starts_at:string;current_period_end:string|null;plan_id:string;subscription_plans?:{name:string;price_paise:number;billing_interval:string}|null};
+type Audit={id:number;action:string;target_type:string;target_id:string|null;created_at:string;metadata:Record<string,unknown>};
+const money=(paise:number)=>new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR",maximumFractionDigits:0}).format((paise||0)/100);
+const date=(value:string|null)=>value?new Date(value).toLocaleDateString("en-IN",{day:"2-digit",month:"short",year:"numeric"}):"—";
+const emptyForm={id:"",code:"",name:"",description:"",price:"0",interval:"monthly",maxTables:"10",maxBranches:"1",maxEmployees:"5",maxMenuItems:"50",features:"digital_menu, qr_nfc, kitchen_display, guest_order_tracking, counter_pos",active:true};
+
+export default function PlatformPage(){
+ const router=useRouter();
+ const [admin,setAdmin]=useState(false);const [loading,setLoading]=useState(true);const [saving,setSaving]=useState(false);
+ const [error,setError]=useState("");const [notice,setNotice]=useState("");
+ const [plans,setPlans]=useState<Plan[]>([]);const [restaurants,setRestaurants]=useState<Restaurant[]>([]);const [subscriptions,setSubscriptions]=useState<Subscription[]>([]);const [audit,setAudit]=useState<Audit[]>([]);
+ const [query,setQuery]=useState("");const [form,setForm]=useState(emptyForm);const [editor,setEditor]=useState(false);
+ const load=useCallback(async()=>{
+  const supabase=getSupabaseBrowserClient();if(!supabase){router.replace("/login");return;}
+  setLoading(true);setError("");
+  const {data:session}=await supabase.auth.getSession();if(!session.session){router.replace("/login");return;}
+  const {data:ctx,error:ctxError}=await supabase.rpc("get_my_tapmenu_context");
+  if(ctxError){setError(ctxError.message);setLoading(false);return;}
+  const context=(ctx??{}) as {disabled?:boolean;is_platform_admin?:boolean};
+  if(context.disabled||!context.is_platform_admin){router.replace("/");return;}
+  setAdmin(true);
+  const [planRes,restaurantRes,subscriptionRes,auditRes]=await Promise.all([
+   supabase.from("subscription_plans").select("*").order("created_at",{ascending:false}),
+   supabase.from("restaurants").select("id,name,slug,status,created_at,primary_owner_user_id").order("created_at",{ascending:false}),
+   supabase.from("subscriptions").select("id,restaurant_id,status,starts_at,current_period_end,plan_id,subscription_plans(name,price_paise,billing_interval)").order("created_at",{ascending:false}),
+   supabase.from("platform_audit_logs").select("id,action,target_type,target_id,created_at,metadata").order("created_at",{ascending:false}).limit(8)
+  ]);
+  const failed=planRes.error||restaurantRes.error||subscriptionRes.error||auditRes.error;
+  if(failed){setError(failed.message);setLoading(false);return;}
+  setPlans((planRes.data??[]) as unknown as Plan[]);setRestaurants((restaurantRes.data??[]) as Restaurant[]);
+  setSubscriptions((subscriptionRes.data??[]) as unknown as Subscription[]);setAudit((auditRes.data??[]) as Audit[]);
+  setLoading(false);
+ },[router]);
+ useEffect(()=>{void load();},[load]);
+ const activeSubs=subscriptions.filter(s=>s.status==="active"&&(!s.current_period_end||new Date(s.current_period_end)>new Date()));
+ const mrr=activeSubs.reduce((sum,s)=>sum+(s.subscription_plans?.billing_interval==="yearly"?s.subscription_plans.price_paise/12:s.subscription_plans?.price_paise??0),0);
+ const filtered=useMemo(()=>restaurants.filter(r=>(r.name+" "+r.slug+" "+r.status).toLowerCase().includes(query.toLowerCase())),[restaurants,query]);
+ function editPlan(plan?:Plan){if(!plan){setForm(emptyForm);}else{setForm({id:plan.id,code:plan.code,name:plan.name,description:plan.description,price:String(plan.price_paise/100),interval:plan.billing_interval,maxTables:String(plan.limits.maxTables??0),maxBranches:String(plan.limits.maxBranches??0),maxEmployees:String(plan.limits.maxEmployees??0),maxMenuItems:String(plan.limits.maxMenuItems??0),features:plan.features.join(", "),active:plan.is_active});}setEditor(true);}
+ async function savePlan(e:FormEvent){e.preventDefault();const supabase=getSupabaseBrowserClient();if(!supabase||!admin)return;setSaving(true);setError("");setNotice("");
+  const limits={maxTables:Math.max(0,Number(form.maxTables)||0),maxBranches:Math.max(0,Number(form.maxBranches)||0),maxEmployees:Math.max(0,Number(form.maxEmployees)||0),maxMenuItems:Math.max(0,Number(form.maxMenuItems)||0)};
+  const features=form.features.split(",").map(x=>x.trim()).filter(Boolean);
+  const {error:saveError}=await supabase.rpc("platform_upsert_plan",{p_id:form.id||null,p_code:form.code.trim().toLowerCase(),p_name:form.name.trim(),p_description:form.description.trim(),p_price_paise:Math.round(Number(form.price||0)*100),p_interval:form.interval,p_limits:limits,p_features:features,p_is_active:form.active});
+  setSaving(false);if(saveError){setError(saveError.message);return;}setNotice("Subscription plan saved. Changes are recorded in the platform audit log.");setEditor(false);await load();
+ }
+ if(loading)return <main className="auth-loading"><div className="auth-loading-mark">t.</div><span>Opening TapMenu Control Centre…</span></main>;
+ return <main className="saas-page"><header className="saas-topbar"><div className="saas-brand"><span className="saas-brand-mark">t.</span>tapmenu<span className="period">.</span><span style={{fontSize:8,letterSpacing:1.2,color:"#d9b5c0",marginLeft:5}}>CONTROL CENTRE</span></div><div className="saas-top-actions"><button onClick={()=>void load()}><RefreshCw size={13}/> Refresh</button><button onClick={async()=>{await getSupabaseBrowserClient()?.auth.signOut();router.replace("/login");}}><LogOut size={13}/> Sign out</button></div></header>
+ <div className="saas-wrap"><div className="saas-eyebrow">PLATFORM OPERATIONS / SUPER ADMIN</div><h1 className="saas-title">Your SaaS business, <span style={{color:"#a62d49"}}>at a glance.</span></h1><p className="saas-subtitle">Manage restaurant tenants, subscription catalogue and platform activity from one secure console.</p>
+ {error&&<div className="saas-alert error">{error}</div>}{notice&&<div className="saas-alert success">{notice}</div>}
+ <div className="platform-kpis">
+  <article className="platform-kpi"><span>TOTAL RESTAURANTS</span><strong>{restaurants.length}</strong><small>Registered tenant workspaces</small></article>
+  <article className="platform-kpi"><span>ACTIVE SUBSCRIPTIONS</span><strong>{activeSubs.length}</strong><small>Paid subscriptions in good standing</small></article>
+  <article className="platform-kpi"><span>MONTHLY RECURRING REVENUE</span><strong>{money(mrr)}</strong><small>Annual plans normalised monthly</small></article>
+  <article className="platform-kpi"><span>LIVE PLANS</span><strong>{plans.filter(p=>p.is_active).length}</strong><small>Publicly available plan options</small></article>
+ </div>
+ <div className="platform-grid">
+  <section className="platform-panel"><div className="platform-panel-head"><div><h2><Building2 size={16} style={{verticalAlign:"-3px",marginRight:7}}/>Restaurant tenants</h2><p>Every restaurant account registered on TapMenu</p></div><span className="saas-pill">{restaurants.length} tenants</span></div>
+   <input aria-label="Search restaurants" placeholder="Search restaurant or status…" value={query} onChange={e=>setQuery(e.target.value)} style={{width:"100%",height:36,border:"1px solid #eee5e8",borderRadius:8,padding:"0 10px",fontSize:10,marginBottom:12}}/>
+   <div className="platform-table-wrap"><table className="platform-table"><thead><tr><th>RESTAURANT</th><th>STATUS</th><th>JOINED</th><th>SUBSCRIPTION</th></tr></thead><tbody>{filtered.map(r=>{const s=subscriptions.find(x=>x.restaurant_id===r.id);return <tr key={r.id}><td><strong>{r.name}</strong><small>/{r.slug}</small></td><td><span className={"saas-pill "+(r.status==="active"?"active":"")}>{r.status}</span></td><td>{date(r.created_at)}</td><td>{s?<><strong>{s.subscription_plans?.name??"Plan"}</strong><small>{s.status} · until {date(s.current_period_end)}</small></>:"—"}</td></tr>})}</tbody></table>{filtered.length===0&&<div className="saas-empty">No restaurant tenants yet. New customers will appear here after signup.</div>}</div>
+  </section>
+  <section className="platform-panel"><div className="platform-panel-head"><div><h2><CreditCard size={16} style={{verticalAlign:"-3px",marginRight:7}}/>Subscription catalogue</h2><p>Control monthly and yearly pricing and product limits</p></div><button className="saas-button" onClick={()=>editPlan()}><Plus size={14}/> New plan</button></div>
+   <div style={{display:"grid",gap:9}}>{plans.map(p=><article key={p.id} style={{border:"1px solid #f0e8eb",borderRadius:11,padding:12,display:"flex",justifyContent:"space-between",gap:10,alignItems:"center"}}><div><strong style={{fontSize:11}}>{p.name}</strong><div style={{fontSize:9,color:"#95878d",marginTop:3}}>{p.code} · {p.billing_interval} · {p.is_active?"Visible":"Hidden"}</div><div style={{font:"800 17px Manrope",marginTop:5}}>{money(p.price_paise)} <small style={{font:"500 9px 'DM Sans'",color:"#988b90"}}>/{p.billing_interval}</small></div></div><button className="saas-button secondary" onClick={()=>editPlan(p)}>Edit</button></article>)}</div>
+   <p className="saas-note" style={{marginTop:13}}>Prices are stored in paise. Editing a plan changes its catalogue terms; existing subscription records retain their current plan link.</p>
+  </section>
+ </div>
+ <section className="platform-panel" style={{marginTop:16}}><div className="platform-panel-head"><div><h2><Activity size={16} style={{verticalAlign:"-3px",marginRight:7}}/>Platform audit trail</h2><p>Recent administrative and onboarding events</p></div><ShieldCheck size={19} color="#9b3150"/></div>
+  {audit.length===0?<div className="saas-empty">No platform events recorded yet.</div>:<div className="platform-table-wrap"><table className="platform-table"><thead><tr><th>EVENT</th><th>OBJECT</th><th>REFERENCE</th><th>WHEN</th></tr></thead><tbody>{audit.map(a=><tr key={a.id}><td><strong>{a.action.replaceAll("."," · ")}</strong></td><td>{a.target_type}</td><td>{a.target_id??"—"}</td><td>{date(a.created_at)}</td></tr>)}</tbody></table></div>}
+ </section>
+ <p className="saas-note" style={{marginTop:14}}>Payment collection is not yet connected. MRR is calculated only from subscription records marked active; do not treat trial accounts as paid revenue.</p>
+ </div>
+ {editor&&<div style={{position:"fixed",inset:0,zIndex:40,background:"#160c11aa",display:"grid",placeItems:"center",padding:14}}><section className="platform-panel" style={{width:"min(560px,100%)",maxHeight:"92vh",overflow:"auto",boxShadow:"0 25px 80px #0004"}}><div className="platform-panel-head"><div><span className="saas-eyebrow">PLAN CONFIGURATION</span><h2 style={{marginTop:5}}>{form.id?"Edit subscription plan":"Create subscription plan"}</h2></div><button className="saas-button secondary" onClick={()=>setEditor(false)}><X size={15}/></button></div>
+  <form className="saas-form" onSubmit={savePlan}><div className="saas-form-row"><label>Plan code<input required pattern="[a-zA-Z0-9_-]{2,40}" value={form.code} onChange={e=>setForm({...form,code:e.target.value})} placeholder="starter-monthly"/></label><label>Display name<input required minLength={2} value={form.name} onChange={e=>setForm({...form,name:e.target.value})} placeholder="Starter"/></label></div>
+  <label>Description<textarea value={form.description} onChange={e=>setForm({...form,description:e.target.value})} placeholder="What this plan includes"/></label>
+  <div className="saas-form-row"><label>Price (INR)<input required type="number" min="0" step="1" value={form.price} onChange={e=>setForm({...form,price:e.target.value})}/></label><label>Billing interval<select value={form.interval} onChange={e=>setForm({...form,interval:e.target.value})}><option value="monthly">Monthly</option><option value="yearly">Yearly</option><option value="quarterly">Quarterly</option><option value="custom">Custom</option></select></label></div>
+  <div className="saas-form-row"><label>Max tables<input type="number" min="0" value={form.maxTables} onChange={e=>setForm({...form,maxTables:e.target.value})}/></label><label>Max branches<input type="number" min="0" value={form.maxBranches} onChange={e=>setForm({...form,maxBranches:e.target.value})}/></label></div>
+  <div className="saas-form-row"><label>Max employees<input type="number" min="0" value={form.maxEmployees} onChange={e=>setForm({...form,maxEmployees:e.target.value})}/></label><label>Max menu items<input type="number" min="0" value={form.maxMenuItems} onChange={e=>setForm({...form,maxMenuItems:e.target.value})}/></label></div>
+  <label>Feature keys (comma separated)<input value={form.features} onChange={e=>setForm({...form,features:e.target.value})}/></label>
+  <label style={{display:"flex",alignItems:"center",gap:8}}><input type="checkbox" checked={form.active} onChange={e=>setForm({...form,active:e.target.checked})} style={{width:15,height:15}}/> Show this plan publicly</label>
+  <div className="saas-form-actions"><button className="saas-button" disabled={saving}>{saving?<><LoaderCircle size={14}/> Saving…</>:<><Check size={14}/> Save plan</>}</button><button type="button" className="saas-button secondary" onClick={()=>setEditor(false)}>Cancel</button></div>
+  </form></section></div>}
+ </main>;
+}
