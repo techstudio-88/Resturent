@@ -1,0 +1,183 @@
+"use client";
+
+import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import { ArrowLeft, Check, ChevronDown, CirclePlus, LoaderCircle, Plus, Search, SlidersHorizontal, Utensils, X } from "lucide-react";
+import { getSupabaseBrowserClient } from "@/lib/supabase/client";
+import type { Tables } from "@/types/database";
+
+type Category = Tables<"menu_categories">;
+type MenuItem = Tables<"menu_items">;
+type Membership = { restaurant_id: string; name: string; role: string };
+
+const inr = (paise: number) => new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format(paise / 100);
+
+export default function MenuManagementPage() {
+  const router = useRouter();
+  const [restaurant, setRestaurant] = useState<Membership | null>(null);
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [items, setItems] = useState<MenuItem[]>([]);
+  const [activeCategory, setActiveCategory] = useState("all");
+  const [search, setSearch] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [modal, setModal] = useState<"item" | "category" | null>(null);
+  const [itemName, setItemName] = useState("");
+  const [itemDescription, setItemDescription] = useState("");
+  const [itemPrice, setItemPrice] = useState("");
+  const [itemCategory, setItemCategory] = useState("");
+  const [categoryName, setCategoryName] = useState("");
+
+  const loadMenu = useCallback(async () => {
+    const supabase = getSupabaseBrowserClient();
+    if (!supabase) { router.replace("/login"); return; }
+    setLoading(true);
+    setError("");
+    const { data: context, error: contextError } = await supabase.rpc("get_my_tapmenu_context");
+    if (contextError) { setError(contextError.message); setLoading(false); return; }
+    const ctx = (context ?? {}) as { disabled?: boolean; memberships?: Membership[] };
+    const membership = ctx.memberships?.[0] ?? null;
+    if (ctx.disabled || !membership) { setError("No active restaurant workspace is linked to this account."); setLoading(false); return; }
+    setRestaurant(membership);
+    const [categoryResult, itemResult] = await Promise.all([
+      supabase.from("menu_categories").select("*").eq("restaurant_id", membership.restaurant_id).order("sort"),
+      supabase.from("menu_items").select("*").eq("restaurant_id", membership.restaurant_id).order("sort"),
+    ]);
+    if (categoryResult.error || itemResult.error) {
+      setError(categoryResult.error?.message || itemResult.error?.message || "Unable to load menu.");
+    } else {
+      setCategories(categoryResult.data ?? []);
+      setItems(itemResult.data ?? []);
+      setItemCategory(current => current || categoryResult.data?.[0]?.id || "");
+    }
+    setLoading(false);
+  }, [router]);
+
+  useEffect(() => {
+    const supabase = getSupabaseBrowserClient();
+    if (!supabase) { router.replace("/login"); return; }
+    supabase.auth.getSession().then(({ data }) => {
+      if (!data.session) router.replace("/login");
+      else void loadMenu();
+    });
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (!session) router.replace("/login");
+    });
+    return () => subscription.unsubscribe();
+  }, [loadMenu, router]);
+
+  const visibleItems = useMemo(() => items.filter(item =>
+    (activeCategory === "all" || item.category_id === activeCategory) &&
+    (item.name.toLowerCase().includes(search.toLowerCase()) || item.description.toLowerCase().includes(search.toLowerCase()))
+  ), [items, activeCategory, search]);
+
+  async function toggleAvailability(item: MenuItem) {
+    const supabase = getSupabaseBrowserClient();
+    if (!supabase || !restaurant) return;
+    setNotice("");
+    const { data, error: updateError } = await supabase.from("menu_items")
+      .update({ available: !item.available })
+      .eq("id", item.id)
+      .eq("restaurant_id", restaurant.restaurant_id)
+      .select("id,available")
+      .maybeSingle();
+    if (updateError) { setNotice(updateError.message); return; }
+    if (!data) { setNotice("Your account does not have permission to change menu availability."); return; }
+    setItems(current => current.map(row => row.id === item.id ? { ...row, available: data.available } : row));
+  }
+
+  async function createItem(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const supabase = getSupabaseBrowserClient();
+    if (!supabase || !restaurant) return;
+    if (!itemCategory) { setNotice("Create a category before adding a menu item."); return; }
+    setSaving(true); setNotice("");
+    const { error: insertError } = await supabase.from("menu_items").insert({
+      restaurant_id: restaurant.restaurant_id,
+      category_id: itemCategory,
+      name: itemName.trim(),
+      description: itemDescription.trim(),
+      base_price_paise: Math.round(Number(itemPrice) * 100),
+      available: true,
+    });
+    setSaving(false);
+    if (insertError) { setNotice(insertError.message); return; }
+    setItemName(""); setItemDescription(""); setItemPrice(""); setModal(null);
+    setNotice("Menu item added.");
+    await loadMenu();
+  }
+
+  async function createCategory(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const supabase = getSupabaseBrowserClient();
+    if (!supabase || !restaurant) return;
+    setSaving(true); setNotice("");
+    const { error: insertError } = await supabase.from("menu_categories").insert({
+      restaurant_id: restaurant.restaurant_id,
+      name: categoryName.trim(),
+      sort: categories.length,
+      active: true,
+    });
+    setSaving(false);
+    if (insertError) { setNotice(insertError.message); return; }
+    setCategoryName(""); setModal(null);
+    setNotice("Category created.");
+    await loadMenu();
+  }
+
+  return <main className="menu-page">
+    <header className="menu-topbar">
+      <button className="menu-back" onClick={() => router.push("/")}><ArrowLeft size={17}/> Workspace</button>
+      <div className="menu-brand"><span><Utensils size={17}/></span> tapmenu<span className="menu-brand-dot">.</span></div>
+      <div className="menu-workspace">{restaurant?.name ?? "Restaurant workspace"}</div>
+    </header>
+    <div className="menu-content">
+      <div className="menu-heading">
+        <div><div className="menu-eyebrow">MENU MANAGEMENT / CATALOG</div><h1>Your menu, <em>your way.</em></h1><p>Manage categories, keep availability current and shape what guests see.</p></div>
+        <div className="menu-actions"><button className="menu-secondary" onClick={() => setModal("category")}><CirclePlus size={15}/> Add category</button><button className="menu-primary" onClick={() => setModal("item")}><Plus size={16}/> Add menu item</button></div>
+      </div>
+      <div className="menu-stats">
+        <div><span>MENU ITEMS</span><strong>{loading ? "—" : items.length}</strong><small>Across all categories</small></div>
+        <div><span>CATEGORIES</span><strong>{loading ? "—" : categories.length}</strong><small>Organised sections</small></div>
+        <div><span>AVAILABLE NOW</span><strong>{loading ? "—" : items.filter(item => item.available).length}</strong><small>Visible to guests</small></div>
+        <div><span>UNAVAILABLE</span><strong>{loading ? "—" : items.filter(item => !item.available).length}</strong><small>Temporarily hidden</small></div>
+      </div>
+      <section className="menu-catalog">
+        <div className="catalog-head"><div><h2>Menu catalog</h2><p>{restaurant ? restaurant.name : "Your restaurant"} · Live database records</p></div><div className="menu-search"><Search size={16}/><input placeholder="Search dishes or descriptions" value={search} onChange={event => setSearch(event.target.value)}/><SlidersHorizontal size={15}/></div></div>
+        <div className="category-tabs"><button className={activeCategory === "all" ? "selected" : ""} onClick={() => setActiveCategory("all")}>All items <span>{items.length}</span></button>{categories.map(category => <button key={category.id} className={activeCategory === category.id ? "selected" : ""} onClick={() => setActiveCategory(category.id)}>{category.name}<span>{items.filter(item => item.category_id === category.id).length}</span></button>)}</div>
+        {notice && <div className="menu-notice">{notice}</div>}
+        {error && <div className="menu-error">{error}</div>}
+        {loading ? <div className="menu-empty"><LoaderCircle className="menu-spin" size={22}/> Loading your menu…</div> :
+          visibleItems.length === 0 ? <div className="menu-empty"><Utensils size={24}/><strong>No menu items found</strong><span>Add your first item or change the search filter.</span></div> :
+          <div className="menu-item-list">{visibleItems.map(item => {
+            const category = categories.find(row => row.id === item.category_id);
+            return <article className="menu-item-card" key={item.id}>
+              <div className="menu-item-art">{item.image_url ? <img src={item.image_url} alt="" /> : <Utensils size={22}/>}</div>
+              <div className="menu-item-copy"><div className="menu-item-category">{category?.name ?? "Uncategorised"} {item.featured && <span>FEATURED</span>}</div><h3>{item.name}</h3><p>{item.description || "No description added yet."}</p><div className="menu-item-meta"><span>{item.prep_minutes} min prep</span><span>·</span><span>{item.available ? "Visible on menu" : "Hidden from guests"}</span></div></div>
+              <div className="menu-item-price">{inr(item.base_price_paise)}</div>
+              <button className={item.available ? "availability-toggle on" : "availability-toggle"} onClick={() => void toggleAvailability(item)} aria-label={item.available ? "Mark unavailable" : "Mark available"}><span/>{item.available ? "Available" : "Unavailable"}</button>
+            </article>;
+          })}</div>
+        }
+      </section>
+      <footer className="menu-footer"><span>TapMenu · Restaurant OS</span><span>Changes are saved directly to your restaurant database.</span></footer>
+    </div>
+    {modal && <div className="menu-modal-backdrop" onClick={() => setModal(null)}><section className="menu-modal" onClick={event => event.stopPropagation()}>
+      <button className="menu-modal-close" onClick={() => setModal(null)} aria-label="Close"><X size={18}/></button>
+      <div className="menu-modal-eyebrow">{modal === "item" ? "ADD TO YOUR MENU" : "ORGANISE YOUR MENU"}</div>
+      <h2>{modal === "item" ? "Create a menu item" : "Create a category"}</h2>
+      <p>{modal === "item" ? "Add the details guests will see on your digital menu." : "Group related dishes so guests can browse easily."}</p>
+      <form onSubmit={modal === "item" ? createItem : createCategory}>
+        {modal === "item" ? <>
+          <label>Item name<input required maxLength={100} value={itemName} onChange={event => setItemName(event.target.value)} placeholder="e.g. Paneer Tikka"/></label>
+          <label>Description<textarea maxLength={500} value={itemDescription} onChange={event => setItemDescription(event.target.value)} placeholder="A short description of the dish"/></label>
+          <div className="menu-form-grid"><label>Price (₹)<input required type="number" min="1" step="1" value={itemPrice} onChange={event => setItemPrice(event.target.value)} placeholder="249"/></label><label>Category<select required value={itemCategory} onChange={event => setItemCategory(event.target.value)}><option value="">Choose category</option>{categories.map(category => <option key={category.id} value={category.id}>{category.name}</option>)}</select></label></div>
+        </> : <label>Category name<input required maxLength={80} value={categoryName} onChange={event => setCategoryName(event.target.value)} placeholder="e.g. Starters"/></label>}
+        {notice && <div className="menu-notice">{notice}</div>}
+        <button className="menu-primary menu-form-submit" disabled={saving}>{saving ? "Saving…" : modal === "item" ? "Save menu item" : "Create category"} <Check size={16}/></button>
+      </form>
+    </section></div>}
+  </main>;
+}
