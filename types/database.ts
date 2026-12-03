@@ -1,0 +1,2150 @@
+export type Json =
+  | string
+  | number
+  | boolean
+  | null
+  | { [key: string]: Json | undefined }
+  | Json[]
+
+export type Database = {
+  // Allows to automatically instantiate createClient with right options
+  // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
+  __InternalSupabase: {
+    PostgrestVersion: "17.1"
+  }
+  public: {
+    Tables: {
+      assistance_requests: {
+        Row: {
+          created_at: string
+          id: string
+          kind: string
+          message: string
+          resolved_at: string | null
+          restaurant_id: string
+          status: string
+          table_code: string
+          table_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          kind?: string
+          message?: string
+          resolved_at?: string | null
+          restaurant_id: string
+          status?: string
+          table_code?: string
+          table_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          kind?: string
+          message?: string
+          resolved_at?: string | null
+          restaurant_id?: string
+          status?: string
+          table_code?: string
+          table_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "assistance_requests_restaurant_id_fkey"
+            columns: ["restaurant_id"]
+            isOneToOne: false
+            referencedRelation: "restaurants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "assistance_requests_table_id_fkey"
+            columns: ["table_id"]
+            isOneToOne: false
+            referencedRelation: "tables"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      branches: {
+        Row: {
+          active: boolean
+          address: string
+          created_at: string
+          id: string
+          name: string
+          phone: string
+          restaurant_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean
+          address?: string
+          created_at?: string
+          id?: string
+          name: string
+          phone?: string
+          restaurant_id: string
+        }
+        Update: {
+          active?: boolean
+          address?: string
+          created_at?: string
+          id?: string
+          name?: string
+          phone?: string
+          restaurant_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "branches_restaurant_id_fkey"
+            columns: ["restaurant_id"]
+            isOneToOne: false
+            referencedRelation: "restaurants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      coupons: {
+        Row: {
+          active: boolean
+          code: string
+          created_at: string
+          expires_at: string | null
+          id: string
+          kind: string
+          max_uses: number | null
+          min_subtotal_paise: number
+          restaurant_id: string
+          used_count: number
+          value: number
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean
+          code: string
+          created_at?: string
+          expires_at?: string | null
+          id?: string
+          kind?: string
+          max_uses?: number | null
+          min_subtotal_paise?: number
+          restaurant_id: string
+          used_count?: number
+          value: number
+        }
+        Update: {
+          active?: boolean
+          code?: string
+          created_at?: string
+          expires_at?: string | null
+          id?: string
+          kind?: string
+          max_uses?: number | null
+          min_subtotal_paise?: number
+          restaurant_id?: string
+          used_count?: number
+          value?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "coupons_restaurant_id_fkey"
+            columns: ["restaurant_id"]
+            isOneToOne: false
+            referencedRelation: "restaurants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      customer_feedback: {
+        Row: {
+          comment: string
+          created_at: string
+          id: string
+          order_id: string | null
+          rating: number
+          restaurant_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          comment?: string
+          created_at?: string
+          id?: string
+          order_id?: string | null
+          rating: number
+          restaurant_id: string
+        }
+        Update: {
+          comment?: string
+          created_at?: string
+          id?: string
+          order_id?: string | null
+          rating?: number
+          restaurant_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "customer_feedback_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "customer_feedback_restaurant_id_fkey"
+            columns: ["restaurant_id"]
+            isOneToOne: false
+            referencedRelation: "restaurants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      customization_groups: {
+        Row: {
+          allow_quantity: boolean
+          created_at: string
+          id: string
+          kind: string
+          max_qty: number
+          max_select: number
+          min_select: number
+          name: string
+          restaurant_id: string
+          rule: Json | null
+          sort: number
+          translations: NonNullable<Json>
+        }
+        ComputedFields: never
+        Insert: {
+          allow_quantity?: boolean
+          created_at?: string
+          id?: string
+          kind?: string
+          max_qty?: number
+          max_select?: number
+          min_select?: number
+          name: string
+          restaurant_id: string
+          rule?: Json | null
+          sort?: number
+          translations?: NonNullable<Json>
+        }
+        Update: {
+          allow_quantity?: boolean
+          created_at?: string
+          id?: string
+          kind?: string
+          max_qty?: number
+          max_select?: number
+          min_select?: number
+          name?: string
+          restaurant_id?: string
+          rule?: Json | null
+          sort?: number
+          translations?: NonNullable<Json>
+        }
+        Relationships: [
+          {
+            foreignKeyName: "customization_groups_restaurant_id_fkey"
+            columns: ["restaurant_id"]
+            isOneToOne: false
+            referencedRelation: "restaurants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      customization_options: {
+        Row: {
+          available: boolean
+          group_id: string
+          id: string
+          is_default: boolean
+          layer: string | null
+          name: string
+          price_by_size: NonNullable<Json>
+          price_paise: number
+          restaurant_id: string
+          sort: number
+          translations: NonNullable<Json>
+        }
+        ComputedFields: never
+        Insert: {
+          available?: boolean
+          group_id: string
+          id?: string
+          is_default?: boolean
+          layer?: string | null
+          name: string
+          price_by_size?: NonNullable<Json>
+          price_paise?: number
+          restaurant_id: string
+          sort?: number
+          translations?: NonNullable<Json>
+        }
+        Update: {
+          available?: boolean
+          group_id?: string
+          id?: string
+          is_default?: boolean
+          layer?: string | null
+          name?: string
+          price_by_size?: NonNullable<Json>
+          price_paise?: number
+          restaurant_id?: string
+          sort?: number
+          translations?: NonNullable<Json>
+        }
+        Relationships: [
+          {
+            foreignKeyName: "customization_options_group_id_fkey"
+            columns: ["group_id"]
+            isOneToOne: false
+            referencedRelation: "customization_groups"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "customization_options_restaurant_id_fkey"
+            columns: ["restaurant_id"]
+            isOneToOne: false
+            referencedRelation: "restaurants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      employee_assignments: {
+        Row: {
+          created_at: string
+          employee_id: string
+          id: string
+          order_id: string
+          restaurant_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          employee_id: string
+          id?: string
+          order_id: string
+          restaurant_id: string
+        }
+        Update: {
+          created_at?: string
+          employee_id?: string
+          id?: string
+          order_id?: string
+          restaurant_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "employee_assignments_employee_id_fkey"
+            columns: ["employee_id"]
+            isOneToOne: false
+            referencedRelation: "employees"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "employee_assignments_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: true
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "employee_assignments_restaurant_id_fkey"
+            columns: ["restaurant_id"]
+            isOneToOne: false
+            referencedRelation: "restaurants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      employees: {
+        Row: {
+          active: boolean
+          created_at: string
+          id: string
+          name: string
+          on_duty: boolean
+          restaurant_id: string
+          station_id: string | null
+          title: string
+          user_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean
+          created_at?: string
+          id?: string
+          name: string
+          on_duty?: boolean
+          restaurant_id: string
+          station_id?: string | null
+          title?: string
+          user_id?: string | null
+        }
+        Update: {
+          active?: boolean
+          created_at?: string
+          id?: string
+          name?: string
+          on_duty?: boolean
+          restaurant_id?: string
+          station_id?: string | null
+          title?: string
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "employees_restaurant_id_fkey"
+            columns: ["restaurant_id"]
+            isOneToOne: false
+            referencedRelation: "restaurants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "employees_station_id_fkey"
+            columns: ["station_id"]
+            isOneToOne: false
+            referencedRelation: "kitchen_stations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      food_assets: {
+        Row: {
+          created_at: string
+          filename: string
+          id: string
+          is_demo: boolean
+          kind: string
+          mime: string
+          restaurant_id: string
+          size: number
+          storage_bucket: string | null
+          storage_path: string
+          thumbnail_path: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          filename: string
+          id?: string
+          is_demo?: boolean
+          kind: string
+          mime: string
+          restaurant_id: string
+          size?: number
+          storage_bucket?: string | null
+          storage_path: string
+          thumbnail_path?: string | null
+        }
+        Update: {
+          created_at?: string
+          filename?: string
+          id?: string
+          is_demo?: boolean
+          kind?: string
+          mime?: string
+          restaurant_id?: string
+          size?: number
+          storage_bucket?: string | null
+          storage_path?: string
+          thumbnail_path?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "food_assets_restaurant_id_fkey"
+            columns: ["restaurant_id"]
+            isOneToOne: false
+            referencedRelation: "restaurants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      inventory_items: {
+        Row: {
+          active: boolean
+          cost_per_unit_paise: number
+          created_at: string
+          id: string
+          low_stock_at: number
+          name: string
+          restaurant_id: string
+          stock: number
+          unit: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean
+          cost_per_unit_paise?: number
+          created_at?: string
+          id?: string
+          low_stock_at?: number
+          name: string
+          restaurant_id: string
+          stock?: number
+          unit?: string
+          updated_at?: string
+        }
+        Update: {
+          active?: boolean
+          cost_per_unit_paise?: number
+          created_at?: string
+          id?: string
+          low_stock_at?: number
+          name?: string
+          restaurant_id?: string
+          stock?: number
+          unit?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "inventory_items_restaurant_id_fkey"
+            columns: ["restaurant_id"]
+            isOneToOne: false
+            referencedRelation: "restaurants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      kitchen_order_items: {
+        Row: {
+          created_at: string
+          id: string
+          order_id: string
+          order_item_id: string
+          ready_at: string | null
+          restaurant_id: string
+          started_at: string | null
+          station_id: string
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          order_id: string
+          order_item_id: string
+          ready_at?: string | null
+          restaurant_id: string
+          started_at?: string | null
+          station_id: string
+          status?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          order_id?: string
+          order_item_id?: string
+          ready_at?: string | null
+          restaurant_id?: string
+          started_at?: string | null
+          station_id?: string
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "kitchen_order_items_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "kitchen_order_items_order_item_id_fkey"
+            columns: ["order_item_id"]
+            isOneToOne: false
+            referencedRelation: "order_items"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "kitchen_order_items_restaurant_id_fkey"
+            columns: ["restaurant_id"]
+            isOneToOne: false
+            referencedRelation: "restaurants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "kitchen_order_items_station_id_fkey"
+            columns: ["station_id"]
+            isOneToOne: false
+            referencedRelation: "kitchen_stations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      kitchen_stations: {
+        Row: {
+          active: boolean
+          created_at: string
+          id: string
+          name: string
+          restaurant_id: string
+          sort: number
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean
+          created_at?: string
+          id?: string
+          name: string
+          restaurant_id: string
+          sort?: number
+        }
+        Update: {
+          active?: boolean
+          created_at?: string
+          id?: string
+          name?: string
+          restaurant_id?: string
+          sort?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "kitchen_stations_restaurant_id_fkey"
+            columns: ["restaurant_id"]
+            isOneToOne: false
+            referencedRelation: "restaurants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      menu_categories: {
+        Row: {
+          active: boolean
+          available_from: string | null
+          available_to: string | null
+          created_at: string
+          description: string
+          id: string
+          name: string
+          restaurant_id: string
+          sort: number
+          station_id: string | null
+          translations: NonNullable<Json>
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean
+          available_from?: string | null
+          available_to?: string | null
+          created_at?: string
+          description?: string
+          id?: string
+          name: string
+          restaurant_id: string
+          sort?: number
+          station_id?: string | null
+          translations?: NonNullable<Json>
+        }
+        Update: {
+          active?: boolean
+          available_from?: string | null
+          available_to?: string | null
+          created_at?: string
+          description?: string
+          id?: string
+          name?: string
+          restaurant_id?: string
+          sort?: number
+          station_id?: string | null
+          translations?: NonNullable<Json>
+        }
+        Relationships: [
+          {
+            foreignKeyName: "menu_categories_restaurant_id_fkey"
+            columns: ["restaurant_id"]
+            isOneToOne: false
+            referencedRelation: "restaurants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "menu_categories_station_id_fkey"
+            columns: ["station_id"]
+            isOneToOne: false
+            referencedRelation: "kitchen_stations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      menu_item_customization_groups: {
+        Row: {
+          group_id: string
+          id: string
+          item_id: string
+          restaurant_id: string
+          sort: number
+        }
+        ComputedFields: never
+        Insert: {
+          group_id: string
+          id?: string
+          item_id: string
+          restaurant_id: string
+          sort?: number
+        }
+        Update: {
+          group_id?: string
+          id?: string
+          item_id?: string
+          restaurant_id?: string
+          sort?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "menu_item_customization_groups_group_id_fkey"
+            columns: ["group_id"]
+            isOneToOne: false
+            referencedRelation: "customization_groups"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "menu_item_customization_groups_item_id_fkey"
+            columns: ["item_id"]
+            isOneToOne: false
+            referencedRelation: "menu_items"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "menu_item_customization_groups_restaurant_id_fkey"
+            columns: ["restaurant_id"]
+            isOneToOne: false
+            referencedRelation: "restaurants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      menu_item_recipes: {
+        Row: {
+          created_at: string
+          id: string
+          inventory_item_id: string
+          menu_item_id: string
+          quantity_per_item: number
+          restaurant_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          inventory_item_id: string
+          menu_item_id: string
+          quantity_per_item: number
+          restaurant_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          inventory_item_id?: string
+          menu_item_id?: string
+          quantity_per_item?: number
+          restaurant_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "menu_item_recipes_inventory_item_id_fkey"
+            columns: ["inventory_item_id"]
+            isOneToOne: false
+            referencedRelation: "inventory_items"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "menu_item_recipes_menu_item_id_fkey"
+            columns: ["menu_item_id"]
+            isOneToOne: false
+            referencedRelation: "menu_items"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "menu_item_recipes_restaurant_id_fkey"
+            columns: ["restaurant_id"]
+            isOneToOne: false
+            referencedRelation: "restaurants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      menu_item_variants: {
+        Row: {
+          available: boolean
+          id: string
+          is_default: boolean
+          item_id: string
+          name: string
+          price_delta_paise: number
+          restaurant_id: string
+          sort: number
+        }
+        ComputedFields: never
+        Insert: {
+          available?: boolean
+          id?: string
+          is_default?: boolean
+          item_id: string
+          name: string
+          price_delta_paise?: number
+          restaurant_id: string
+          sort?: number
+        }
+        Update: {
+          available?: boolean
+          id?: string
+          is_default?: boolean
+          item_id?: string
+          name?: string
+          price_delta_paise?: number
+          restaurant_id?: string
+          sort?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "menu_item_variants_item_id_fkey"
+            columns: ["item_id"]
+            isOneToOne: false
+            referencedRelation: "menu_items"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "menu_item_variants_restaurant_id_fkey"
+            columns: ["restaurant_id"]
+            isOneToOne: false
+            referencedRelation: "restaurants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      menu_items: {
+        Row: {
+          available: boolean
+          available_from: string | null
+          available_to: string | null
+          base_price_paise: number
+          category_id: string
+          created_at: string
+          description: string
+          featured: boolean
+          id: string
+          image_asset_id: string | null
+          image_url: string | null
+          ingredients: NonNullable<Json>
+          model_asset_id: string | null
+          name: string
+          prep_minutes: number
+          restaurant_id: string
+          sort: number
+          station_id: string | null
+          translations: NonNullable<Json>
+          visual: string
+        }
+        ComputedFields: never
+        Insert: {
+          available?: boolean
+          available_from?: string | null
+          available_to?: string | null
+          base_price_paise?: number
+          category_id: string
+          created_at?: string
+          description?: string
+          featured?: boolean
+          id?: string
+          image_asset_id?: string | null
+          image_url?: string | null
+          ingredients?: NonNullable<Json>
+          model_asset_id?: string | null
+          name: string
+          prep_minutes?: number
+          restaurant_id: string
+          sort?: number
+          station_id?: string | null
+          translations?: NonNullable<Json>
+          visual?: string
+        }
+        Update: {
+          available?: boolean
+          available_from?: string | null
+          available_to?: string | null
+          base_price_paise?: number
+          category_id?: string
+          created_at?: string
+          description?: string
+          featured?: boolean
+          id?: string
+          image_asset_id?: string | null
+          image_url?: string | null
+          ingredients?: NonNullable<Json>
+          model_asset_id?: string | null
+          name?: string
+          prep_minutes?: number
+          restaurant_id?: string
+          sort?: number
+          station_id?: string | null
+          translations?: NonNullable<Json>
+          visual?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "menu_items_category_id_fkey"
+            columns: ["category_id"]
+            isOneToOne: false
+            referencedRelation: "menu_categories"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "menu_items_image_asset_id_fkey"
+            columns: ["image_asset_id"]
+            isOneToOne: false
+            referencedRelation: "food_assets"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "menu_items_model_asset_id_fkey"
+            columns: ["model_asset_id"]
+            isOneToOne: false
+            referencedRelation: "food_assets"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "menu_items_restaurant_id_fkey"
+            columns: ["restaurant_id"]
+            isOneToOne: false
+            referencedRelation: "restaurants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "menu_items_station_id_fkey"
+            columns: ["station_id"]
+            isOneToOne: false
+            referencedRelation: "kitchen_stations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      nfc_cards: {
+        Row: {
+          active: boolean
+          created_at: string
+          id: string
+          label: string
+          restaurant_id: string
+          table_id: string | null
+          token: string
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean
+          created_at?: string
+          id?: string
+          label?: string
+          restaurant_id: string
+          table_id?: string | null
+          token: string
+        }
+        Update: {
+          active?: boolean
+          created_at?: string
+          id?: string
+          label?: string
+          restaurant_id?: string
+          table_id?: string | null
+          token?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "nfc_cards_restaurant_id_fkey"
+            columns: ["restaurant_id"]
+            isOneToOne: false
+            referencedRelation: "restaurants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "nfc_cards_table_id_fkey"
+            columns: ["table_id"]
+            isOneToOne: false
+            referencedRelation: "tables"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      notifications: {
+        Row: {
+          attempts: number
+          body: string
+          created_at: string
+          delivered_at: string | null
+          id: number
+          order_id: string | null
+          restaurant_id: string
+          target_id: string | null
+          target_type: string
+          title: string
+          type: string
+        }
+        ComputedFields: never
+        Insert: {
+          attempts?: number
+          body?: string
+          created_at?: string
+          delivered_at?: string | null
+          id?: never
+          order_id?: string | null
+          restaurant_id: string
+          target_id?: string | null
+          target_type: string
+          title: string
+          type: string
+        }
+        Update: {
+          attempts?: number
+          body?: string
+          created_at?: string
+          delivered_at?: string | null
+          id?: never
+          order_id?: string | null
+          restaurant_id?: string
+          target_id?: string | null
+          target_type?: string
+          title?: string
+          type?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "notifications_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "notifications_restaurant_id_fkey"
+            columns: ["restaurant_id"]
+            isOneToOne: false
+            referencedRelation: "restaurants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      order_item_customizations: {
+        Row: {
+          action: string
+          group_name: string
+          id: string
+          option_id: string | null
+          option_name: string
+          order_item_id: string
+          price_delta_paise: number
+          quantity: number
+          restaurant_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          action: string
+          group_name: string
+          id?: string
+          option_id?: string | null
+          option_name: string
+          order_item_id: string
+          price_delta_paise?: number
+          quantity?: number
+          restaurant_id: string
+        }
+        Update: {
+          action?: string
+          group_name?: string
+          id?: string
+          option_id?: string | null
+          option_name?: string
+          order_item_id?: string
+          price_delta_paise?: number
+          quantity?: number
+          restaurant_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "order_item_customizations_order_item_id_fkey"
+            columns: ["order_item_id"]
+            isOneToOne: false
+            referencedRelation: "order_items"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "order_item_customizations_restaurant_id_fkey"
+            columns: ["restaurant_id"]
+            isOneToOne: false
+            referencedRelation: "restaurants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      order_items: {
+        Row: {
+          id: string
+          instructions: string
+          line_total_paise: number
+          menu_item_id: string | null
+          name_snapshot: string
+          order_id: string
+          quantity: number
+          restaurant_id: string
+          station_id: string | null
+          station_name: string
+          unit_cost_snapshot_paise: number
+          unit_price_paise: number
+          variant_name_snapshot: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          id?: string
+          instructions?: string
+          line_total_paise: number
+          menu_item_id?: string | null
+          name_snapshot: string
+          order_id: string
+          quantity: number
+          restaurant_id: string
+          station_id?: string | null
+          station_name?: string
+          unit_cost_snapshot_paise?: number
+          unit_price_paise: number
+          variant_name_snapshot?: string | null
+        }
+        Update: {
+          id?: string
+          instructions?: string
+          line_total_paise?: number
+          menu_item_id?: string | null
+          name_snapshot?: string
+          order_id?: string
+          quantity?: number
+          restaurant_id?: string
+          station_id?: string | null
+          station_name?: string
+          unit_cost_snapshot_paise?: number
+          unit_price_paise?: number
+          variant_name_snapshot?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "order_items_menu_item_id_fkey"
+            columns: ["menu_item_id"]
+            isOneToOne: false
+            referencedRelation: "menu_items"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "order_items_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "order_items_restaurant_id_fkey"
+            columns: ["restaurant_id"]
+            isOneToOne: false
+            referencedRelation: "restaurants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "order_items_station_id_fkey"
+            columns: ["station_id"]
+            isOneToOne: false
+            referencedRelation: "kitchen_stations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      order_status_history: {
+        Row: {
+          actor_name: string
+          created_at: string
+          from_status: string | null
+          id: string
+          note: string
+          order_id: string
+          restaurant_id: string
+          to_status: string
+        }
+        ComputedFields: never
+        Insert: {
+          actor_name?: string
+          created_at?: string
+          from_status?: string | null
+          id?: string
+          note?: string
+          order_id: string
+          restaurant_id: string
+          to_status: string
+        }
+        Update: {
+          actor_name?: string
+          created_at?: string
+          from_status?: string | null
+          id?: string
+          note?: string
+          order_id?: string
+          restaurant_id?: string
+          to_status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "order_status_history_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "order_status_history_restaurant_id_fkey"
+            columns: ["restaurant_id"]
+            isOneToOne: false
+            referencedRelation: "restaurants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      orders: {
+        Row: {
+          ai_summary: string | null
+          branch_id: string | null
+          client_key: string
+          coupon_code: string | null
+          created_at: string
+          currency: string
+          customer_key: string | null
+          discount_paise: number
+          fees_paise: number
+          id: string
+          language: string
+          notes: string
+          order_no: number
+          payment_method: string
+          payment_status: string
+          priority: boolean
+          public_token: string
+          restaurant_id: string
+          service_charge_paise: number
+          status: string
+          subtotal_paise: number
+          table_code: string
+          table_id: string | null
+          tax_paise: number
+          total_paise: number
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          ai_summary?: string | null
+          branch_id?: string | null
+          client_key: string
+          coupon_code?: string | null
+          created_at?: string
+          currency?: string
+          customer_key?: string | null
+          discount_paise?: number
+          fees_paise?: number
+          id?: string
+          language?: string
+          notes?: string
+          order_no: number
+          payment_method?: string
+          payment_status?: string
+          priority?: boolean
+          public_token: string
+          restaurant_id: string
+          service_charge_paise?: number
+          status?: string
+          subtotal_paise: number
+          table_code?: string
+          table_id?: string | null
+          tax_paise?: number
+          total_paise: number
+          updated_at?: string
+        }
+        Update: {
+          ai_summary?: string | null
+          branch_id?: string | null
+          client_key?: string
+          coupon_code?: string | null
+          created_at?: string
+          currency?: string
+          customer_key?: string | null
+          discount_paise?: number
+          fees_paise?: number
+          id?: string
+          language?: string
+          notes?: string
+          order_no?: number
+          payment_method?: string
+          payment_status?: string
+          priority?: boolean
+          public_token?: string
+          restaurant_id?: string
+          service_charge_paise?: number
+          status?: string
+          subtotal_paise?: number
+          table_code?: string
+          table_id?: string | null
+          tax_paise?: number
+          total_paise?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "orders_branch_id_fkey"
+            columns: ["branch_id"]
+            isOneToOne: false
+            referencedRelation: "branches"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "orders_restaurant_id_fkey"
+            columns: ["restaurant_id"]
+            isOneToOne: false
+            referencedRelation: "restaurants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "orders_table_id_fkey"
+            columns: ["table_id"]
+            isOneToOne: false
+            referencedRelation: "tables"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      payment_records: {
+        Row: {
+          amount_paise: number
+          created_at: string
+          currency: string
+          external_ref: string | null
+          id: string
+          method: string
+          order_id: string
+          paid_at: string | null
+          provider: string
+          restaurant_id: string
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount_paise: number
+          created_at?: string
+          currency?: string
+          external_ref?: string | null
+          id?: string
+          method: string
+          order_id: string
+          paid_at?: string | null
+          provider?: string
+          restaurant_id: string
+          status?: string
+        }
+        Update: {
+          amount_paise?: number
+          created_at?: string
+          currency?: string
+          external_ref?: string | null
+          id?: string
+          method?: string
+          order_id?: string
+          paid_at?: string | null
+          provider?: string
+          restaurant_id?: string
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "payment_records_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payment_records_restaurant_id_fkey"
+            columns: ["restaurant_id"]
+            isOneToOne: false
+            referencedRelation: "restaurants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      platform_audit_logs: {
+        Row: {
+          action: string
+          actor_user_id: string | null
+          created_at: string
+          id: number
+          metadata: NonNullable<Json>
+          restaurant_id: string | null
+          target_id: string | null
+          target_type: string
+        }
+        ComputedFields: never
+        Insert: {
+          action: string
+          actor_user_id?: string | null
+          created_at?: string
+          id?: never
+          metadata?: NonNullable<Json>
+          restaurant_id?: string | null
+          target_id?: string | null
+          target_type: string
+        }
+        Update: {
+          action?: string
+          actor_user_id?: string | null
+          created_at?: string
+          id?: never
+          metadata?: NonNullable<Json>
+          restaurant_id?: string | null
+          target_id?: string | null
+          target_type?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "platform_audit_logs_restaurant_id_fkey"
+            columns: ["restaurant_id"]
+            isOneToOne: false
+            referencedRelation: "restaurants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      platform_config: {
+        Row: {
+          key: string
+          updated_at: string
+          updated_by: string | null
+          value: NonNullable<Json>
+        }
+        ComputedFields: never
+        Insert: {
+          key: string
+          updated_at?: string
+          updated_by?: string | null
+          value?: NonNullable<Json>
+        }
+        Update: {
+          key?: string
+          updated_at?: string
+          updated_by?: string | null
+          value?: NonNullable<Json>
+        }
+        Relationships: []
+      }
+      profiles: {
+        Row: {
+          created_at: string
+          disabled_at: string | null
+          display_name: string
+          id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          disabled_at?: string | null
+          display_name?: string
+          id: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          disabled_at?: string | null
+          display_name?: string
+          id?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      restaurant_invites: {
+        Row: {
+          accepted_at: string | null
+          created_at: string
+          email: string
+          expires_at: string
+          id: string
+          invited_by: string
+          restaurant_id: string
+          role: string
+          token_hash: string
+        }
+        ComputedFields: never
+        Insert: {
+          accepted_at?: string | null
+          created_at?: string
+          email: string
+          expires_at: string
+          id?: string
+          invited_by: string
+          restaurant_id: string
+          role: string
+          token_hash: string
+        }
+        Update: {
+          accepted_at?: string | null
+          created_at?: string
+          email?: string
+          expires_at?: string
+          id?: string
+          invited_by?: string
+          restaurant_id?: string
+          role?: string
+          token_hash?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "restaurant_invites_restaurant_id_fkey"
+            columns: ["restaurant_id"]
+            isOneToOne: false
+            referencedRelation: "restaurants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      restaurant_members: {
+        Row: {
+          created_at: string
+          id: string
+          is_active: boolean
+          restaurant_id: string
+          role: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          restaurant_id: string
+          role: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          restaurant_id?: string
+          role?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "restaurant_members_restaurant_id_fkey"
+            columns: ["restaurant_id"]
+            isOneToOne: false
+            referencedRelation: "restaurants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      restaurant_settings: {
+        Row: {
+          auto_accept: boolean
+          auto_discount_bps: number
+          currency: string
+          fee_label: string
+          fee_paise: number
+          new_order_sound: string
+          online_provider: string
+          ordering_enabled: boolean
+          payment_methods: NonNullable<Json>
+          restaurant_id: string
+          service_charge_bps: number
+          settings: NonNullable<Json>
+          sound_enabled: boolean
+          tax_label: string
+          tax_rate_bps: number
+          timezone: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          auto_accept?: boolean
+          auto_discount_bps?: number
+          currency?: string
+          fee_label?: string
+          fee_paise?: number
+          new_order_sound?: string
+          online_provider?: string
+          ordering_enabled?: boolean
+          payment_methods?: NonNullable<Json>
+          restaurant_id: string
+          service_charge_bps?: number
+          settings?: NonNullable<Json>
+          sound_enabled?: boolean
+          tax_label?: string
+          tax_rate_bps?: number
+          timezone?: string
+          updated_at?: string
+        }
+        Update: {
+          auto_accept?: boolean
+          auto_discount_bps?: number
+          currency?: string
+          fee_label?: string
+          fee_paise?: number
+          new_order_sound?: string
+          online_provider?: string
+          ordering_enabled?: boolean
+          payment_methods?: NonNullable<Json>
+          restaurant_id?: string
+          service_charge_bps?: number
+          settings?: NonNullable<Json>
+          sound_enabled?: boolean
+          tax_label?: string
+          tax_rate_bps?: number
+          timezone?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "restaurant_settings_restaurant_id_fkey"
+            columns: ["restaurant_id"]
+            isOneToOne: true
+            referencedRelation: "restaurants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      restaurants: {
+        Row: {
+          accent_color: string
+          cover_asset_id: string | null
+          created_at: string
+          currency: string
+          default_language: string
+          id: string
+          languages: NonNullable<Json>
+          legal_name: string
+          logo_asset_id: string | null
+          name: string
+          owner_code: string
+          plan_id: string | null
+          primary_color: string
+          primary_owner_user_id: string | null
+          slug: string
+          status: string
+          tagline: string
+          theme: string
+          timezone: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          accent_color?: string
+          cover_asset_id?: string | null
+          created_at?: string
+          currency?: string
+          default_language?: string
+          id?: string
+          languages?: NonNullable<Json>
+          legal_name?: string
+          logo_asset_id?: string | null
+          name: string
+          owner_code?: string
+          plan_id?: string | null
+          primary_color?: string
+          primary_owner_user_id?: string | null
+          slug: string
+          status?: string
+          tagline?: string
+          theme?: string
+          timezone?: string
+          updated_at?: string
+        }
+        Update: {
+          accent_color?: string
+          cover_asset_id?: string | null
+          created_at?: string
+          currency?: string
+          default_language?: string
+          id?: string
+          languages?: NonNullable<Json>
+          legal_name?: string
+          logo_asset_id?: string | null
+          name?: string
+          owner_code?: string
+          plan_id?: string | null
+          primary_color?: string
+          primary_owner_user_id?: string | null
+          slug?: string
+          status?: string
+          tagline?: string
+          theme?: string
+          timezone?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "restaurants_plan_id_fkey"
+            columns: ["plan_id"]
+            isOneToOne: false
+            referencedRelation: "subscription_plans"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      subscription_plans: {
+        Row: {
+          billing_interval: string
+          code: string
+          created_at: string
+          description: string
+          features: NonNullable<Json>
+          id: string
+          is_active: boolean
+          limits: NonNullable<Json>
+          name: string
+          price_paise: number
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          billing_interval?: string
+          code: string
+          created_at?: string
+          description?: string
+          features?: NonNullable<Json>
+          id?: string
+          is_active?: boolean
+          limits?: NonNullable<Json>
+          name: string
+          price_paise?: number
+          updated_at?: string
+        }
+        Update: {
+          billing_interval?: string
+          code?: string
+          created_at?: string
+          description?: string
+          features?: NonNullable<Json>
+          id?: string
+          is_active?: boolean
+          limits?: NonNullable<Json>
+          name?: string
+          price_paise?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      subscriptions: {
+        Row: {
+          created_at: string
+          current_period_end: string | null
+          external_customer_id: string | null
+          external_subscription_id: string | null
+          id: string
+          plan_id: string
+          restaurant_id: string
+          starts_at: string
+          status: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          current_period_end?: string | null
+          external_customer_id?: string | null
+          external_subscription_id?: string | null
+          id?: string
+          plan_id: string
+          restaurant_id: string
+          starts_at?: string
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          current_period_end?: string | null
+          external_customer_id?: string | null
+          external_subscription_id?: string | null
+          id?: string
+          plan_id?: string
+          restaurant_id?: string
+          starts_at?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "subscriptions_plan_id_fkey"
+            columns: ["plan_id"]
+            isOneToOne: false
+            referencedRelation: "subscription_plans"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "subscriptions_restaurant_id_fkey"
+            columns: ["restaurant_id"]
+            isOneToOne: true
+            referencedRelation: "restaurants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      support_requests: {
+        Row: {
+          created_at: string
+          id: string
+          message: string
+          reply: string
+          restaurant_id: string
+          status: string
+          subject: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          message: string
+          reply?: string
+          restaurant_id: string
+          status?: string
+          subject: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          message?: string
+          reply?: string
+          restaurant_id?: string
+          status?: string
+          subject?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "support_requests_restaurant_id_fkey"
+            columns: ["restaurant_id"]
+            isOneToOne: false
+            referencedRelation: "restaurants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      tables: {
+        Row: {
+          active: boolean
+          branch_id: string
+          code: string
+          created_at: string
+          id: string
+          label: string
+          restaurant_id: string
+          seats: number
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean
+          branch_id: string
+          code: string
+          created_at?: string
+          id?: string
+          label?: string
+          restaurant_id: string
+          seats?: number
+        }
+        Update: {
+          active?: boolean
+          branch_id?: string
+          code?: string
+          created_at?: string
+          id?: string
+          label?: string
+          restaurant_id?: string
+          seats?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tables_branch_id_fkey"
+            columns: ["branch_id"]
+            isOneToOne: false
+            referencedRelation: "branches"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tables_restaurant_id_fkey"
+            columns: ["restaurant_id"]
+            isOneToOne: false
+            referencedRelation: "restaurants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      workspace_access_requests: {
+        Row: {
+          admin_note: string
+          city: string
+          created_at: string
+          email: string
+          id: string
+          message: string
+          name: string
+          phone: string
+          restaurant_name: string
+          reviewed_at: string | null
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          admin_note?: string
+          city?: string
+          created_at?: string
+          email: string
+          id?: string
+          message?: string
+          name: string
+          phone?: string
+          restaurant_name: string
+          reviewed_at?: string | null
+          status?: string
+        }
+        Update: {
+          admin_note?: string
+          city?: string
+          created_at?: string
+          email?: string
+          id?: string
+          message?: string
+          name?: string
+          phone?: string
+          restaurant_name?: string
+          reviewed_at?: string | null
+          status?: string
+        }
+        Relationships: []
+      }
+    }
+    Views: {
+      [_ in never]: never
+    }
+    Functions: {
+      create_public_assistance: {
+        Args: {
+          p_card_token: string
+          p_kind: string
+          p_message?: string
+          p_slug: string
+          p_table_code: string
+        }
+        Returns: Json
+      }
+      get_guest_order_status: {
+        Args: { p_public_token: string }
+        Returns: Json
+      }
+      get_my_tapmenu_context: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      get_public_asset: {
+        Args: { p_asset_id: string; p_thumbnail?: boolean }
+        Returns: Json
+      }
+      get_public_menu: { Args: { p_slug: string }; Returns: Json }
+      get_public_menu_unchecked: { Args: { p_slug: string }; Returns: Json }
+      place_guest_order:
+        | {
+            Args: {
+              p_client_key: string
+              p_items: Json
+              p_language?: string
+              p_notes?: string
+              p_payment_method?: string
+              p_slug: string
+              p_table_code?: string
+            }
+            Returns: Json
+          }
+        | {
+            Args: {
+              p_client_key: string
+              p_coupon_code: string
+              p_items: Json
+              p_language: string
+              p_notes: string
+              p_payment_method: string
+              p_slug: string
+              p_table_code: string
+            }
+            Returns: Json
+          }
+      quote_public_coupon: {
+        Args: { p_code: string; p_slug: string; p_subtotal: number }
+        Returns: Json
+      }
+      register_tapmenu_username: {
+        Args: {
+          p_account_type: string
+          p_restaurant_id: string
+          p_user_id: string
+          p_username: string
+        }
+        Returns: undefined
+      }
+      resolve_public_table: {
+        Args: { p_card_token?: string; p_slug: string; p_table_code?: string }
+        Returns: Json
+      }
+      seed_starter_menu: { Args: { p_restaurant_id: string }; Returns: Json }
+      staff_assign_order: {
+        Args: { p_employee_id: string; p_order_id: string }
+        Returns: Json
+      }
+      staff_change_kitchen_status: {
+        Args: { p_order_id: string; p_station_id: string; p_to_status: string }
+        Returns: Json
+      }
+      staff_change_order_status: {
+        Args: { p_note?: string; p_order_id: string; p_to_status: string }
+        Returns: Json
+      }
+      staff_mark_order_paid: { Args: { p_order_id: string }; Returns: Json }
+      staff_save_order_summary: {
+        Args: { p_order_id: string; p_summary: string }
+        Returns: Json
+      }
+      staff_set_order_priority: {
+        Args: { p_order_id: string; p_priority: boolean }
+        Returns: Json
+      }
+      submit_guest_feedback: {
+        Args: { p_comment?: string; p_public_token: string; p_rating: number }
+        Returns: Json
+      }
+    }
+    Enums: {
+      [_ in never]: never
+    }
+    CompositeTypes: {
+      [_ in never]: never
+    }
+  }
+}
+
+type DatabaseWithoutInternals = Omit<Database, "__InternalSupabase">
+
+type DefaultSchema = DatabaseWithoutInternals[Extract<keyof Database, "public">]
+
+export type Tables<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+        DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+      DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])[TableName] extends {
+      Row: infer R
+    }
+    ? R
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof (DefaultSchema["Tables"] &
+        DefaultSchema["Views"])
+    ? (DefaultSchema["Tables"] &
+        DefaultSchema["Views"])[DefaultSchemaTableNameOrOptions] extends {
+        Row: infer R
+      }
+      ? R
+      : never
+    : never
+
+export type TablesInsert<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Insert: infer I
+    }
+    ? I
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+        Insert: infer I
+      }
+      ? I
+      : never
+    : never
+
+export type TablesUpdate<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Update: infer U
+    }
+    ? U
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+        Update: infer U
+      }
+      ? U
+      : never
+    : never
+
+export type Enums<
+  DefaultSchemaEnumNameOrOptions extends
+    | keyof DefaultSchema["Enums"]
+    | { schema: keyof DatabaseWithoutInternals },
+  EnumName extends (DefaultSchemaEnumNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
+    : never) = never,
+> = DefaultSchemaEnumNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"][EnumName]
+  : DefaultSchemaEnumNameOrOptions extends keyof DefaultSchema["Enums"]
+    ? DefaultSchema["Enums"][DefaultSchemaEnumNameOrOptions]
+    : never
+
+export type CompositeTypes<
+  PublicCompositeTypeNameOrOptions extends
+    | keyof DefaultSchema["CompositeTypes"]
+    | { schema: keyof DatabaseWithoutInternals },
+  CompositeTypeName extends (PublicCompositeTypeNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
+    : never) = never,
+> = PublicCompositeTypeNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"][CompositeTypeName]
+  : PublicCompositeTypeNameOrOptions extends keyof DefaultSchema["CompositeTypes"]
+    ? DefaultSchema["CompositeTypes"][PublicCompositeTypeNameOrOptions]
+    : never
+
+export const Constants = {
+  public: {
+    Enums: {},
+  },
+} as const
