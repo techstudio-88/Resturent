@@ -1,0 +1,152 @@
+"use client";
+
+import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import { ArrowLeft, ChefHat, Check, Clock3, Flame, LoaderCircle, Plus, RefreshCw, Utensils } from "lucide-react";
+import { getSupabaseBrowserClient } from "@/lib/supabase/client";
+
+type Membership = { restaurant_id: string; name: string; role: string };
+type Station = { id: string; name: string; active: boolean; sort: number };
+type KitchenOrder = { id: string; order_no: number; status: string; created_at: string; table_code: string; notes: string; priority: boolean };
+type KitchenItem = { id: string; order_id: string; name_snapshot: string; quantity: number; instructions: string; station_id: string | null; station_name: string; variant_name_snapshot: string | null };
+type KitchenStatus = { order_id: string; order_item_id: string; station_id: string; status: string; started_at: string | null; ready_at: string | null };
+
+const elapsed = (date: string) => {
+  const minutes = Math.max(0, Math.floor((Date.now() - new Date(date).getTime()) / 60000));
+  return minutes < 1 ? "Just now" : minutes < 60 ? `${minutes}m ago` : `${Math.floor(minutes / 60)}h ${minutes % 60}m ago`;
+};
+
+export default function KitchenDisplayPage() {
+  const router = useRouter();
+  const [restaurant, setRestaurant] = useState<Membership | null>(null);
+  const [stations, setStations] = useState<Station[]>([]);
+  const [orders, setOrders] = useState<KitchenOrder[]>([]);
+  const [items, setItems] = useState<KitchenItem[]>([]);
+  const [kitchenStatuses, setKitchenStatuses] = useState<KitchenStatus[]>([]);
+  const [stationFilter, setStationFilter] = useState("all");
+  const [newStation, setNewStation] = useState("");
+  const [showStationForm, setShowStationForm] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState("");
+  const [notice, setNotice] = useState("");
+  const [error, setError] = useState("");
+
+  const loadKitchen = useCallback(async () => {
+    const supabase = getSupabaseBrowserClient();
+    if (!supabase) { router.replace("/login"); return; }
+    setLoading(true); setError("");
+    const { data: context, error: contextError } = await supabase.rpc("get_my_tapmenu_context");
+    if (contextError) { setError(contextError.message); setLoading(false); return; }
+    const ctx = (context ?? {}) as { disabled?: boolean; memberships?: Membership[] };
+    const current = ctx.memberships?.[0] ?? null;
+    if (ctx.disabled || !current) { setError("No active restaurant workspace is linked to this account."); setLoading(false); return; }
+    setRestaurant(current);
+    const [stationResult, orderResult] = await Promise.all([
+      supabase.from("kitchen_stations").select("id,name,active,sort").eq("restaurant_id", current.restaurant_id).eq("active", true).order("sort"),
+      supabase.from("orders").select("id,order_no,status,created_at,table_code,notes,priority").eq("restaurant_id", current.restaurant_id).not("status","in","(completed,cancelled,rejected)").order("created_at",{ascending:true}).limit(80),
+    ]);
+    if (stationResult.error || orderResult.error) {
+      setError(stationResult.error?.message || orderResult.error?.message || "Unable to load kitchen queue.");
+      setLoading(false); return;
+    }
+    const stationRows = (stationResult.data ?? []) as Station[];
+    const orderRows = (orderResult.data ?? []) as KitchenOrder[];
+    setStations(stationRows); setOrders(orderRows);
+    const orderIds = orderRows.map(row => row.id);
+    if (orderIds.length) {
+      const [itemResult, statusResult] = await Promise.all([
+        supabase.from("order_items").select("id,order_id,name_snapshot,quantity,instructions,station_id,station_name,variant_name_snapshot").in("order_id", orderIds),
+        supabase.from("kitchen_order_items").select("order_id,order_item_id,station_id,status,started_at,ready_at").in("order_id", orderIds),
+      ]);
+      if (itemResult.error) setError(itemResult.error.message);
+      setItems((itemResult.data ?? []) as KitchenItem[]);
+      setKitchenStatuses((statusResult.data ?? []) as KitchenStatus[]);
+    } else { setItems([]); setKitchenStatuses([]); }
+    setLoading(false);
+  }, [router]);
+
+  useEffect(() => {
+    const supabase = getSupabaseBrowserClient();
+    if (!supabase) { router.replace("/login"); return; }
+    supabase.auth.getSession().then(({ data }) => {
+      if (!data.session) router.replace("/login");
+      else void loadKitchen();
+    });
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (!session) router.replace("/login");
+    });
+    return () => subscription.unsubscribe();
+  }, [loadKitchen, router]);
+
+  const statusFor = (item: KitchenItem) => kitchenStatuses.find(row => row.order_item_id === item.id && (!item.station_id || row.station_id === item.station_id))?.status ?? "accepted";
+  const visibleOrders = useMemo(() => orders.filter(order => {
+    const orderItems = items.filter(item => item.order_id === order.id);
+    return stationFilter === "all" || orderItems.some(item => item.station_id === stationFilter || kitchenStatuses.some(row => row.order_item_id === item.id && row.station_id === stationFilter));
+  }), [orders, items, stationFilter, kitchenStatuses]);
+
+  async function addStation(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const supabase = getSupabaseBrowserClient();
+    if (!supabase || !restaurant || !newStation.trim()) return;
+    setBusy("station"); setNotice(""); setError("");
+    const { error: insertError } = await supabase.from("kitchen_stations").insert({ restaurant_id: restaurant.restaurant_id, name: newStation.trim(), sort: stations.length, active: true });
+    setBusy("");
+    if (insertError) { setError(insertError.message); return; }
+    setNewStation(""); setShowStationForm(false); setNotice("Kitchen station created."); await loadKitchen();
+  }
+
+  async function advanceOrder(order: KitchenOrder, stationId: string) {
+    const supabase = getSupabaseBrowserClient();
+    if (!supabase) return;
+    setBusy(order.id); setError(""); setNotice("");
+    const { data, error: actionError } = await supabase.rpc("staff_change_kitchen_status", {
+      p_order_id: order.id, p_station_id: stationId, p_to_status: "preparing",
+    });
+    setBusy("");
+    if (actionError) { setError(actionError.message); return; }
+    if (!(data as { ok?: boolean } | null)?.ok) { setError("Kitchen status was not updated."); return; }
+    setNotice(`Order #${order.order_no} sent to preparation.`); await loadKitchen();
+  }
+
+  async function markReady(order: KitchenOrder, stationId: string) {
+    const supabase = getSupabaseBrowserClient();
+    if (!supabase) return;
+    setBusy(order.id); setError(""); setNotice("");
+    const { data, error: actionError } = await supabase.rpc("staff_change_kitchen_status", {
+      p_order_id: order.id, p_station_id: stationId, p_to_status: "ready",
+    });
+    setBusy("");
+    if (actionError) { setError(actionError.message); return; }
+    if (!(data as { ok?: boolean } | null)?.ok) { setError("Kitchen status was not updated."); return; }
+    setNotice(`Order #${order.order_no} marked ready.`); await loadKitchen();
+  }
+
+  return <main className="kds-page">
+    <header className="kds-topbar"><button onClick={() => router.push("/")}><ArrowLeft size={17}/> Workspace</button><div className="kds-brand"><span><ChefHat size={17}/></span> tapmenu<span>.</span><b>KITCHEN</b></div><div className="kds-right"><span><i/> LIVE QUEUE</span><button onClick={() => void loadKitchen()} disabled={loading}><RefreshCw size={14}/></button></div></header>
+    <div className="kds-content">
+      <div className="kds-heading"><div><div className="kds-eyebrow">RESTAURANT OPERATIONS / KITCHEN</div><h1>Kitchen <em>display.</em></h1><p>{restaurant?.name ?? "Restaurant workspace"} · Keep every ticket moving.</p></div><button className="kds-add" onClick={() => setShowStationForm(value => !value)}><Plus size={15}/> Add station</button></div>
+      <div className="kds-stats"><div><span>OPEN TICKETS</span><strong>{loading?"—":orders.length}</strong></div><div><span>ITEMS IN QUEUE</span><strong>{loading?"—":items.length}</strong></div><div><span>IN PREPARATION</span><strong>{loading?"—":kitchenStatuses.filter(row=>row.status==="preparing").length}</strong></div><div><span>READY ITEMS</span><strong>{loading?"—":kitchenStatuses.filter(row=>row.status==="ready").length}</strong></div></div>
+      {showStationForm && <form className="kds-station-form" onSubmit={addStation}><input value={newStation} onChange={event=>setNewStation(event.target.value)} placeholder="Station name, e.g. Hot kitchen" required maxLength={60}/><button disabled={busy==="station"}>{busy==="station"?"Saving…":"Create station"}</button></form>}
+      {notice && <div className="kds-notice">{notice}</div>}{error && <div className="kds-error">{error}</div>}
+      <div className="kds-toolbar"><div><Flame size={16}/><strong>Production queue</strong><span>{visibleOrders.length} tickets</span></div><div className="kds-tabs"><button className={stationFilter==="all"?"active":""} onClick={()=>setStationFilter("all")}>All stations</button>{stations.map(station=><button key={station.id} className={stationFilter===station.id?"active":""} onClick={()=>setStationFilter(station.id)}>{station.name}</button>)}</div></div>
+      {loading ? <div className="kds-empty"><LoaderCircle className="kds-spin" size={24}/> Loading kitchen queue…</div> :
+      stations.length===0 ? <div className="kds-empty"><ChefHat size={30}/><strong>Set up your kitchen stations</strong><span>Create stations such as Hot Kitchen, Bar, Desserts or Tandoor to organise incoming tickets.</span><button onClick={()=>setShowStationForm(true)}>Create first station</button></div> :
+      visibleOrders.length===0 ? <div className="kds-empty"><Check size={28}/><strong>Kitchen is clear</strong><span>New active orders will appear here automatically.</span></div> :
+      <div className="kds-ticket-grid">{visibleOrders.map(order=>{
+        const orderItems=items.filter(item=>item.order_id===order.id);
+        const stationsForOrder=stations.filter(station=>orderItems.some(item=>item.station_id===station.id || kitchenStatuses.some(row=>row.order_item_id===item.id && row.station_id===station.id)));
+        return <article className={`kds-ticket ${order.priority?"priority":""}`} key={order.id}>
+          <div className="kds-ticket-head"><div><span className="kds-ticket-number">#${order.order_no}</span>{order.priority&&<i className="kds-priority">PRIORITY</i>}</div><span className="kds-ticket-time"><Clock3 size={13}/>{elapsed(order.created_at)}</span></div>
+          <div className="kds-ticket-table">{order.table_code ? `TABLE ${order.table_code}` : "TAKEAWAY"}</div>
+          <div className="kds-ticket-items">{orderItems.map(item=><div className="kds-line" key={item.id}><strong>{item.quantity}×</strong><div><b>{item.name_snapshot}</b>{item.variant_name_snapshot&&<small>{item.variant_name_snapshot}</small>}{item.instructions&&<small className="kds-instructions">Note: {item.instructions}</small>}</div><span>{item.station_name || "Kitchen"}</span></div>)}</div>
+          {order.notes&&<div className="kds-ticket-note">Order note: {order.notes}</div>}
+          <div className="kds-ticket-actions">{stationsForOrder.length ? stationsForOrder.map(station=>{
+            const state=kitchenStatuses.find(row=>row.order_id===order.id&&row.station_id===station.id)?.status ?? "accepted";
+            return <div key={station.id}><span>{station.name} · {state}</span>{state!=="ready"&&state!=="completed"&&<button disabled={busy===order.id} onClick={()=>state==="preparing"?void markReady(order,station.id):void advanceOrder(order,station.id)}>{busy===order.id?<LoaderCircle size={13}/>:<Check size={13}/>} {state==="preparing"?"Mark ready":"Start preparing"}</button>}</div>;
+          }) : <span className="kds-unassigned">Items are not assigned to a kitchen station yet.</span>}</div>
+        </article>;
+      })}</div>}
+      <footer className="kds-footer"><span>TapMenu · Kitchen operations</span><span>Updates are validated by Supabase kitchen permissions.</span></footer>
+    </div>
+  </main>;
+}
