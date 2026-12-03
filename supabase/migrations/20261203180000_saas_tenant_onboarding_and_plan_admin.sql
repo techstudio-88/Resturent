@@ -26,11 +26,13 @@ begin
     values(caller,new_restaurant_id,'restaurant.self_serve_created','restaurant',new_restaurant_id::text,jsonb_build_object('trial_plan',trial_plan.code,'trial_days',14));
   return jsonb_build_object('ok',true,'restaurant_id',new_restaurant_id,'slug',new_slug,'trial_ends_at',now()+interval '14 days');
 end $$;
-revoke all on function tapmenu_private.create_restaurant_workspace(text) from public,anon;
+revoke execute on function tapmenu_private.create_restaurant_workspace(text) from PUBLIC;
+revoke execute on function tapmenu_private.create_restaurant_workspace(text) from anon;
 grant execute on function tapmenu_private.create_restaurant_workspace(text) to authenticated;
 create or replace function public.create_restaurant_workspace(p_name text)
 returns jsonb language sql set search_path = '' as $$ select tapmenu_private.create_restaurant_workspace(p_name); $$;
-revoke all on function public.create_restaurant_workspace(text) from public,anon;
+revoke execute on function public.create_restaurant_workspace(text) from PUBLIC;
+revoke execute on function public.create_restaurant_workspace(text) from anon;
 grant execute on function public.create_restaurant_workspace(text) to authenticated;
 
 create or replace function tapmenu_private.platform_upsert_plan(
@@ -52,12 +54,14 @@ begin
  values(auth.uid(),'subscription_plan.upsert','subscription_plan',result_id::text,jsonb_build_object('code',clean_code,'interval',p_interval,'price_paise',p_price_paise,'is_active',p_is_active));
  return result_id;
 end $$;
-revoke all on function tapmenu_private.platform_upsert_plan(uuid,text,text,text,bigint,text,jsonb,jsonb,boolean) from public,anon;
+revoke execute on function tapmenu_private.platform_upsert_plan(uuid,text,text,text,bigint,text,jsonb,jsonb,boolean) from PUBLIC;
+revoke execute on function tapmenu_private.platform_upsert_plan(uuid,text,text,text,bigint,text,jsonb,jsonb,boolean) from anon;
 grant execute on function tapmenu_private.platform_upsert_plan(uuid,text,text,text,bigint,text,jsonb,jsonb,boolean) to authenticated;
 create or replace function public.platform_upsert_plan(
  p_id uuid,p_code text,p_name text,p_description text,p_price_paise bigint,p_interval text,p_limits jsonb,p_features jsonb,p_is_active boolean
 ) returns uuid language sql set search_path = '' as $$
  select tapmenu_private.platform_upsert_plan(p_id,p_code,p_name,p_description,p_price_paise,p_interval,p_limits,p_features,p_is_active);
 $$;
-revoke all on function public.platform_upsert_plan(uuid,text,text,text,bigint,text,jsonb,jsonb,boolean) from public,anon;
+revoke execute on function public.platform_upsert_plan(uuid,text,text,text,bigint,text,jsonb,jsonb,boolean) from PUBLIC;
+revoke execute on function public.platform_upsert_plan(uuid,text,text,text,bigint,text,jsonb,jsonb,boolean) from anon;
 grant execute on function public.platform_upsert_plan(uuid,text,text,text,bigint,text,jsonb,jsonb,boolean) to authenticated;
