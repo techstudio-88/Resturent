@@ -72,7 +72,9 @@ export default function DashboardPage() {
       const displayName = authData.user?.user_metadata?.display_name || authData.user?.email?.split("@")[0] || "Workspace member";
       setProfileName(String(displayName));
       if (!selected) {
-        setDashboardError(ctx.is_platform_admin ? "Platform admin workspace is ready. Choose a restaurant from the admin console to continue." : "No active restaurant workspace is linked to this account yet.");
+        if (ctx.is_platform_admin) { router.replace("/platform"); return; }
+        if (memberships.length === 0) { router.replace("/onboarding"); return; }
+        setDashboardError("No active restaurant workspace is linked to this account yet.");
         setDashboardLoading(false);
         return;
       }
