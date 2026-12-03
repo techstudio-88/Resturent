@@ -1,0 +1,156 @@
+"use client";
+
+import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import { ArrowLeft, Armchair, Check, CirclePlus, Clock3, LoaderCircle, MapPin, Plus, RefreshCw, Users, Utensils } from "lucide-react";
+import { getSupabaseBrowserClient } from "@/lib/supabase/client";
+import type { Tables } from "@/types/database";
+
+type Membership = { restaurant_id: string; name: string; role: string; slug?: string };
+type Branch = Tables<"branches">;
+type DiningTable = Tables<"tables">;
+type ActiveOrder = { table_id: string | null; status: string; created_at: string; order_no: number };
+const terminal = ["completed", "cancelled", "rejected"];
+
+export default function TablesPage() {
+  const router = useRouter();
+  const [restaurant, setRestaurant] = useState<Membership | null>(null);
+  const [branches, setBranches] = useState<Branch[]>([]);
+  const [tables, setTables] = useState<DiningTable[]>([]);
+  const [orders, setOrders] = useState<ActiveOrder[]>([]);
+  const [branchId, setBranchId] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [showBranchForm, setShowBranchForm] = useState(false);
+  const [showTableForm, setShowTableForm] = useState(false);
+  const [branchName, setBranchName] = useState("");
+  const [branchAddress, setBranchAddress] = useState("");
+  const [tableCode, setTableCode] = useState("");
+  const [tableLabel, setTableLabel] = useState("");
+  const [seats, setSeats] = useState("4");
+  const [filter, setFilter] = useState("all");
+
+  const canManage = ["owner", "manager"].includes(restaurant?.role ?? "");
+  const loadFloor = useCallback(async () => {
+    const supabase = getSupabaseBrowserClient();
+    if (!supabase) { router.replace("/login"); return; }
+    setLoading(true); setError("");
+    const { data: context, error: contextError } = await supabase.rpc("get_my_tapmenu_context");
+    if (contextError) { setError(contextError.message); setLoading(false); return; }
+    const ctx = (context ?? {}) as { disabled?: boolean; memberships?: Membership[] };
+    const current = ctx.memberships?.[0] ?? null;
+    if (ctx.disabled || !current) { setError("No active restaurant workspace is linked to this account."); setLoading(false); return; }
+    setRestaurant(current);
+    const [branchResult, tableResult, orderResult] = await Promise.all([
+      supabase.from("branches").select("*").eq("restaurant_id", current.restaurant_id).eq("active", true).order("created_at"),
+      supabase.from("tables").select("*").eq("restaurant_id", current.restaurant_id).order("code"),
+      supabase.from("orders").select("table_id,status,created_at,order_no").eq("restaurant_id", current.restaurant_id).not("table_id", "is", null).order("created_at", { ascending: false }).limit(250),
+    ]);
+    if (branchResult.error || tableResult.error || orderResult.error) {
+      setError(branchResult.error?.message || tableResult.error?.message || orderResult.error?.message || "Unable to load floor data.");
+      setLoading(false); return;
+    }
+    const branchRows = (branchResult.data ?? []) as Branch[];
+    setBranches(branchRows);
+    setTables((tableResult.data ?? []) as DiningTable[]);
+    setOrders((orderResult.data ?? []) as ActiveOrder[]);
+    setBranchId((currentId) => branchRows.some(branch => branch.id === currentId) ? currentId : branchRows[0]?.id ?? "");
+    setLoading(false);
+  }, [router]);
+
+  useEffect(() => {
+    const supabase = getSupabaseBrowserClient();
+    if (!supabase) { router.replace("/login"); return; }
+    supabase.auth.getSession().then(({ data }) => {
+      if (!data.session) router.replace("/login");
+      else void loadFloor();
+    });
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (!session) router.replace("/login");
+    });
+    return () => subscription.unsubscribe();
+  }, [loadFloor, router]);
+
+  const activeOrders = useMemo(() => orders.filter(order => !terminal.includes(order.status)), [orders]);
+  const occupiedIds = useMemo(() => new Set(activeOrders.map(order => order.table_id).filter(Boolean)), [activeOrders]);
+  const visibleTables = useMemo(() => tables.filter(table =>
+    (branchId === "" || table.branch_id === branchId) &&
+    (filter === "all" || (filter === "occupied" ? occupiedIds.has(table.id) : !occupiedIds.has(table.id)))
+  ), [tables, branchId, filter]);
+  const branchTables = tables.filter(table => branchId === "" || table.branch_id === branchId);
+  const occupiedCount = branchTables.filter(table => occupiedIds.has(table.id)).length;
+  const totalSeats = branchTables.filter(table => table.active).reduce((sum, table) => sum + table.seats, 0);
+
+  async function createBranch(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const supabase = getSupabaseBrowserClient();
+    if (!supabase || !restaurant || !canManage) return;
+    setSaving(true); setError(""); setNotice("");
+    const { data, error: insertError } = await supabase.from("branches").insert({
+      restaurant_id: restaurant.restaurant_id, name: branchName.trim(), address: branchAddress.trim(),
+    }).select("*").single();
+    setSaving(false);
+    if (insertError) { setError(insertError.message); return; }
+    setBranches(current => [...current, data as Branch]);
+    setBranchId(data.id);
+    setBranchName(""); setBranchAddress(""); setShowBranchForm(false);
+    setNotice("Your branch is ready. You can now add dining tables.");
+  }
+
+  async function createTable(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const supabase = getSupabaseBrowserClient();
+    if (!supabase || !restaurant || !branchId || !canManage) return;
+    const code = tableCode.trim().toUpperCase();
+    if (!code) { setError("Enter a table code."); return; }
+    setSaving(true); setError(""); setNotice("");
+    const { data, error: insertError } = await supabase.from("tables").insert({
+      restaurant_id: restaurant.restaurant_id, branch_id: branchId, code,
+      label: tableLabel.trim() || `Table ${code}`, seats: Math.max(1, Number(seats) || 4),
+    }).select("*").single();
+    setSaving(false);
+    if (insertError) { setError(insertError.message); return; }
+    setTables(current => [...current, data as DiningTable].sort((a,b) => a.code.localeCompare(b.code)));
+    setTableCode(""); setTableLabel(""); setSeats("4"); setShowTableForm(false);
+    setNotice(`Table ${code} added to your floor.`);
+  }
+
+  async function toggleTable(table: DiningTable) {
+    const supabase = getSupabaseBrowserClient();
+    if (!supabase || !canManage) return;
+    setSaving(true); setError(""); setNotice("");
+    const { error: updateError } = await supabase.from("tables").update({ active: !table.active }).eq("id", table.id).eq("restaurant_id", restaurant?.restaurant_id ?? "");
+    setSaving(false);
+    if (updateError) { setError(updateError.message); return; }
+    setTables(current => current.map(row => row.id === table.id ? { ...row, active: !row.active } : row));
+    setNotice(`${table.label || table.code} ${table.active ? "paused" : "activated"}.`);
+  }
+
+  return <main className="floor-page">
+    <header className="floor-topbar"><button onClick={() => router.push("/")}><ArrowLeft size={17}/> Workspace</button><div className="floor-brand"><span><Utensils size={16}/></span> tapmenu<span>.</span></div><div className="floor-restaurant">{restaurant?.name ?? "Restaurant workspace"}</div></header>
+    <div className="floor-content">
+      <div className="floor-heading"><div><div className="floor-eyebrow">WORKSPACE / FLOOR MANAGEMENT</div><h1>Your floor, <em>beautifully organised.</em></h1><p>Manage branches, dining tables and live occupancy in one place.</p></div><button className="floor-refresh" onClick={() => void loadFloor()} disabled={loading}><RefreshCw size={15}/> Refresh</button></div>
+      {error && <div className="floor-alert error">{error}</div>}
+      {notice && <div className="floor-alert success"><Check size={15}/>{notice}</div>}
+      <div className="floor-stats">
+        <article><span>TABLES IN VIEW</span><strong>{loading ? "—" : branchTables.length}</strong><small>Configured tables</small></article>
+        <article><span>OCCUPIED NOW</span><strong>{loading ? "—" : occupiedCount}</strong><small>With an active order</small></article>
+        <article><span>AVAILABLE</span><strong>{loading ? "—" : Math.max(0, branchTables.filter(t=>t.active).length-occupiedCount)}</strong><small>Ready for guests</small></article>
+        <article><span>SEATING CAPACITY</span><strong>{loading ? "—" : totalSeats}</strong><small>Active seats</small></article>
+      </div>
+      <section className="floor-panel">
+        <div className="floor-panel-head"><div><span className="floor-kicker">YOUR LOCATIONS</span><h2>Branches & dining floor</h2><p>Each table belongs to a branch in your restaurant.</p></div><div className="floor-actions">{canManage && <button className="floor-secondary" onClick={()=>setShowBranchForm(v=>!v)}><MapPin size={15}/> Add branch</button>}{canManage && branches.length>0 && <button className="floor-primary" onClick={()=>setShowTableForm(v=>!v)}><Plus size={16}/> Add table</button>}</div></div>
+        {showBranchForm && <form className="floor-form" onSubmit={createBranch}><label>Branch name<input required value={branchName} onChange={e=>setBranchName(e.target.value)} placeholder="e.g. Main dining room"/></label><label>Address (optional)<input value={branchAddress} onChange={e=>setBranchAddress(e.target.value)} placeholder="Street, city"/></label><button disabled={saving}>{saving ? "Saving…" : "Create branch"}</button></form>}
+        {branches.length>0 && <div className="floor-branch-tabs">{branches.map(branch=><button key={branch.id} className={branchId===branch.id?"selected":""} onClick={()=>setBranchId(branch.id)}><MapPin size={14}/>{branch.name}</button>)}</div>}
+        {showTableForm && branches.length>0 && <form className="floor-form table-form" onSubmit={createTable}><label>Table code<input required value={tableCode} onChange={e=>setTableCode(e.target.value)} placeholder="e.g. T01" maxLength={16}/></label><label>Display name<input value={tableLabel} onChange={e=>setTableLabel(e.target.value)} placeholder="Window seat"/></label><label>Seats<input type="number" min="1" max="30" value={seats} onChange={e=>setSeats(e.target.value)}/></label><button disabled={saving}>{saving ? "Saving…" : "Add dining table"}</button></form>}
+        {branches.length===0 && !loading ? <div className="floor-empty"><div><MapPin size={25}/></div><strong>Start with your first branch</strong><span>Your tables need a branch to belong to. Create your restaurant’s first location to set up the floor.</span>{canManage ? <button onClick={()=>setShowBranchForm(true)}><Plus size={15}/> Create first branch</button> : <small>Ask an owner or manager to create the first branch.</small>}</div> :
+        <><div className="floor-toolbar"><div className="floor-filters">{[["all","All tables"],["occupied","Occupied"],["available","Available"]].map(([value,label])=><button key={value} className={filter===value?"active":""} onClick={()=>setFilter(value)}>{label}</button>)}</div><span>{visibleTables.length} tables</span></div>
+        {loading ? <div className="floor-loading"><LoaderCircle size={20}/> Loading floor plan…</div> : visibleTables.length===0 ? <div className="floor-empty compact"><div><Armchair size={24}/></div><strong>No tables in this view</strong><span>Add a table to begin managing this floor.</span>{canManage && <button onClick={()=>setShowTableForm(true)}><Plus size={15}/> Add first table</button>}</div> :
+        <div className="floor-table-grid">{visibleTables.map(table=>{const occupied=occupiedIds.has(table.id);const order=activeOrders.find(row=>row.table_id===table.id);return <article key={table.id} className={`floor-table-card ${occupied?"occupied":""} ${!table.active?"paused":""}`}><div className="floor-table-top"><span className="floor-table-icon"><Armchair size={19}/></span><span className={`floor-state ${!table.active?"paused":occupied?"busy":"free"}`}>{!table.active?"Paused":occupied?"Occupied":"Available"}</span></div><h3>{table.label || `Table ${table.code}`}</h3><div className="floor-table-code">TABLE {table.code}</div><div className="floor-table-meta"><span><Users size={14}/>{table.seats} seats</span>{order ? <span><Clock3 size={13}/>Order #{order.order_no}</span> : <span><Check size={13}/>{table.active?"Ready":"Offline"}</span>}</div>{canManage && <button className="floor-toggle" disabled={saving || occupied} onClick={()=>void toggleTable(table)}>{table.active?"Pause table":"Activate table"}</button>}</article>})}</div>}</>}
+      </section>
+      <div className="floor-footnote">Occupancy is calculated from live orders linked to each table. Tables with active orders cannot be paused.</div>
+    </div>
+  </main>;
+}
