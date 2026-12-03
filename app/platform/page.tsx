@@ -31,7 +31,8 @@ export default function PlatformPage(){
    supabase.from("subscription_plans").select("*").order("created_at",{ascending:false}),
    supabase.from("restaurants").select("id,name,slug,status,created_at,primary_owner_user_id").order("created_at",{ascending:false}),
    supabase.from("subscriptions").select("id,restaurant_id,status,starts_at,current_period_end,plan_id,subscription_plans(name,price_paise,billing_interval)").order("created_at",{ascending:false}),
-   supabase.from("platform_audit_logs").select("id,action,target_type,target_id,created_at,metadata").order("created_at",{ascending:false}).limit(8)
+   supabase.from("platform_audit_logs").select("id,action,target_type,target_id,created_at,metadata").order("created_at",{ascending:false}).limit(8),
+   supabase.from("support_requests").select("id,restaurant_id,subject,message,status,reply,created_at,restaurants(name,slug)").order("created_at",{ascending:false}).limit(30)
   ]);
   const failed=planRes.error||restaurantRes.error||subscriptionRes.error||auditRes.error||requestRes.error;
   if(failed){setError(failed.message);setLoading(false);return;}
