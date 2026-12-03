@@ -57,5 +57,6 @@ begin
 end;
 $function$;
 
-revoke all on function public.staff_sync_kitchen_order_items(uuid) from public;
+revoke execute on function public.staff_sync_kitchen_order_items(uuid) from PUBLIC;
+revoke execute on function public.staff_sync_kitchen_order_items(uuid) from anon;
 grant execute on function public.staff_sync_kitchen_order_items(uuid) to authenticated;
