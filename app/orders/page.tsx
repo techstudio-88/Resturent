@@ -1,0 +1,139 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import { ArrowLeft, CheckCircle2, Clock3, Filter, LoaderCircle, RefreshCw, Search, Utensils, XCircle } from "lucide-react";
+import { getSupabaseBrowserClient } from "@/lib/supabase/client";
+
+type Membership = { restaurant_id: string; name: string; role: string };
+type OrderRow = { id: string; order_no: number; status: string; total_paise: number; table_code: string | null; created_at: string; payment_status: string; notes: string | null };
+type OrderItemRow = { order_id: string; name_snapshot: string; quantity: number };
+
+const amount = (paise: number) => new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format(paise / 100);
+const nextStatus: Record<string, { status: string; label: string }> = {
+  placed: { status: "accepted", label: "Accept order" },
+  new: { status: "accepted", label: "Accept order" },
+  accepted: { status: "preparing", label: "Start preparing" },
+  preparing: { status: "ready", label: "Mark ready" },
+  ready: { status: "served", label: "Mark served" },
+  served: { status: "completed", label: "Complete order" },
+};
+const statusClass = (status: string) => ["ready","served","completed"].includes(status) ? "done" : ["cancelled","rejected"].includes(status) ? "cancelled" : ["placed","new","accepted"].includes(status) ? "new" : "progress";
+
+export default function OrdersPage() {
+  const router = useRouter();
+  const [restaurant, setRestaurant] = useState<Membership | null>(null);
+  const [orders, setOrders] = useState<OrderRow[]>([]);
+  const [items, setItems] = useState<OrderItemRow[]>([]);
+  const [filter, setFilter] = useState("all");
+  const [search, setSearch] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [busyId, setBusyId] = useState("");
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+
+  const loadOrders = useCallback(async () => {
+    const supabase = getSupabaseBrowserClient();
+    if (!supabase) { router.replace("/login"); return; }
+    setLoading(true); setError("");
+    const { data: context, error: contextError } = await supabase.rpc("get_my_tapmenu_context");
+    if (contextError) { setError(contextError.message); setLoading(false); return; }
+    const ctx = (context ?? {}) as { disabled?: boolean; memberships?: Membership[] };
+    const current = ctx.memberships?.[0] ?? null;
+    if (ctx.disabled || !current) { setError("No active restaurant workspace is linked to this account."); setLoading(false); return; }
+    setRestaurant(current);
+    const { data, error: queryError } = await supabase.from("orders")
+      .select("id,order_no,status,total_paise,table_code,created_at,payment_status,notes")
+      .eq("restaurant_id", current.restaurant_id)
+      .order("created_at", { ascending: false })
+      .limit(100);
+    if (queryError) { setError(queryError.message); setLoading(false); return; }
+    const rows = (data ?? []) as OrderRow[];
+    setOrders(rows);
+    const ids = rows.map(row => row.id);
+    if (ids.length) {
+      const { data: itemData, error: itemError } = await supabase.from("order_items")
+        .select("order_id,name_snapshot,quantity").in("order_id", ids);
+      if (itemError) setMessage("Some order item details could not be loaded.");
+      setItems((itemData ?? []) as OrderItemRow[]);
+    } else setItems([]);
+    setLoading(false);
+  }, [router]);
+
+  useEffect(() => {
+    const supabase = getSupabaseBrowserClient();
+    if (!supabase) { router.replace("/login"); return; }
+    supabase.auth.getSession().then(({ data }) => {
+      if (!data.session) router.replace("/login");
+      else void loadOrders();
+    });
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (!session) router.replace("/login");
+    });
+    return () => subscription.unsubscribe();
+  }, [loadOrders, router]);
+
+  const visibleOrders = useMemo(() => orders.filter(order =>
+    (filter === "all" || order.status === filter) &&
+    (` ${order.order_no} ${order.table_code ?? ""} ${order.status} ${order.payment_status} `.toLowerCase().includes(search.toLowerCase()))
+  ), [orders, filter, search]);
+
+  async function changeStatus(order: OrderRow) {
+    const transition = nextStatus[order.status];
+    const supabase = getSupabaseBrowserClient();
+    if (!transition || !supabase) return;
+    setBusyId(order.id); setMessage(""); setError("");
+    const { data, error: actionError } = await supabase.rpc("staff_change_order_status", {
+      p_order_id: order.id,
+      p_to_status: transition.status,
+      p_note: "Updated from TapMenu order workspace",
+    });
+    setBusyId("");
+    if (actionError) { setError(actionError.message); return; }
+    const result = data as { ok?: boolean; status?: string } | null;
+    if (!result?.ok) { setError("The order status could not be updated."); return; }
+    setMessage(`Order #${order.order_no} moved to ${transition.status}.`);
+    await loadOrders();
+  }
+
+  const counts = {
+    all: orders.length,
+    active: orders.filter(order => !["completed","cancelled"].includes(order.status)).length,
+    preparing: orders.filter(order => order.status === "preparing").length,
+    ready: orders.filter(order => order.status === "ready").length,
+  };
+
+  return <main className="orders-page">
+    <header className="orders-topbar"><button onClick={() => router.push("/")}><ArrowLeft size={17}/> Workspace</button><div className="orders-brand"><span><Utensils size={16}/></span> tapmenu<span>.</span></div><div className="orders-restaurant">{restaurant?.name ?? "Restaurant workspace"}</div></header>
+    <div className="orders-content">
+      <div className="orders-heading"><div><div className="orders-eyebrow">WORKSPACE / ORDER MANAGEMENT</div><h1>Every order, <em>under control.</em></h1><p>Review incoming orders and move each one through service.</p></div><button className="orders-refresh" onClick={() => void loadOrders()} disabled={loading}><RefreshCw size={15}/> Refresh</button></div>
+      <div className="orders-summary">
+        <div><span>ALL ORDERS</span><strong>{loading ? "—" : counts.all}</strong></div>
+        <div><span>ACTIVE</span><strong>{loading ? "—" : counts.active}</strong></div>
+        <div><span>PREPARING</span><strong>{loading ? "—" : counts.preparing}</strong></div>
+        <div><span>READY</span><strong>{loading ? "—" : counts.ready}</strong></div>
+      </div>
+      <section className="orders-board">
+        <div className="orders-board-head"><div><h2>Order queue</h2><p>Latest 100 orders from your restaurant</p></div><div className="orders-search"><Search size={15}/><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Search order, table or status"/></div></div>
+        <div className="orders-filters"><Filter size={14}/>{[["all","All orders"],["placed","New"],["accepted","Accepted"],["preparing","Preparing"],["ready","Ready"],["served","Served"],["completed","Completed"],["cancelled","Cancelled"]].map(([value,label]) => <button key={value} className={filter===value?"active":""} onClick={() => setFilter(value)}>{label}</button>)}</div>
+        {message && <div className="orders-message">{message}</div>}
+        {error && <div className="orders-error">{error}</div>}
+        {loading ? <div className="orders-empty"><LoaderCircle className="orders-spin" size={22}/> Loading orders…</div> :
+          visibleOrders.length === 0 ? <div className="orders-empty"><CheckCircle2 size={25}/><strong>No matching orders</strong><span>New orders will appear here when guests place them.</span></div> :
+          <div className="orders-list">{visibleOrders.map(order => {
+            const transition = nextStatus[order.status];
+            const orderItems = items.filter(item => item.order_id === order.id);
+            return <article className="order-card" key={order.id}>
+              <div className="order-card-top"><div><strong>#{order.order_no}</strong><span className={`order-status ${statusClass(order.status)}`}>{order.status.replaceAll("_"," ")}</span></div><time><Clock3 size={13}/>{new Date(order.created_at).toLocaleString("en-IN",{day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"})}</time></div>
+              <div className="order-card-middle"><div className="order-table-label">{order.table_code ? `TABLE ${order.table_code}` : "TAKEAWAY"}</div><strong>{amount(order.total_paise)}</strong></div>
+              <div className="order-card-items">{orderItems.length ? orderItems.map(item => `${item.quantity}× ${item.name_snapshot}`).join(" · ") : "Item details unavailable"}</div>
+              {order.notes && <div className="order-card-note">Note: {order.notes}</div>}
+              <div className="order-card-bottom"><span>Payment · {order.payment_status || "pending"}</span>{transition && <button onClick={() => void changeStatus(order)} disabled={busyId===order.id}>{busyId===order.id ? <LoaderCircle className="orders-spin" size={14}/> : <CheckCircle2 size={14}/>} {transition.label}</button>}{!transition && <span className="order-closed"><XCircle size={13}/> Closed</span>}</div>
+            </article>;
+          })}</div>
+        }
+      </section>
+      <footer className="orders-footer"><span>TapMenu · Restaurant OS</span><span>Order transitions are validated by your Supabase backend.</span></footer>
+    </div>
+  </main>;
+}
