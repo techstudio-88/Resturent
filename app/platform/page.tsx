@@ -7,7 +7,7 @@ import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 type Plan={id:string;code:string;name:string;description:string;price_paise:number;billing_interval:string;limits:Record<string,number>;features:string[];is_active:boolean;created_at:string};
 type Restaurant={id:string;name:string;slug:string;status:string;created_at:string;primary_owner_user_id:string|null};
 type Subscription={id:string;restaurant_id:string;status:string;starts_at:string;current_period_end:string|null;plan_id:string;subscription_plans?:{name:string;price_paise:number;billing_interval:string}|null};
-type Audit={id:number;action:string;target_type:string;target_id:string|null;created_at:string;metadata:Record<string,unknown>};
+type Audit={id:number;action:string;target_type:string;target_id:string|null;created_at:string;metadata:Record<string,unknown>};\ntype BillingRequest={id:string;restaurant_id:string;subject:string;message:string;status:string;reply:string;created_at:string;restaurants?:{name:string;slug:string}|null};
 const money=(paise:number)=>new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR",maximumFractionDigits:0}).format((paise||0)/100);
 const date=(value:string|null)=>value?new Date(value).toLocaleDateString("en-IN",{day:"2-digit",month:"short",year:"numeric"}):"—";
 const emptyForm={id:"",code:"",name:"",description:"",price:"0",interval:"monthly",maxTables:"10",maxBranches:"1",maxEmployees:"5",maxMenuItems:"50",features:"digital_menu, qr_nfc, kitchen_display, guest_order_tracking, counter_pos",active:true};
@@ -16,7 +16,7 @@ export default function PlatformPage(){
  const router=useRouter();
  const [admin,setAdmin]=useState(false);const [loading,setLoading]=useState(true);const [saving,setSaving]=useState(false);
  const [error,setError]=useState("");const [notice,setNotice]=useState("");
- const [plans,setPlans]=useState<Plan[]>([]);const [restaurants,setRestaurants]=useState<Restaurant[]>([]);const [subscriptions,setSubscriptions]=useState<Subscription[]>([]);const [audit,setAudit]=useState<Audit[]>([]);
+ const [plans,setPlans]=useState<Plan[]>([]);const [restaurants,setRestaurants]=useState<Restaurant[]>([]);const [subscriptions,setSubscriptions]=useState<Subscription[]>([]);const [audit,setAudit]=useState<Audit[]>([]);const [requests,setRequests]=useState<BillingRequest[]>([]);const [replyDrafts,setReplyDrafts]=useState<Record<string,string>>({});const [requestBusy,setRequestBusy]=useState("");
  const [query,setQuery]=useState("");const [form,setForm]=useState(emptyForm);const [editor,setEditor]=useState(false);
  const load=useCallback(async()=>{
   const supabase=getSupabaseBrowserClient();if(!supabase){router.replace("/login");return;}
@@ -27,16 +27,16 @@ export default function PlatformPage(){
   const context=(ctx??{}) as {disabled?:boolean;is_platform_admin?:boolean};
   if(context.disabled||!context.is_platform_admin){router.replace("/");return;}
   setAdmin(true);
-  const [planRes,restaurantRes,subscriptionRes,auditRes]=await Promise.all([
+  const [planRes,restaurantRes,subscriptionRes,auditRes,requestRes]=await Promise.all([
    supabase.from("subscription_plans").select("*").order("created_at",{ascending:false}),
    supabase.from("restaurants").select("id,name,slug,status,created_at,primary_owner_user_id").order("created_at",{ascending:false}),
    supabase.from("subscriptions").select("id,restaurant_id,status,starts_at,current_period_end,plan_id,subscription_plans(name,price_paise,billing_interval)").order("created_at",{ascending:false}),
    supabase.from("platform_audit_logs").select("id,action,target_type,target_id,created_at,metadata").order("created_at",{ascending:false}).limit(8)
   ]);
-  const failed=planRes.error||restaurantRes.error||subscriptionRes.error||auditRes.error;
+  const failed=planRes.error||restaurantRes.error||subscriptionRes.error||auditRes.error||requestRes.error;
   if(failed){setError(failed.message);setLoading(false);return;}
   setPlans((planRes.data??[]) as unknown as Plan[]);setRestaurants((restaurantRes.data??[]) as Restaurant[]);
-  setSubscriptions((subscriptionRes.data??[]) as unknown as Subscription[]);setAudit((auditRes.data??[]) as Audit[]);
+  setSubscriptions((subscriptionRes.data??[]) as unknown as Subscription[]);setAudit((auditRes.data??[]) as Audit[]);setRequests((requestRes.data??[]) as unknown as BillingRequest[]);
   setLoading(false);
  },[router]);
  useEffect(()=>{void load();},[load]);
@@ -50,7 +50,7 @@ export default function PlatformPage(){
   const {error:saveError}=await supabase.rpc("platform_upsert_plan",{p_id:form.id||null,p_code:form.code.trim().toLowerCase(),p_name:form.name.trim(),p_description:form.description.trim(),p_price_paise:Math.round(Number(form.price||0)*100),p_interval:form.interval,p_limits:limits,p_features:features,p_is_active:form.active});
   setSaving(false);if(saveError){setError(saveError.message);return;}setNotice("Subscription plan saved. Changes are recorded in the platform audit log.");setEditor(false);await load();
  }
- if(loading)return <main className="auth-loading"><div className="auth-loading-mark">t.</div><span>Opening TapMenu Control Centre…</span></main>;
+ async function updateRequest(request:BillingRequest,status:string){const supabase=getSupabaseBrowserClient();if(!supabase)return;setRequestBusy(request.id);setError("");const reply=replyDrafts[request.id]??request.reply??"";const {error:e}=await supabase.from("support_requests").update({status,reply}).eq("id",request.id);setRequestBusy("");if(e){setError(e.message);return;}setRequests(current=>current.map(row=>row.id===request.id?{...row,status,reply}:row));setNotice("Billing request updated.");}\n if(loading)return <main className="auth-loading"><div className="auth-loading-mark">t.</div><span>Opening TapMenu Control Centre…</span></main>;
  return <main className="saas-page"><header className="saas-topbar"><div className="saas-brand"><span className="saas-brand-mark">t.</span>tapmenu<span className="period">.</span><span style={{fontSize:8,letterSpacing:1.2,color:"#d9b5c0",marginLeft:5}}>CONTROL CENTRE</span></div><div className="saas-top-actions"><button onClick={()=>void load()}><RefreshCw size={13}/> Refresh</button><button onClick={async()=>{await getSupabaseBrowserClient()?.auth.signOut();router.replace("/login");}}><LogOut size={13}/> Sign out</button></div></header>
  <div className="saas-wrap"><div className="saas-eyebrow">PLATFORM OPERATIONS / SUPER ADMIN</div><h1 className="saas-title">Your SaaS business, <span style={{color:"#a62d49"}}>at a glance.</span></h1><p className="saas-subtitle">Manage restaurant tenants, subscription catalogue and platform activity from one secure console.</p>
  {error&&<div className="saas-alert error">{error}</div>}{notice&&<div className="saas-alert success">{notice}</div>}
