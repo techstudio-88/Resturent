@@ -11,19 +11,30 @@ const nav = [
   { label: "Manage", items: [{ name: "Menu & catalog", icon: UtensilsCrossed }, { name: "Customers", icon: Users }, { name: "Inventory", icon: Package }, { name: "Payments", icon: WalletCards }] },
   { label: "Business", items: [{ name: "Analytics", icon: Activity }, { name: "Team & access", icon: ShieldCheck }, { name: "Settings", icon: Settings2 }] },
 ];
-const orders = [
-  { id: "#TM-2048", guest: "Aarav Mehta", table: "Table 08", items: "2 items · Paneer Tikka, Lime Soda", amount: "₹648", time: "2 min ago", status: "Preparing", tone: "amber" },
-  { id: "#TM-2047", guest: "Diya Sharma", table: "Table 12", items: "3 items · Margherita, Garlic Bread", amount: "₹890", time: "5 min ago", status: "New order", tone: "rose" },
-  { id: "#TM-2046", guest: "Kabir Singh", table: "Table 03", items: "1 item · Classic Veg Burger", amount: "₹320", time: "8 min ago", status: "Ready", tone: "green" },
-  { id: "#TM-2045", guest: "Anaya Kapoor", table: "Takeaway", items: "4 items · Family meal combo", amount: "₹1,240", time: "11 min ago", status: "Preparing", tone: "amber" },
-];
-const revenue = [34, 48, 39, 62, 53, 73, 58, 68, 49, 78, 64, 88, 72, 95, 77, 83, 69, 100, 82, 91, 74, 86, 67, 96];
-
-function money(value: string) { return value; }
+type LiveOrder = { id: string; orderNo: number; table: string; items: string; amount: number; createdAt: string; status: string; paymentStatus: string; tableOrder: boolean };
+type Membership = { restaurant_id: string; slug: string; name: string; status: string; role: string };
+const currency = (paise: number) => new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format((paise || 0) / 100);
+const statusTone = (status: string) => /ready|served|completed/i.test(status) ? "green" : /new|pending|placed/i.test(status) ? "rose" : /cancel|reject/i.test(status) ? "rose" : "amber";
+const timeAgo = (value: string) => {
+  const minutes = Math.max(0, Math.floor((Date.now() - new Date(value).getTime()) / 60000));
+  if (minutes < 1) return "Just now";
+  if (minutes < 60) return `${minutes} min ago`;
+  const hours = Math.floor(minutes / 60);
+  return hours < 24 ? `${hours} hr ago` : new Date(value).toLocaleDateString("en-IN");
+};
 
 export default function DashboardPage() {
   const router = useRouter();
   const [authReady, setAuthReady] = useState(false);
+  const [restaurant, setRestaurant] = useState<Membership | null>(null);
+  const [profileName, setProfileName] = useState("Workspace member");
+  const [liveOrders, setLiveOrders] = useState<LiveOrder[]>([]);
+  const [todayOrders, setTodayOrders] = useState(0);
+  const [todayRevenue, setTodayRevenue] = useState(0);
+  const [occupiedTables, setOccupiedTables] = useState<number | null>(null);
+  const [tableCount, setTableCount] = useState<number | null>(null);
+  const [dashboardLoading, setDashboardLoading] = useState(true);
+  const [dashboardError, setDashboardError] = useState("");
   useEffect(() => {
     const supabase = getSupabaseBrowserClient();
     if (!supabase) { router.replace("/login"); return; }
@@ -37,30 +48,100 @@ export default function DashboardPage() {
     });
     return () => subscription.unsubscribe();
   }, [router]);
+  useEffect(() => {
+    if (!authReady) return;
+    let cancelled = false;
+    async function loadWorkspace() {
+      const supabase = getSupabaseBrowserClient();
+      if (!supabase) return;
+      setDashboardLoading(true);
+      setDashboardError("");
+      const [{ data: context, error: contextError }, { data: authData }] = await Promise.all([
+        supabase.rpc("get_my_tapmenu_context"),
+        supabase.auth.getUser(),
+      ]);
+      if (cancelled) return;
+      if (contextError) { setDashboardError(contextError.message); setDashboardLoading(false); return; }
+      const ctx = (context ?? {}) as { disabled?: boolean; is_platform_admin?: boolean; memberships?: Membership[] };
+      if (ctx.disabled) { setDashboardError("This account is disabled. Please contact your workspace administrator."); setDashboardLoading(false); return; }
+      const memberships = Array.isArray(ctx.memberships) ? ctx.memberships : [];
+      const selected = memberships[0] ?? null;
+      setRestaurant(selected);
+      const displayName = authData.user?.user_metadata?.display_name || authData.user?.email?.split("@")[0] || "Workspace member";
+      setProfileName(String(displayName));
+      if (!selected) {
+        setDashboardError(ctx.is_platform_admin ? "Platform admin workspace is ready. Choose a restaurant from the admin console to continue." : "No active restaurant workspace is linked to this account yet.");
+        setDashboardLoading(false);
+        return;
+      }
+      const now = new Date();
+      const dateParts = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
+      const start = new Date(dateParts + "T00:00:00+05:30").toISOString();
+      const { data: rows, error: ordersError } = await supabase.from("orders")
+        .select("id,order_no,status,total_paise,table_code,table_id,created_at,payment_status")
+        .eq("restaurant_id", selected.restaurant_id)
+        .gte("created_at", start)
+        .order("created_at", { ascending: false });
+      if (cancelled) return;
+      if (ordersError) { setDashboardError(ordersError.message); setDashboardLoading(false); return; }
+      const allOrders = rows ?? [];
+      setTodayOrders(allOrders.length);
+      setTodayRevenue(allOrders.reduce((sum, row) => sum + (row.total_paise || 0), 0));
+      const recent = allOrders.slice(0, 5);
+      const ids = recent.map(row => row.id);
+      const { data: itemRows } = ids.length ? await supabase.from("order_items").select("order_id,name_snapshot,quantity").in("order_id", ids) : { data: [] };
+      if (cancelled) return;
+      const itemsByOrder = new Map<string, string[]>();
+      (itemRows ?? []).forEach(item => {
+        const list = itemsByOrder.get(item.order_id) ?? [];
+        list.push(`${item.quantity}× ${item.name_snapshot}`);
+        itemsByOrder.set(item.order_id, list);
+      });
+      setLiveOrders(recent.map(row => ({
+        id: row.id, orderNo: Number(row.order_no), table: row.table_code ? `Table ${row.table_code}` : "Takeaway",
+        items: (itemsByOrder.get(row.id) ?? []).join(", ") || "Items unavailable",
+        amount: row.total_paise || 0, createdAt: row.created_at, status: row.status,
+        paymentStatus: row.payment_status, tableOrder: Boolean(row.table_id),
+      })));
+      const { count: totalTables } = await supabase.from("tables").select("id", { count: "exact", head: true }).eq("restaurant_id", selected.restaurant_id);
+      if (cancelled) return;
+      setTableCount(totalTables ?? 0);
+      setOccupiedTables(null);
+      setDashboardLoading(false);
+    }
+    loadWorkspace().catch(error => {
+      if (!cancelled) { setDashboardError(error instanceof Error ? error.message : "Unable to load workspace data."); setDashboardLoading(false); }
+    });
+    return () => { cancelled = true; };
+  }, [authReady]);
   const [active, setActive] = useState("Overview");
   const [range, setRange] = useState("Today");
   const [mobileOpen, setMobileOpen] = useState(false);
   const [notice, setNotice] = useState(false);
+  const averageOrder = todayOrders ? todayRevenue / todayOrders : 0;
+  const chartValues = Array.from({ length: 24 }, (_, hour) => liveOrders.filter(order => new Date(order.createdAt).getHours() === hour).reduce((sum, order) => sum + order.amount / 100, 0));
+  const chartMax = Math.max(1, ...chartValues);
+  const revenueChart = chartValues.map(value => Math.max(4, Math.round(value / chartMax * 100)));
   const greeting = useMemo(() => new Intl.DateTimeFormat("en-IN", { weekday: "long", day: "numeric", month: "long" }).format(new Date()), []);
   if (!authReady) return <main className="auth-loading"><div className="auth-loading-mark">t.</div><span>Opening your workspace…</span></main>;
   return <main className="app-shell">
     <aside className={`sidebar ${mobileOpen ? "sidebar-open" : ""}`}>
       <div className="brand-row"><div className="brand-mark"><UtensilsCrossed size={19}/></div><div><div className="brand-name">tapmenu<span>.</span></div><div className="brand-caption">RESTAURANT OS</div></div><button className="icon-btn mobile-close" onClick={()=>setMobileOpen(false)} aria-label="Close menu"><X size={18}/></button></div>
-      <button className="workspace-switch"><div className="restaurant-avatar">S</div><div className="workspace-copy"><strong>Slate & Saffron</strong><span>Premium workspace</span></div><ChevronDown size={15}/></button>
+      <button className="workspace-switch"><div className="restaurant-avatar">S</div><div className="workspace-copy"><strong>{restaurant?.name ?? "TapMenu workspace"}</strong><span>{restaurant?.role ? restaurant.role.replaceAll("_", " ") : "Select a workspace"}</span></div><ChevronDown size={15}/></button>
       <div className="nav-scroll">{nav.map((group)=><section className="nav-group" key={group.label}><p className="nav-label">{group.label}</p>{group.items.map((item)=>{const Icon=item.icon;return <button key={item.name} onClick={()=>{setActive(item.name);setMobileOpen(false)}} className={`nav-item ${active===item.name?"active":""}`}><Icon size={17} strokeWidth={1.8}/><span>{item.name}</span>{item.count&&<i>{item.count}</i>}</button>})}</section>)}</div>
-      <div className="sidebar-bottom"><div className="plan-card"><div className="plan-icon"><Sparkles size={15}/></div><div><strong>Growth plan</strong><span>14 days left in trial</span></div><button aria-label="Plan details"><ChevronRight size={15}/></button><div className="plan-progress"><span/></div></div><button className="profile-row"><div className="profile-avatar">YG</div><div className="profile-copy"><strong>Workspace owner</strong><span>Owner account</span></div><MoreHorizontal size={18}/></button></div>
+      <div className="sidebar-bottom"><div className="plan-card"><div className="plan-icon"><Sparkles size={15}/></div><div><strong>Growth plan</strong><span>14 days left in trial</span></div><button aria-label="Plan details"><ChevronRight size={15}/></button><div className="plan-progress"><span/></div></div><button className="profile-row"><div className="profile-avatar">{profileName.slice(0,2).toUpperCase()}</div><div className="profile-copy"><strong>{profileName}</strong><span>{restaurant?.role ?? "Workspace member"}</span></div><MoreHorizontal size={18}/></button></div>
     </aside>
     {mobileOpen&&<button className="mobile-scrim" onClick={()=>setMobileOpen(false)} aria-label="Close navigation"/>}
     <section className="main-area">
-      <header className="topbar"><div className="topbar-left"><button className="icon-btn mobile-menu" onClick={()=>setMobileOpen(true)} aria-label="Open menu"><Menu size={19}/></button><div className="breadcrumb">Workspace <ChevronRight size={14}/> <strong>{active}</strong></div></div><div className="topbar-actions"><div className="search-box"><Search size={16}/><span>Search anything...</span><kbd>⌘ K</kbd></div><button className="icon-btn notification-btn" onClick={()=>setNotice(!notice)} aria-label="Notifications"><Bell size={18}/><i/></button><div className="top-divider"/><div className="top-avatar">YG</div></div></header>
+      <header className="topbar"><div className="topbar-left"><button className="icon-btn mobile-menu" onClick={()=>setMobileOpen(true)} aria-label="Open menu"><Menu size={19}/></button><div className="breadcrumb">Workspace <ChevronRight size={14}/> <strong>{active}</strong></div></div><div className="topbar-actions"><div className="search-box"><Search size={16}/><span>Search anything...</span><kbd>⌘ K</kbd></div><button className="icon-btn notification-btn" onClick={()=>setNotice(!notice)} aria-label="Notifications"><Bell size={18}/><i/></button><div className="top-divider"/><button className="top-avatar" title="Sign out" onClick={async()=>{const supabase=getSupabaseBrowserClient();await supabase?.auth.signOut();router.replace("/login");}}>{profileName.slice(0,2).toUpperCase()}</button></div></header>
       {notice&&<div className="notice-pop"><strong>You’re all caught up</strong><span>New order alerts will appear here.</span></div>}
-      <div className="content-wrap"><div className="page-heading"><div><div className="eyebrow"><span className="live-dot"/> LIVE WORKSPACE <span className="eyebrow-sep">/</span> {greeting}</div><h1>Good evening<span>,</span> let’s grow.</h1><p>Here’s what’s happening at your restaurant today.</p></div><div className="heading-actions"><button className="secondary-btn"><Download size={15}/> Export report</button><button className="primary-btn"><Plus size={17}/> Create order</button></div></div>
-      <div className="hero-strip"><div className="hero-copy"><div className="hero-kicker"><Sparkles size={13}/> YOUR DAILY BRIEFING</div><h2>Your service is looking <em>strong.</em></h2><p>Orders are flowing smoothly. You’re up <b>12.8%</b> in revenue compared to yesterday.</p></div><div className="hero-stats"><div><span>Service health</span><strong><i className="health-dot"/> Excellent</strong></div><div><span>Avg. prep time</span><strong>14 <small>min</small></strong></div><div><span>Guest satisfaction</span><strong>4.9 <small>/ 5</small></strong></div></div><div className="hero-orb orb-one"/><div className="hero-orb orb-two"/></div>
+      <div className="content-wrap"><div className="page-heading"><div><div className="eyebrow"><span className="live-dot"/> LIVE WORKSPACE <span className="eyebrow-sep">/</span> {greeting}</div><h1>Good evening<span>,</span> let’s grow.</h1><p>{restaurant ? `Here’s what’s happening at ${restaurant.name} today.` : "Your restaurant workspace overview."}</p></div><div className="heading-actions"><button className="secondary-btn"><Download size={15}/> Export report</button><button className="primary-btn"><Plus size={17}/> Create order</button></div></div>
+      <div className="hero-strip"><div className="hero-copy"><div className="hero-kicker"><Sparkles size={13}/> YOUR DAILY BRIEFING</div><h2>Your service is looking <em>strong.</em></h2><p>{dashboardLoading ? "Syncing your restaurant data…" : `${todayOrders} orders recorded today. Figures below are loaded from your workspace database.`}</p></div><div className="hero-stats"><div><span>Service health</span><strong><i className="health-dot"/> {dashboardLoading ? "Syncing" : dashboardError ? "Needs attention" : "Connected"}</strong></div><div><span>Avg. prep time</span><strong>— <small>min</small></strong></div><div><span>Guest satisfaction</span><strong>— <small>/ 5</small></strong></div></div><div className="hero-orb orb-one"/><div className="hero-orb orb-two"/></div>
       <div className="section-row"><div><h3>Today at a glance</h3><p>Your restaurant’s key performance indicators</p></div><button className="date-select"><CalendarDays size={15}/>{range}<ChevronDown size={14}/></button></div>
-      <div className="metric-grid">{[{label:"Gross revenue",value:"₹48,290",change:"+12.8%",up:true,icon:WalletCards,foot:"vs. yesterday",color:"violet"},{label:"Total orders",value:"186",change:"+8.4%",up:true,icon:ShoppingBag,foot:"vs. yesterday",color:"orange"},{label:"Average order value",value:"₹259.62",change:"+3.2%",up:true,icon:CreditCard,foot:"vs. yesterday",color:"blue"},{label:"Table occupancy",value:"78%",change:"−2.1%",up:false,icon:Users,foot:"vs. yesterday",color:"green"}].map((m,i)=>{const Icon=m.icon;return <motion.article initial={{opacity:0,y:14}} animate={{opacity:1,y:0}} transition={{delay:i*.07,duration:.4}} className="metric-card" key={m.label}><div className="metric-top"><span>{m.label}</span><div className={`metric-icon ${m.color}`}><Icon size={17}/></div></div><div className="metric-value">{m.value}</div><div className="metric-bottom"><span className={`trend ${m.up?"positive":"negative"}`}>{m.up?<ArrowUpRight size={14}/>:<ArrowDownRight size={14}/>} {m.change}</span><span>{m.foot}</span></div><div className={`metric-spark ${m.color}`}><span style={{height:`${48+i*7}%`}}/><span style={{height:`${68-i*4}%`}}/><span style={{height:`${56+i*6}%`}}/><span style={{height:`${82-i*5}%`}}/><span style={{height:`${63+i*3}%`}}/><span style={{height:`${92-i*4}%`}}/></div></motion.article>})}</div>
-      <div className="dashboard-grid"><section className="panel revenue-panel"><div className="panel-head"><div><h3>Revenue overview</h3><p>Track your earnings throughout the day</p></div><button className="subtle-select">Today <ChevronDown size={13}/></button></div><div className="chart-summary"><strong>₹48,290</strong><span className="trend positive"><ArrowUpRight size={14}/> 12.8%</span><small>vs. previous day</small></div><div className="chart-area"><div className="chart-y"><span>₹10k</span><span>₹7.5k</span><span>₹5k</span><span>₹2.5k</span><span>₹0</span></div><div className="chart-main"><div className="chart-gridlines"><i/><i/><i/><i/><i/></div><svg viewBox="0 0 720 190" preserveAspectRatio="none" className="revenue-chart"><defs><linearGradient id="chartFill" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor="#a62d49" stopOpacity=".22"/><stop offset="100%" stopColor="#a62d49" stopOpacity="0"/></linearGradient></defs><path d={`M ${revenue.map((v,i)=>`${i*31.3},${180-v*1.55}`).join(" L ")} L 720 190 L 0 190 Z`} fill="url(#chartFill)"/><polyline points={revenue.map((v,i)=>`${i*31.3},${180-v*1.55}`).join(" ")} fill="none" stroke="#a62d49" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"/></svg><div className="chart-x"><span>9 AM</span><span>11 AM</span><span>1 PM</span><span>3 PM</span><span>5 PM</span><span>7 PM</span><span>9 PM</span></div></div></div></section>
-      <section className="panel channel-panel"><div className="panel-head"><div><h3>Order channels</h3><p>Where your guests order from</p></div><button className="more-btn"><MoreHorizontal size={18}/></button></div><div className="donut-wrap"><div className="donut"><div><strong>186</strong><span>Total orders</span></div></div></div><div className="channel-legend"><div><i className="legend-dot qr"/><span>QR dine-in</span><strong>112 <small>60%</small></strong></div><div><i className="legend-dot takeaway"/><span>Takeaway</span><strong>48 <small>26%</small></strong></div><div><i className="legend-dot online"/><span>Online</span><strong>26 <small>14%</small></strong></div></div></section></div>
-      <section className="panel orders-panel"><div className="panel-head"><div><h3>Live order activity <span className="live-pill"><i/> LIVE</span></h3><p>Stay on top of every guest order</p></div><button className="view-all" onClick={()=>setActive("Live orders")}>View all orders <ChevronRight size={15}/></button></div><div className="orders-table"><div className="order-row order-header"><span>ORDER</span><span>GUEST</span><span>ITEMS</span><span>AMOUNT</span><span>STATUS</span><span>TIME</span><span/></div>{orders.map((o)=> <div className="order-row" key={o.id}><strong className="order-id">{o.id}</strong><span className="guest-name">{o.guest}<small>{o.table}</small></span><span className="order-items">{o.items}</span><strong className="order-amount">{money(o.amount)}</strong><span><i className={`status-pill ${o.tone}`}>{o.status}</i></span><span className="order-time"><Clock3 size={13}/>{o.time}</span><button className="row-more" aria-label={`More options for ${o.id}`}><MoreHorizontal size={17}/></button></div>)}</div></section>
+      <div className="metric-grid">{[{label:"Gross revenue",value:dashboardLoading?"—":currency(todayRevenue),change:"Live",up:true,icon:WalletCards,foot:"today",color:"violet"},{label:"Total orders",value:dashboardLoading?"—":String(todayOrders),change:"Live",up:true,icon:ShoppingBag,foot:"today",color:"orange"},{label:"Average order value",value:dashboardLoading?"—":currency(averageOrder),change:"Live",up:true,icon:CreditCard,foot:"today",color:"blue"},{label:"Tables",value:dashboardLoading?"—":String(tableCount ?? "—"),change:"Live",up:true,icon:Users,foot:"configured",color:"green"}].map((m,i)=>{const Icon=m.icon;return <motion.article initial={{opacity:0,y:14}} animate={{opacity:1,y:0}} transition={{delay:i*.07,duration:.4}} className="metric-card" key={m.label}><div className="metric-top"><span>{m.label}</span><div className={`metric-icon ${m.color}`}><Icon size={17}/></div></div><div className="metric-value">{m.value}</div><div className="metric-bottom"><span className={`trend ${m.up?"positive":"negative"}`}>{m.up?<ArrowUpRight size={14}/>:<ArrowDownRight size={14}/>} {m.change}</span><span>{m.foot}</span></div><div className={`metric-spark ${m.color}`}><span style={{height:`${48+i*7}%`}}/><span style={{height:`${68-i*4}%`}}/><span style={{height:`${56+i*6}%`}}/><span style={{height:`${82-i*5}%`}}/><span style={{height:`${63+i*3}%`}}/><span style={{height:`${92-i*4}%`}}/></div></motion.article>})}</div>
+      <div className="dashboard-grid"><section className="panel revenue-panel"><div className="panel-head"><div><h3>Revenue overview</h3><p>Track your earnings throughout the day</p></div><button className="subtle-select">Today <ChevronDown size={13}/></button></div><div className="chart-summary"><strong>{dashboardLoading ? "—" : currency(todayRevenue)}</strong><span className="trend positive"><Activity size={14}/> LIVE</span><small>today’s recorded orders</small></div><div className="chart-area"><div className="chart-y"><span>₹10k</span><span>₹7.5k</span><span>₹5k</span><span>₹2.5k</span><span>₹0</span></div><div className="chart-main"><div className="chart-gridlines"><i/><i/><i/><i/><i/></div><svg viewBox="0 0 720 190" preserveAspectRatio="none" className="revenue-chart"><defs><linearGradient id="chartFill" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor="#a62d49" stopOpacity=".22"/><stop offset="100%" stopColor="#a62d49" stopOpacity="0"/></linearGradient></defs><path d={`M ${revenueChart.map((v,i)=>`${i*31.3},${180-v*1.55}`).join(" L ")} L 720 190 L 0 190 Z`} fill="url(#chartFill)"/><polyline points={revenueChart.map((v,i)=>`${i*31.3},${180-v*1.55}`).join(" ")} fill="none" stroke="#a62d49" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"/></svg><div className="chart-x"><span>9 AM</span><span>11 AM</span><span>1 PM</span><span>3 PM</span><span>5 PM</span><span>7 PM</span><span>9 PM</span></div></div></div></section>
+      <section className="panel channel-panel"><div className="panel-head"><div><h3>Order channels</h3><p>Where your guests order from</p></div><button className="more-btn"><MoreHorizontal size={18}/></button></div><div className="donut-wrap"><div className="donut"><div><strong>{todayOrders}</strong><span>Today</span></div></div></div><div className="channel-legend"><div><i className="legend-dot qr"/><span>QR dine-in</span><strong>{liveOrders.filter(order=>order.tableOrder).length} <small>recent</small></strong></div><div><i className="legend-dot takeaway"/><span>Takeaway</span><strong>{liveOrders.filter(order=>!order.tableOrder).length} <small>recent</small></strong></div><div><i className="legend-dot online"/><span>Online</span><strong>— <small>other</small></strong></div></div></section></div>
+      <section className="panel orders-panel"><div className="panel-head"><div><h3>Live order activity <span className="live-pill"><i/> LIVE</span></h3><p>Stay on top of every guest order</p></div><button className="view-all" onClick={()=>setActive("Live orders")}>View all orders <ChevronRight size={15}/></button></div>{dashboardError && <div className="dashboard-alert" role="status">{dashboardError}</div>}<div className="orders-table"><div className="order-row order-header"><span>ORDER</span><span>GUEST</span><span>ITEMS</span><span>AMOUNT</span><span>STATUS</span><span>TIME</span><span/></div>{liveOrders.map((o)=> <div className="order-row" key={o.id}><strong className="order-id">#{o.orderNo || o.id.slice(0,8)}</strong><span className="guest-name">{o.table}<small>{o.paymentStatus || "Payment status pending"}</small></span><span className="order-items">{o.items}</span><strong className="order-amount">{currency(o.amount)}</strong><span><i className={`status-pill ${statusTone(o.status)}`}>{o.status}</i></span><span className="order-time"><Clock3 size={13}/>{timeAgo(o.createdAt)}</span><button className="row-more" aria-label={`Order ${o.orderNo}`}><MoreHorizontal size={17}/></button></div>)}</div></section>
       <footer className="footer"><span>© 2026 TapMenu Technologies</span><span><LifeBuoy size={13}/> Help centre <span className="footer-dot">·</span> <CircleHelp size={13}/> Documentation</span><span>Made for better hospitality <span className="footer-heart">✦</span></span></footer>
       </div>
     </section>
