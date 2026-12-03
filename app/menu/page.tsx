@@ -9,6 +9,7 @@ import type { Tables } from "@/types/database";
 type Category = Tables<"menu_categories">;
 type MenuItem = Tables<"menu_items">;
 type Membership = { restaurant_id: string; name: string; role: string };
+type Station = { id: string; name: string };
 
 const inr = (paise: number) => new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format(paise / 100);
 
@@ -17,6 +18,7 @@ export default function MenuManagementPage() {
   const [restaurant, setRestaurant] = useState<Membership | null>(null);
   const [categories, setCategories] = useState<Category[]>([]);
   const [items, setItems] = useState<MenuItem[]>([]);
+  const [stations, setStations] = useState<Station[]>([]);
   const [activeCategory, setActiveCategory] = useState("all");
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
@@ -41,15 +43,17 @@ export default function MenuManagementPage() {
     const membership = ctx.memberships?.[0] ?? null;
     if (ctx.disabled || !membership) { setError("No active restaurant workspace is linked to this account."); setLoading(false); return; }
     setRestaurant(membership);
-    const [categoryResult, itemResult] = await Promise.all([
+    const [categoryResult, itemResult, stationResult] = await Promise.all([
       supabase.from("menu_categories").select("*").eq("restaurant_id", membership.restaurant_id).order("sort"),
       supabase.from("menu_items").select("*").eq("restaurant_id", membership.restaurant_id).order("sort"),
+      supabase.from("kitchen_stations").select("id,name").eq("restaurant_id", membership.restaurant_id).eq("active", true).order("sort"),
     ]);
-    if (categoryResult.error || itemResult.error) {
-      setError(categoryResult.error?.message || itemResult.error?.message || "Unable to load menu.");
+    if (categoryResult.error || itemResult.error || stationResult.error) {
+      setError(categoryResult.error?.message || itemResult.error?.message || stationResult.error?.message || "Unable to load menu.");
     } else {
       setCategories(categoryResult.data ?? []);
       setItems(itemResult.data ?? []);
+      setStations(stationResult.data ?? []);
       setItemCategory(current => current || categoryResult.data?.[0]?.id || "");
     }
     setLoading(false);
@@ -86,6 +90,20 @@ export default function MenuManagementPage() {
     if (updateError) { setNotice(updateError.message); return; }
     if (!data) { setNotice("Your account does not have permission to change menu availability."); return; }
     setItems(current => current.map(row => row.id === item.id ? { ...row, available: data.available } : row));
+  }
+
+  async function assignStation(item: MenuItem, stationId: string) {
+    const supabase = getSupabaseBrowserClient();
+    if (!supabase || !restaurant) return;
+    setNotice("");
+    const { data, error: updateError } = await supabase.from("menu_items")
+      .update({ station_id: stationId || null })
+      .eq("id", item.id).eq("restaurant_id", restaurant.restaurant_id)
+      .select("id,station_id").maybeSingle();
+    if (updateError) { setNotice(updateError.message); return; }
+    if (!data) { setNotice("Your account does not have permission to assign this station."); return; }
+    setItems(current => current.map(row => row.id === item.id ? { ...row, station_id: data.station_id } : row));
+    setNotice("Kitchen station assignment saved.");
   }
 
   async function createItem(event: FormEvent<HTMLFormElement>) {
@@ -157,6 +175,7 @@ export default function MenuManagementPage() {
               <div className="menu-item-art">{item.image_url ? <img src={item.image_url} alt="" /> : <Utensils size={22}/>}</div>
               <div className="menu-item-copy"><div className="menu-item-category">{category?.name ?? "Uncategorised"} {item.featured && <span>FEATURED</span>}</div><h3>{item.name}</h3><p>{item.description || "No description added yet."}</p><div className="menu-item-meta"><span>{item.prep_minutes} min prep</span><span>·</span><span>{item.available ? "Visible on menu" : "Hidden from guests"}</span></div></div>
               <div className="menu-item-price">{inr(item.base_price_paise)}</div>
+              <select className="menu-station-select" aria-label={`Kitchen station for ${item.name}`} value={item.station_id ?? ""} onChange={event => void assignStation(item,event.target.value)}><option value="">No station</option>{stations.map(station=><option key={station.id} value={station.id}>{station.name}</option>)}</select>
               <button className={item.available ? "availability-toggle on" : "availability-toggle"} onClick={() => void toggleAvailability(item)} aria-label={item.available ? "Mark unavailable" : "Mark available"}><span/>{item.available ? "Available" : "Unavailable"}</button>
             </article>;
           })}</div>
