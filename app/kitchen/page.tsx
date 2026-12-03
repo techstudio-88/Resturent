@@ -54,12 +54,22 @@ export default function KitchenDisplayPage() {
     setStations(stationRows); setOrders(orderRows);
     const orderIds = orderRows.map(row => row.id);
     if (orderIds.length) {
-      const [itemResult, statusResult] = await Promise.all([
-        supabase.from("order_items").select("id,order_id,name_snapshot,quantity,instructions,station_id,station_name,variant_name_snapshot").in("order_id", orderIds),
-        supabase.from("kitchen_order_items").select("order_id,order_item_id,station_id,status,started_at,ready_at").in("order_id", orderIds),
-      ]);
+      const itemResult = await supabase.from("order_items")
+        .select("id,order_id,name_snapshot,quantity,instructions,station_id,station_name,variant_name_snapshot")
+        .in("order_id", orderIds);
       if (itemResult.error) setError(itemResult.error.message);
       setItems((itemResult.data ?? []) as KitchenItem[]);
+      if (["owner", "manager", "kitchen"].includes(current.role)) {
+        const syncResults = await Promise.all(orderIds.map(orderId =>
+          supabase.rpc("staff_sync_kitchen_order_items", { p_order_id: orderId })
+        ));
+        const syncError = syncResults.find(result => result.error)?.error;
+        if (syncError) setError(syncError.message);
+      }
+      const statusResult = await supabase.from("kitchen_order_items")
+        .select("order_id,order_item_id,station_id,status,started_at,ready_at")
+        .in("order_id", orderIds);
+      if (statusResult.error) setError(statusResult.error.message);
       setKitchenStatuses((statusResult.data ?? []) as KitchenStatus[]);
     } else { setItems([]); setKitchenStatuses([]); }
     setLoading(false);
