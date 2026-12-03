@@ -260,3 +260,7 @@
 @media(max-width:1050px){.kds-ticket-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:700px){.kds-content{padding:22px 12px}.kds-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.kds-ticket-grid{grid-template-columns:1fr}.kds-toolbar{align-items:flex-start;flex-direction:column}.kds-tabs{max-width:100%;width:100%;padding-bottom:4px}.kds-footer{flex-direction:column}}
 @media(max-width:430px){.kds-topbar{padding:0 12px}.kds-topbar>button{font-size:8px}.kds-brand{font-size:15px}.kds-brand b{font-size:7px}.kds-right>span{font-size:7px}.kds-heading h1{font-size:28px}}
+
+.menu-station-select{max-width:118px;height:29px;border:1px solid #eee4e6;border-radius:7px;background:#fff;color:#81747a;padding:0 7px;font:600 8px 'DM Sans';outline:0}
+.menu-station-select:focus{border-color:#a62d49}
+@media(max-width:760px){.menu-station-select{margin-left:66px;max-width:140px}}
