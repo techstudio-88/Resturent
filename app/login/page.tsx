@@ -62,7 +62,7 @@ export default function LoginPage() {
             {error && <div className="auth-error" role="alert">{error}</div>}
             <button className="auth-submit" type="submit" disabled={loading}>{loading ? "Signing in…" : "Continue to workspace"} <ArrowRight size={17} /></button>
           </form>
-          <div className="auth-security"><LockKeyhole size={14} /><span>Your session is protected with Supabase authentication.</span></div>
+          <div className="auth-security"><LockKeyhole size={14} /><span>Your session is protected with Supabase authentication.</span></div><div style={{display:"flex",justifyContent:"space-between",gap:12,marginTop:18,fontSize:11}}><a href="/signup" style={{color:"#a62d49",fontWeight:800,textDecoration:"none"}}>Create restaurant account</a><a href="/pricing" style={{color:"#8b7b81",fontWeight:700,textDecoration:"none"}}>View plans</a></div>
         </div>
         <div className="auth-bottom"><span>© 2026 TapMenu</span><span>Restaurant OS · India</span></div>
       </section>
