@@ -1,6 +1,8 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { motion } from "framer-motion";
 import { Activity, ArrowDownRight, ArrowUpRight, Bell, CalendarDays, ChevronDown, ChevronLeft, ChevronRight, CircleHelp, ClipboardList, Clock3, Command, CreditCard, Download, Flame, LayoutDashboard, LifeBuoy, Menu, MoreHorizontal, Package, Plus, QrCode, Search, Settings2, ShieldCheck, ShoppingBag, Sparkles, UtensilsCrossed, Users, WalletCards, X } from "lucide-react";
 
@@ -20,11 +22,27 @@ const revenue = [34, 48, 39, 62, 53, 73, 58, 68, 49, 78, 64, 88, 72, 95, 77, 83,
 function money(value: string) { return value; }
 
 export default function DashboardPage() {
+  const router = useRouter();
+  const [authReady, setAuthReady] = useState(false);
+  useEffect(() => {
+    const supabase = getSupabaseBrowserClient();
+    if (!supabase) { router.replace("/login"); return; }
+    supabase.auth.getSession().then(({ data }) => {
+      if (!data.session) router.replace("/login");
+      else setAuthReady(true);
+    });
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (!session) router.replace("/login");
+      else setAuthReady(true);
+    });
+    return () => subscription.unsubscribe();
+  }, [router]);
   const [active, setActive] = useState("Overview");
   const [range, setRange] = useState("Today");
   const [mobileOpen, setMobileOpen] = useState(false);
   const [notice, setNotice] = useState(false);
   const greeting = useMemo(() => new Intl.DateTimeFormat("en-IN", { weekday: "long", day: "numeric", month: "long" }).format(new Date()), []);
+  if (!authReady) return <main className="auth-loading"><div className="auth-loading-mark">t.</div><span>Opening your workspace…</span></main>;
   return <main className="app-shell">
     <aside className={`sidebar ${mobileOpen ? "sidebar-open" : ""}`}>
       <div className="brand-row"><div className="brand-mark"><UtensilsCrossed size={19}/></div><div><div className="brand-name">tapmenu<span>.</span></div><div className="brand-caption">RESTAURANT OS</div></div><button className="icon-btn mobile-close" onClick={()=>setMobileOpen(false)} aria-label="Close menu"><X size={18}/></button></div>
