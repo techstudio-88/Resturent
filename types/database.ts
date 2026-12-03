@@ -1937,6 +1937,11 @@ export type Database = {
         Args: { p_public_token: string }
         Returns: Json
       }
+      create_restaurant_workspace: { Args: { p_name: string }; Returns: Json }
+      platform_upsert_plan: {
+        Args: { p_id: string | null; p_code: string; p_name: string; p_description: string; p_price_paise: number; p_interval: string; p_limits: Json; p_features: Json; p_is_active: boolean }
+        Returns: string
+      }
       get_my_tapmenu_context: {
         Args: Record<PropertyKey, never>
         Returns: Json
