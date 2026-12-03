@@ -1995,6 +1995,10 @@ export type Database = {
         Args: { p_employee_id: string; p_order_id: string }
         Returns: Json
       }
+      staff_sync_kitchen_order_items: {
+        Args: { p_order_id: string }
+        Returns: Json
+      }
       staff_change_kitchen_status: {
         Args: { p_order_id: string; p_station_id: string; p_to_status: string }
         Returns: Json
