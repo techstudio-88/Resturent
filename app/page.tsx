@@ -73,6 +73,15 @@ export default function DashboardPage() {
       const memberships = Array.isArray(ctx.memberships) ? ctx.memberships : [];
       const selected = memberships[0] ?? null;
       setRestaurant(selected);
+      const displayName = authData.user?.user_metadata?.display_name || authData.user?.email?.split("@")[0] || "Workspace member";
+      setProfileName(String(displayName));
+      if (!selected) {
+        if (ctx.is_platform_admin) { router.replace("/platform"); return; }
+        if (memberships.length === 0) { router.replace("/onboarding"); return; }
+        setDashboardError("No active restaurant workspace is linked to this account yet.");
+        setDashboardLoading(false);
+        return;
+      }
       if (!removeRealtime) {
         setDashboardRealtimeStatus("connecting");
         let refreshChannel: ReturnType<typeof supabase.channel> | null = null;
@@ -89,15 +98,6 @@ export default function DashboardPage() {
           if (refreshTimer) clearTimeout(refreshTimer);
           if (refreshChannel) void supabase.removeChannel(refreshChannel);
         };
-      }
-      const displayName = authData.user?.user_metadata?.display_name || authData.user?.email?.split("@")[0] || "Workspace member";
-      setProfileName(String(displayName));
-      if (!selected) {
-        if (ctx.is_platform_admin) { router.replace("/platform"); return; }
-        if (memberships.length === 0) { router.replace("/onboarding"); return; }
-        setDashboardError("No active restaurant workspace is linked to this account yet.");
-        setDashboardLoading(false);
-        return;
       }
       const now = new Date();
       const dateParts = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
