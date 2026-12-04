@@ -678,3 +678,5 @@ button:focus-visible,a:focus-visible{outline:3px solid #d8b77a;outline-offset:3p
 }
 @media(max-width:390px){.portal-mobile-dock{left:6px;right:6px;gap:2px}.portal-mobile-dock a{font-size:8px;padding:8px 1px}.portal-mobile-dock a svg{width:17px;height:17px}}
 @media(prefers-reduced-motion:reduce){.saas-wrap,.orders-content,.menu-content,.floor-content,.kds-content,.platform-table tbody tr,.order-card,.menu-item-card,.kds-ticket{animation:none!important}.platform-kpi,.platform-panel,.pricing-card,.order-card,.menu-item-card,.floor-panel,.floor-table-grid article,.kds-ticket,.team-member,.saas-button,.menu-primary,.floor-primary{transition:none!important}}
+
+@media(min-width:761px){.saas-page,.orders-page,.menu-page,.floor-page,.kds-page{padding-bottom:88px!important}.app-shell .main-area{padding-bottom:82px}}
