@@ -2026,7 +2026,7 @@ export type Database = {
         }
         Returns: Json
       }
-      get_guest_order_status: {
+      staff_resolve_assistance_request: { Args: { p_request_id: string; p_resolved?: boolean }; Returns: Json }\n      get_guest_order_status: {
         Args: { p_public_token: string }
         Returns: Json
       }
