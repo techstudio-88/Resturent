@@ -953,3 +953,82 @@ button:focus-visible,a:focus-visible,[role="button"]:focus-visible,input:focus-v
   .app-shell.sidebar-collapsed .plan-card>div:nth-child(2),.app-shell.sidebar-collapsed .profile-copy{display:flex}
 }
 @media(prefers-reduced-motion:reduce){.sidebar-collapse{transition:none!important}}
+
+
+/* TapMenu visual lift: layered motion, ambient depth and tactile micro-interactions. */
+:root{
+  --tm-motion-fast:180ms;
+  --tm-motion-smooth:420ms;
+  --tm-ease:cubic-bezier(.2,.75,.25,1);
+  --tm-shadow-soft:0 10px 30px rgba(48,17,29,.055);
+  --tm-shadow-hover:0 18px 42px rgba(48,17,29,.12);
+}
+@keyframes tm-float{0%,100%{transform:translate3d(0,0,0)}50%{transform:translate3d(0,-9px,0)}}
+@keyframes tm-glow{0%,100%{opacity:.42;transform:scale(.96)}50%{opacity:.82;transform:scale(1.06)}}
+@keyframes tm-shine{0%{transform:translateX(-130%) skewX(-18deg)}100%{transform:translateX(240%) skewX(-18deg)}}
+@keyframes tm-card-in{from{opacity:0;transform:translateY(16px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}
+@keyframes tm-soft-pulse{0%,100%{box-shadow:0 0 0 0 rgba(166,45,73,0)}50%{box-shadow:0 0 0 7px rgba(166,45,73,.055)}}
+@keyframes tm-dot-pulse{0%,100%{box-shadow:0 0 0 0 rgba(42,164,126,.25)}50%{box-shadow:0 0 0 6px rgba(42,164,126,0)}}
+@keyframes tm-line-sweep{0%{background-position:180% 0}100%{background-position:-180% 0}}
+html{scroll-behavior:smooth;scroll-padding-top:82px}
+body{isolation:isolate}
+body:before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(ellipse at 4% 12%,rgba(166,45,73,.045),transparent 28%),radial-gradient(ellipse at 96% 88%,rgba(216,183,122,.065),transparent 25%)}
+button,a,[role="button"]{-webkit-tap-highlight-color:transparent}
+:where(button,a,input,select,textarea,[tabindex]):focus-visible{outline:3px solid rgba(166,45,73,.28);outline-offset:3px}
+.app-shell .content-wrap{animation:tm-card-in .55s var(--tm-ease) both}
+.app-shell .hero-strip{isolation:isolate}
+.app-shell .hero-strip:after{content:"";position:absolute;z-index:1;top:-35%;left:-45%;width:28%;height:170%;pointer-events:none;background:linear-gradient(90deg,transparent,rgba(255,255,255,.12),transparent);animation:tm-shine 8s ease-in-out infinite}
+.app-shell .hero-orb.orb-one{animation:tm-float 8s ease-in-out infinite}
+.app-shell .hero-orb.orb-two{animation:tm-glow 6s ease-in-out infinite}
+.app-shell .metric-card,.app-shell .panel,.app-shell .dashboard-ops-panel,.platform-kpi,.platform-panel{
+  transition:transform var(--tm-motion-smooth) var(--tm-ease),box-shadow var(--tm-motion-smooth) var(--tm-ease),border-color var(--tm-motion-smooth) var(--tm-ease);
+  animation:tm-card-in .55s var(--tm-ease) both;
+}
+.app-shell .metric-card:nth-child(2),.platform-kpi:nth-child(2){animation-delay:55ms}
+.app-shell .metric-card:nth-child(3),.platform-kpi:nth-child(3){animation-delay:110ms}
+.app-shell .metric-card:nth-child(4),.platform-kpi:nth-child(4){animation-delay:165ms}
+.app-shell .metric-card{isolation:isolate}
+.app-shell .metric-card:before,.platform-kpi:before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;opacity:0;background:radial-gradient(circle at 100% 0%,rgba(166,45,73,.11),transparent 48%);transition:opacity .35s ease}
+.app-shell .metric-card:hover,.app-shell .panel:hover,.app-shell .dashboard-ops-panel:hover,.platform-kpi:hover,.platform-panel:hover{
+  transform:translateY(-4px);
+  box-shadow:var(--tm-shadow-hover);
+  border-color:rgba(166,45,73,.16);
+}
+.app-shell .metric-card:hover:before,.platform-kpi:hover:before{opacity:1}
+.app-shell .metric-icon{transition:transform .35s var(--tm-ease),box-shadow .35s ease}
+.app-shell .metric-card:hover .metric-icon{transform:rotate(-7deg) scale(1.1);box-shadow:0 7px 16px rgba(48,17,29,.09)}
+.app-shell .nav-item{position:relative;overflow:hidden;transition:background .25s ease,color .25s ease,transform .25s var(--tm-ease),padding .25s ease}
+.app-shell .nav-item:hover{transform:translateX(3px)}
+.app-shell .nav-item.active{animation:tm-soft-pulse 3.8s ease-in-out infinite}
+.app-shell .nav-item svg{transition:transform .25s var(--tm-ease)}
+.app-shell .nav-item:hover svg{transform:scale(1.12)}
+.app-shell .brand-mark,.auth-brand-mark{position:relative;overflow:hidden}
+.app-shell .brand-mark:after,.auth-brand-mark:after{content:"";position:absolute;inset:-80% auto -80% -50%;width:35%;transform:rotate(24deg);background:linear-gradient(90deg,transparent,rgba(255,255,255,.3),transparent);animation:tm-shine 7s ease-in-out infinite}
+.app-shell .primary-btn,.auth-submit,.saas-button{transition:transform .2s var(--tm-ease),box-shadow .25s ease,filter .25s ease}
+.app-shell .primary-btn:hover,.auth-submit:hover,.saas-button:hover:not(:disabled){filter:saturate(1.12);transform:translateY(-2px);box-shadow:0 12px 25px rgba(91,27,49,.19)}
+.app-shell .primary-btn:active,.auth-submit:active,.saas-button:active:not(:disabled){transform:translateY(0) scale(.975)}
+.app-shell .secondary-btn,.app-shell .icon-btn{transition:transform .2s var(--tm-ease),border-color .2s ease,background .2s ease,box-shadow .2s ease}
+.app-shell .secondary-btn:hover,.app-shell .icon-btn:hover{transform:translateY(-2px);border-color:#d9b5bf;box-shadow:0 8px 18px rgba(48,17,29,.07)}
+.app-shell .order-row:not(.order-header){transition:background .2s ease,transform .2s ease}
+.app-shell .order-row:not(.order-header):hover{background:#fffaf9}
+.app-shell .live-dot,.live-pill i,.auth-overline i{animation:tm-dot-pulse 2.4s ease-in-out infinite}
+.saas-page .platform-panel{backdrop-filter:blur(8px)}
+.platform-table tbody tr:hover{transform:translateX(2px)}
+.workspace-search-dialog,.notice-pop{backdrop-filter:blur(16px)}
+.auth-art-glow-one{animation:tm-glow 7s ease-in-out infinite}
+.auth-art-glow-two{animation:tm-float 9s ease-in-out infinite}
+.auth-art:after{animation:tm-float 12s ease-in-out infinite}
+.auth-input-wrap,.saas-form input,.saas-form select,.saas-form textarea{transition:border-color .2s ease,box-shadow .2s ease,background .2s ease}
+.auth-input-wrap:focus-within,.saas-form input:focus,.saas-form select:focus,.saas-form textarea:focus{border-color:#b65b70;box-shadow:0 0 0 4px rgba(166,45,73,.09)}
+@media(hover:none){
+  .app-shell .metric-card:hover,.app-shell .panel:hover,.platform-kpi:hover,.platform-panel:hover{transform:none;box-shadow:var(--tm-shadow-soft)}
+}
+@media(max-width:760px){
+  html{scroll-padding-top:66px}
+  .app-shell .metric-card:hover,.app-shell .panel:hover,.platform-kpi:hover,.platform-panel:hover{transform:none}
+  .app-shell .hero-strip:after{animation-duration:11s;opacity:.6}
+}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+  .app-shell .metric-card:hover,.app-shell .panel:hover,.platform-kpi:hover,.platform-panel:hover{transform:none}
+}
