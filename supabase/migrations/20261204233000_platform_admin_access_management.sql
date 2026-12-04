@@ -23,7 +23,7 @@ begin
     'user_id',pa.user_id,
     'email',u.email,
     'email_verified',u.email_confirmed_at is not null,
-    'account_enabled',coalesce(p.disabled_at is null,false),
+    'account_enabled',coalesce(p.id is not null and p.disabled_at is null,false),
     'created_at',pa.created_at,
     'created_by',pa.created_by
   ) order by pa.created_at asc),'[]'::jsonb)
@@ -80,7 +80,7 @@ begin
   where lower(u.email)=clean_email
     and (
       not p_is_admin
-      or (u.email_confirmed_at is not null and p.disabled_at is null)
+      or (u.email_confirmed_at is not null and p.id is not null and p.disabled_at is null)
     )
   limit 1;
 
