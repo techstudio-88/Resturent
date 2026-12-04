@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { motion } from "framer-motion";
 import { Activity, AlertTriangle, ArrowDownRight, ArrowUpRight, Bell, CalendarDays, ChevronDown, ChevronLeft, ChevronRight, CircleHelp, ClipboardList, Clock3, Command, CreditCard, Download, Flame, LayoutDashboard, LifeBuoy, Menu, MoreHorizontal, Package, Plus, QrCode, Search, Settings2, ShieldCheck, ShoppingBag, Sparkles, UtensilsCrossed, Users, WalletCards, X } from "lucide-react";
+import { PortalMobileNav } from "@/components/portal-navigation";
 
 const nav = [
   { label: "Workspace", items: [{ name: "Overview", icon: LayoutDashboard }, { name: "Live orders", icon: ClipboardList }, { name: "Kitchen display", icon: Flame }, { name: "Floor & tables", icon: QrCode }] },
@@ -288,5 +289,6 @@ export default function DashboardPage() {
     <nav className="mobile-bottom-nav" aria-label="Workspace quick navigation">
       {[{label:"Home",icon:LayoutDashboard,path:"/workspace"},{label:"Orders",icon:ClipboardList,path:"/orders"},{label:"Menu",icon:UtensilsCrossed,path:"/menu"},{label:"Tables",icon:QrCode,path:"/tables"},{label:"Kitchen",icon:Flame,path:"/kitchen"}].map(item=>{const Icon=item.icon;const selected=active===(item.label==="Home"?"Overview":item.label==="Orders"?"Live orders":item.label==="Menu"?"Menu & catalog":item.label==="Tables"?"Floor & tables":"Kitchen display");return <button type="button" key={item.label} className={selected?"active":""} aria-current={selected?"page":undefined} onClick={()=>{setActive(item.label==="Home"?"Overview":item.label==="Orders"?"Live orders":item.label==="Menu"?"Menu & catalog":item.label==="Tables"?"Floor & tables":"Kitchen display");router.push(item.path);}}><Icon size={19} strokeWidth={selected?2.3:1.8}/><span>{item.label}</span></button>})}
     </nav>
+  <PortalMobileNav />
   </main>;
 }
