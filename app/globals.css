@@ -1327,3 +1327,96 @@ button,a,[role="button"]{-webkit-tap-highlight-color:transparent}
   .app-shell .dashboard-ops-grid>article>strong{font:800 24px Manrope;line-height:1.1}
   .app-shell .dashboard-ops-grid>article>small{font-size:10px;line-height:1.45;color:#988a90}
 }
+
+
+/* TapMenu owner + platform responsive consistency pass */
+@media(max-width:760px){
+  .portal-mobile-dock{
+    display:grid!important;
+    grid-template-columns:repeat(6,minmax(0,1fr))!important;
+    grid-auto-flow:row;
+    flex-wrap:nowrap!important;
+    align-items:center;
+    justify-items:stretch;
+    gap:2px!important;
+    left:8px!important;right:8px!important;
+    width:auto!important;
+    padding:6px!important;
+    overflow:visible!important;
+  }
+  .portal-mobile-dock a{
+    display:flex!important;min-width:0!important;width:100%!important;
+    flex-direction:column;align-items:center;justify-content:center;
+    min-height:55px!important;padding:6px 0!important;gap:4px!important;
+    font-size:clamp(6.5px,1.85vw,9px)!important;
+    line-height:1.05!important;text-align:center;white-space:nowrap;
+  }
+  .portal-mobile-dock a svg{width:16px!important;height:16px!important;flex:0 0 auto}
+  .portal-mobile-dock a span{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+  .saas-page,.kds-page,.service-requests-page{min-width:0;width:100%;max-width:100%;overflow-x:clip}
+  .saas-wrap,.kds-content,.service-requests-page .content-wrap{width:100%;min-width:0;max-width:100%;padding-left:14px;padding-right:14px}
+  .saas-title{font-size:clamp(23px,6vw,31px);line-height:1.12;overflow-wrap:anywhere}
+  .saas-subtitle{max-width:65ch;line-height:1.55}
+  .saas-topbar,.kds-topbar{min-width:0;gap:10px;padding-inline:14px;flex-wrap:wrap}
+  .saas-top-actions,.analytics-toolbar-actions,.kds-right{display:flex;gap:7px;flex-wrap:wrap;min-width:0;max-width:100%}
+  .analytics-toolbar,.inventory-toolbar,.customer-tools,.team-directory-tools,.kds-toolbar,.kds-queue-tools{
+    display:flex;flex-wrap:wrap;align-items:stretch;gap:9px;min-width:0;max-width:100%
+  }
+  .analytics-range,.analytics-branch-filter,.inventory-search,.team-directory-search,.customer-sort,.kds-search,.kds-branch-filter{min-width:0;max-width:100%;flex:1 1 145px}
+  .platform-kpis{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:9px!important}
+  .platform-kpi{min-width:0;padding:12px!important}
+  .platform-grid,.analytics-grid{grid-template-columns:minmax(0,1fr)!important;min-width:0}
+  .platform-panel,.platform-panel-head,.saas-form,.saas-settings-form,.team-member,.service-request-card{min-width:0;max-width:100%}
+  .platform-panel{padding:14px!important}
+  .platform-panel-head{gap:10px;align-items:flex-start;flex-wrap:wrap}
+  .platform-panel-head>div{min-width:0;flex:1 1 180px}
+  .platform-table-wrap{width:100%;max-width:100%;overflow-x:auto;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch}
+  .platform-table{min-width:620px}
+  .customer-table{min-width:560px}
+  .inventory-table{min-width:680px}
+  .saas-form-row{grid-template-columns:minmax(0,1fr)!important;gap:10px!important}
+  .saas-form label,.saas-form input,.saas-form select,.saas-form textarea,
+  .saas-settings-form label,.saas-settings-form input,.saas-settings-form select,.saas-settings-form textarea{
+    min-width:0;max-width:100%;overflow-wrap:anywhere
+  }
+  .saas-form input,.saas-form select,.saas-form textarea,
+  .saas-settings-form input,.saas-settings-form select,.saas-settings-form textarea{width:100%}
+  .saas-form-actions,.saas-settings-save,.team-member-actions,.inventory-actions,.kds-ticket-actions{
+    display:flex;flex-wrap:wrap;gap:8px;min-width:0
+  }
+  .saas-form-actions>*{flex:1 1 125px;min-width:0;justify-content:center}
+  .pricing-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  .analytics-feedback-summary{grid-template-columns:minmax(0,1fr)!important}
+  .analytics-feedback-actions,.analytics-feedback-toolbar{display:flex;gap:7px;flex-wrap:wrap}
+  .analytics-status-row{grid-template-columns:minmax(0,1fr) minmax(65px,.8fr) auto!important;gap:8px}
+  .kds-stats{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  .kds-ticket-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  .kds-ticket-head,.kds-ticket-head-actions{display:flex;flex-wrap:wrap;gap:7px;min-width:0}
+  .kds-ticket-actions>div{display:flex;gap:7px;flex-wrap:wrap;align-items:center}
+  .service-request-summary{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+}
+@media(max-width:420px){
+  .portal-mobile-dock{left:5px!important;right:5px!important;padding:5px!important;gap:1px!important}
+  .portal-mobile-dock a{min-height:50px!important;font-size:6.5px!important;padding:5px 0!important}
+  .portal-mobile-dock a svg{width:15px!important;height:15px!important}
+  .saas-wrap,.kds-content,.service-requests-page .content-wrap{padding-left:11px;padding-right:11px}
+  .platform-kpis{gap:7px!important}
+  .platform-kpi{padding:10px!important}
+  .platform-panel{padding:12px!important;border-radius:13px}
+  .pricing-grid,.kds-ticket-grid{grid-template-columns:minmax(0,1fr)!important}
+  .kds-stats{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  .analytics-toolbar-actions>*{flex:1 1 105px;min-width:0}
+  .analytics-status-row{grid-template-columns:minmax(0,1fr) auto!important}
+  .analytics-status-row>small{grid-column:1/-1}
+  .service-request-summary{gap:8px!important}
+  .service-request-summary>div{min-width:0}
+}
+@media(min-width:761px){
+  .portal-mobile-dock{display:none!important}
+  .saas-wrap,.kds-content{min-width:0}
+  .platform-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .saas-form-row{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(prefers-reduced-motion:reduce){
+  .portal-mobile-dock a,.platform-panel,.service-request-card{animation:none!important;transition:none!important}
+}
