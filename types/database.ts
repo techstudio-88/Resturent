@@ -2044,6 +2044,8 @@ export type Database = {
         Returns: string
       }
       get_restaurant_team: { Args: { p_restaurant_id: string }; Returns: Json }
+      get_inventory_movements: { Args: { p_restaurant_id: string }; Returns: Json }
+      staff_adjust_inventory: { Args: { p_item_id: string; p_delta: number; p_reason?: string }; Returns: Json }
       get_my_billing_context: { Args: Record<PropertyKey, never>; Returns: Json }
       get_my_tapmenu_context: {
         Args: Record<PropertyKey, never>
