@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, CheckCircle2, Clock3, Filter, LoaderCircle, RefreshCw, Search, Utensils, Wallet, XCircle } from "lucide-react";
+import { ArrowLeft, CheckCircle2, Clock3, Download, Filter, LoaderCircle, RefreshCw, Search, Utensils, Wallet, XCircle } from "lucide-react";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 
 type Membership = { restaurant_id: string; name: string; role: string };
@@ -135,6 +135,28 @@ export default function OrdersPage() {
     await loadOrders();
   }
 
+  function exportOrders() {
+    const rows = visibleOrders.map(order => {
+      const orderItems = items.filter(item => item.order_id === order.id)
+        .map(item => `${item.quantity} x ${item.name_snapshot}`).join("; ");
+      return [order.order_no, order.table_code ?? "Takeaway", order.status, order.payment_status || "pending",
+        (order.total_paise / 100).toFixed(2), new Date(order.created_at).toISOString(), orderItems, order.notes ?? ""];
+    });
+    const safe = (value: string | number) => {
+      const raw = String(value).replace(/[\\r\\n]+/g, " ");
+      const protectedValue = /^[=+@\\-]/.test(raw) ? `'${raw}` : raw;
+      return `"${protectedValue.replace(/"/g, '""')}"`;
+    };
+    const csv = [["Order #","Table","Order status","Payment status","Total INR","Created at","Items","Notes"], ...rows]
+      .map(row => row.map(safe).join(",")).join("\\r\\n");
+    const url = URL.createObjectURL(new Blob(["\\uFEFF", csv], { type: "text/csv;charset=utf-8" }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `tapmenu-orders-${new Date().toISOString().slice(0,10)}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
+  }
+
   const counts = {
     all: orders.length,
     active: orders.filter(order => !["completed","cancelled"].includes(order.status)).length,
@@ -145,7 +167,7 @@ export default function OrdersPage() {
   return <main className="orders-page">
     <header className="orders-topbar"><button onClick={() => router.push("/")}><ArrowLeft size={17}/> Workspace</button><div className="orders-brand"><span><Utensils size={16}/></span> tapmenu<span>.</span></div><div className="orders-restaurant">{restaurant?.name ?? "Restaurant workspace"}</div></header>
     <div className="orders-content">
-      <div className="orders-heading"><div><div className="orders-eyebrow">WORKSPACE / ORDER MANAGEMENT</div><h1>Every order, <em>under control.</em></h1><p>Review incoming orders and move each one through service.</p></div><button className="orders-refresh" onClick={() => void loadOrders()} disabled={loading}><RefreshCw size={15}/> Refresh</button></div>
+      <div className="orders-heading"><div><div className="orders-eyebrow">WORKSPACE / ORDER MANAGEMENT</div><h1>Every order, <em>under control.</em></h1><p>Review incoming orders and move each one through service.</p></div><div className="orders-heading-actions"><button className="orders-export" onClick={exportOrders} disabled={!visibleOrders.length}><Download size={15}/> Export CSV</button><button className="orders-refresh" onClick={() => void loadOrders()} disabled={loading}><RefreshCw size={15}/> Refresh</button></div></div>
       <div className="orders-summary">
         <div><span>ALL ORDERS</span><strong>{loading ? "—" : counts.all}</strong></div>
         <div><span>ACTIVE</span><strong>{loading ? "—" : counts.active}</strong></div>
