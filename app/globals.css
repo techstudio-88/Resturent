@@ -1567,3 +1567,39 @@ button,a,[role="button"]{-webkit-tap-highlight-color:transparent}
   .app-shell{padding-bottom:calc(112px + env(safe-area-inset-bottom))!important}
   .app-shell .main-area{padding-bottom:env(safe-area-inset-bottom)}
 }
+
+
+/* Service requests: restore consistent page gutters and a real mobile header. */
+.service-requests-topbar{
+  width:min(1200px,100%);
+  box-sizing:border-box;
+  margin:0 auto;
+  padding:26px clamp(16px,3vw,32px) 18px;
+  display:flex;
+  align-items:flex-end;
+  justify-content:space-between;
+  gap:16px;
+}
+.service-requests-heading{min-width:0;flex:1}
+.service-requests-heading .app-eyebrow{display:block;margin:0 0 8px;color:#a62d49;font-size:10px;font-weight:800;letter-spacing:1.7px}
+.service-requests-heading h1{margin:0;color:#32131e;font:800 clamp(25px,4vw,34px) Manrope,sans-serif;letter-spacing:-1px;line-height:1.15}
+.service-requests-heading p{margin:7px 0 0;color:#897980;font-size:13px;line-height:1.5}
+.service-requests-topbar .floor-toggle{flex:0 0 auto;min-height:42px;padding:0 15px;display:inline-flex;align-items:center;justify-content:center;gap:8px;border:1px solid #e8dce0;border-radius:11px;background:#fff;color:#6f3145;font-size:12px;font-weight:700;box-shadow:0 4px 14px rgba(40,10,20,.04)}
+.service-requests-topbar .floor-toggle:disabled{opacity:.65;cursor:wait}
+.service-refresh-spin{animation:service-refresh-rotate .8s linear infinite}
+@keyframes service-refresh-rotate{to{transform:rotate(360deg)}}
+.service-requests-page{width:min(1200px,100%);box-sizing:border-box;margin:0 auto;padding-top:8px;padding-left:clamp(16px,3vw,32px);padding-right:clamp(16px,3vw,32px)}
+.service-request-toolbar{min-width:0}
+.service-request-toolbar>div:first-child{min-width:0;flex:1}
+.service-request-filters{flex:0 0 auto;max-width:100%}
+@media(max-width:520px){
+ .service-requests-topbar{align-items:flex-start;padding:22px 16px 14px;gap:12px}
+ .service-requests-heading h1{font-size:25px}
+ .service-requests-heading p{font-size:12px}
+ .service-requests-topbar .floor-toggle{min-width:94px;min-height:42px}
+ .service-requests-page{padding-top:8px;padding-left:16px;padding-right:16px}
+ .service-request-toolbar{align-items:stretch;flex-direction:column}
+ .service-request-filters{width:100%;display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+ .service-request-filters button{min-width:0;padding:10px 8px}
+}
+@media(prefers-reduced-motion:reduce){.service-refresh-spin{animation:none}}
