@@ -94,8 +94,8 @@ export default function MenuManagementPage() {
 
   function exportMenu() {
     const safe = (value: string | number) => {
-      const raw = String(value).replace(/[\\r\\n]+/g, " ");
-      const protectedValue = /^[=+@\\-]/.test(raw) ? `'${raw}` : raw;
+      const raw = String(value).replace(/[\r\n]+/g, " ");
+      const protectedValue = /^[=+@\-]/.test(raw) ? `'${raw}` : raw;
       return `"${protectedValue.replace(/"/g, '""')}"`;
     };
     const rows = [["Item", "Description", "Category", "Price INR", "Prep minutes", "Availability", "Kitchen station", "Ingredient cost INR", "Food cost percent"],
@@ -106,8 +106,8 @@ export default function MenuManagementPage() {
           stations.find(row => row.id === item.station_id)?.name ?? "Unassigned", (cost / 100).toFixed(2),
           item.base_price_paise > 0 ? (cost / item.base_price_paise * 100).toFixed(1) : "0"];
       })];
-    const csv = rows.map(row => row.map(safe).join(",")).join("\\r\\n");
-    const url = URL.createObjectURL(new Blob(["\\uFEFF", csv], { type: "text/csv;charset=utf-8" }));
+    const csv = rows.map(row => row.map(safe).join(",")).join("\r\n");
+    const url = URL.createObjectURL(new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" }));
     const link = document.createElement("a"); link.href = url;
     link.download = "tapmenu-menu-catalog.csv"; link.click();
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
