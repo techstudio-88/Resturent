@@ -93,7 +93,7 @@ export default function ServiceRequestsPage() {
     setBusyId(row.id); setError(""); setNotice("");
     const { error: updateError } = await supabase.rpc("staff_resolve_assistance_request", { p_request_id: row.id, p_resolved: resolved });
     setBusyId("");
-    if (updateError) { setError(updateError.message); return; }
+    if (updateError) { setError(updateError.message.includes("schema cache") ? "Request actions are not available yet. Apply migration 20261204250000_owner_service_request_inbox.sql and 20261204262000_repair_public_rpc_schema_cache.sql, then refresh." : updateError.message); return; }
     setNotice(resolved ? "Request marked as resolved." : "Request reopened.");
     await load(true);
   }
