@@ -4,8 +4,8 @@ import "./globals.css";
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL;
 export const metadata: Metadata = {
   metadataBase: siteUrl ? new URL(siteUrl) : undefined,
-  title: "TapMenu — Restaurant OS",
-  description: "The operating system for modern restaurants.",
+  title: "TapMenu — A better way to run your restaurant",
+  description: "QR menus, live ordering, kitchen operations and restaurant management in one connected workspace. Start your 3-day TapMenu trial.",
   applicationName: "TapMenu",
   manifest: "/manifest.webmanifest",
   icons: { icon: [{ url: "/icons/icon.svg", type: "image/svg+xml" }], apple: [{ url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" }] },
