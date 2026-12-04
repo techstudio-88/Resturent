@@ -104,7 +104,6 @@ export default function DashboardPage() {
       const memberships = Array.isArray(ctx.memberships) ? ctx.memberships : [];
       const selected = memberships[0] ?? null;
       setRestaurant(selected);
-      if (selected.status === "suspended") { router.replace("/billing?workspace=suspended"); return; }
       const displayName = authData.user?.user_metadata?.display_name || authData.user?.email?.split("@")[0] || "Workspace member";
       setProfileName(String(displayName));
       if (!selected) {
@@ -114,6 +113,7 @@ export default function DashboardPage() {
         setDashboardLoading(false);
         return;
       }
+      if (selected.status === "suspended") { router.replace("/billing?workspace=suspended"); return; }
       if (!removeRealtime) {
         setDashboardRealtimeStatus("connecting");
         let refreshChannel: ReturnType<typeof supabase.channel> | null = null;
