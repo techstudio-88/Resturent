@@ -15,7 +15,29 @@ export default function SettingsPage(){
  const canEdit=workspace?.role==="owner";
  function setR<K extends keyof Restaurant>(key:K,value:Restaurant[K]){setRestaurant(old=>old?{...old,[key]:value}:old);}
  function setS<K extends keyof Settings>(key:K,value:Settings[K]){setSettings(old=>old?{...old,[key]:value}:old);}
- async function save(e:FormEvent){e.preventDefault();const s=getSupabaseBrowserClient();if(!s||!workspace||!restaurant||!settings||!canEdit)return;setSaving(true);setError("");setNotice("");const syncedSettings={...settings,timezone:restaurant.timezone,currency:restaurant.currency};const [r,st]=await Promise.all([s.from("restaurants").update({name:restaurant.name.trim(),tagline:restaurant.tagline.trim(),primary_color:restaurant.primary_color,accent_color:restaurant.accent_color,default_language:restaurant.default_language,timezone:restaurant.timezone,currency:restaurant.currency}).eq("id",workspace.restaurant_id),s.from("restaurant_settings").update({...syncedSettings,updated_at:new Date().toISOString()}).eq("restaurant_id",workspace.restaurant_id)]);setSaving(false);if(r.error||st.error){setError(r.error?.message||st.error?.message||"Could not save settings.");return;}setNotice("Restaurant settings saved.");}
+ async function save(e:FormEvent){
+  e.preventDefault();
+  const s=getSupabaseBrowserClient();
+  if(!s||!workspace||!restaurant||!settings||!canEdit)return;
+  if(!restaurant.name.trim()){setError("Restaurant name is required.");return;}
+  if(!/^#[0-9a-fA-F]{6}$/.test(restaurant.primary_color)||!/^#[0-9a-fA-F]{6}$/.test(restaurant.accent_color)){setError("Choose valid six-digit brand colours.");return;}
+  const rates=[settings.tax_rate_bps,settings.service_charge_bps,settings.auto_discount_bps];
+  if(rates.some(value=>!Number.isInteger(value)||value<0||value>10000)){setError("Tax, service charge and discount must each be between 0% and 100%.");return;}
+  if(!Number.isInteger(settings.fee_paise)||settings.fee_paise<0||settings.fee_paise>100000000){setError("Enter a valid fixed fee amount.");return;}
+  if(!settings.tax_label.trim()||!settings.fee_label.trim()){setError("Tax and fee labels cannot be empty.");return;}
+  if(!Object.values(settings.payment_methods??{}).some(Boolean)){setError("Enable at least one payment method.");return;}
+  if(!zones.includes(restaurant.timezone)){setError("Choose a supported restaurant timezone.");return;}
+  setSaving(true);setError("");setNotice("");
+  const syncedSettings={...settings,timezone:restaurant.timezone,currency:restaurant.currency};
+  const [r,st]=await Promise.all([
+   s.from("restaurants").update({name:restaurant.name.trim(),tagline:restaurant.tagline.trim(),primary_color:restaurant.primary_color,accent_color:restaurant.accent_color,default_language:restaurant.default_language,timezone:restaurant.timezone,currency:restaurant.currency}).eq("id",workspace.restaurant_id).select("id").maybeSingle(),
+   s.from("restaurant_settings").update({...syncedSettings,updated_at:new Date().toISOString()}).eq("restaurant_id",workspace.restaurant_id).select("restaurant_id").maybeSingle()
+  ]);
+  setSaving(false);
+  if(r.error||st.error){setError(r.error?.message||st.error?.message||"Could not save settings. Check your access and try again.");return;}
+  if(!r.data||!st.data){setError("No settings were updated. Your account may not have permission to change these records.");return;}
+  setNotice("Restaurant settings saved.");
+ }
  if(loading)return <main className="auth-loading"><div className="auth-loading-mark">t.</div><span>Loading settings…</span></main>;
  if(!restaurant||!settings)return <main className="saas-page"><div className="saas-wrap"><div className="saas-alert error">{error||"Settings are unavailable."}</div></div></main>;
  return <main className="saas-page"><header className="saas-topbar"><button onClick={()=>router.push("/")} style={{border:0,background:"transparent",color:"#f4e8ec",display:"flex",gap:8,alignItems:"center"}}><ArrowLeft size={15}/> Workspace</button><div className="saas-brand">tapmenu<span className="period">.</span></div><Settings2 size={17}/></header><div className="saas-wrap"><div className="saas-eyebrow">WORKSPACE / CONFIGURATION</div><h1 className="saas-title">Restaurant <span style={{color:"#a62d49"}}>settings.</span></h1><p className="saas-subtitle">Manage your brand, ordering preferences, taxes and payment options.</p>{error&&<div className="saas-alert error">{error}</div>}{notice&&<div className="saas-alert success"><Check size={14} style={{verticalAlign:"-3px",marginRight:6}}/>{notice}</div>}
