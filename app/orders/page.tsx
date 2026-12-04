@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, CheckCircle2, Clock3, Download, Filter, LoaderCircle, Printer, RefreshCw, Search, Utensils, Wallet, XCircle } from "lucide-react";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
@@ -42,7 +42,7 @@ export default function OrdersPage() {
   const [paymentBusyId, setPaymentBusyId] = useState("");
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
-  const [realtimeStatus, setRealtimeStatus] = useState<"connecting" | "live" | "offline">("connecting");
+  const [realtimeStatus, setRealtimeStatus] = useState<"connecting" | "live" | "offline">("connecting");\n  const notifiedOrderIds = useRef<Set<string>>(new Set());
 
   const loadOrders = useCallback(async (silent = false) => {
     const supabase = getSupabaseBrowserClient();
@@ -99,7 +99,19 @@ export default function OrdersPage() {
     if (!supabase || !restaurantId) return;
     setRealtimeStatus("connecting");
     let refreshTimer: ReturnType<typeof setTimeout> | undefined;
-    const scheduleRefresh = () => {
+    const scheduleRefresh = (payload?: {eventType?:string;new?:Record<string,unknown>}) => {
+      if(payload?.eventType==="INSERT"&&payload.new?.id){
+        const orderId=String(payload.new.id);
+        if(!notifiedOrderIds.current.has(orderId)){
+          notifiedOrderIds.current.add(orderId);
+          try{
+            const prefs=JSON.parse(localStorage.getItem("tapmenu:staff-notification-preferences")||'{"browser":true,"newOrders":true}');
+            if(prefs.browser&&prefs.newOrders&&"Notification" in window&&Notification.permission==="granted"){
+              new Notification("New TapMenu order",{body:"A new guest order has arrived. Open Orders to review it.",tag:"tapmenu-order-"+orderId});
+            }
+          }catch{}
+        }
+      }
       if (refreshTimer) clearTimeout(refreshTimer);
       refreshTimer = setTimeout(() => { void loadOrders(true); }, 180);
     };
