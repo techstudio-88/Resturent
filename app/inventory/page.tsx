@@ -50,12 +50,12 @@ export default function InventoryPage(){
  async function adjust(item:InventoryItem,direction:number){const s=getSupabaseBrowserClient();if(!s||!workspace||!canManage)return;const amount=Number(adjustmentQty[item.id]??"1");if(!Number.isFinite(amount)||amount<=0||amount>1000000){setError("Enter a valid adjustment quantity greater than zero.");return;}setAdjustingId(item.id);setError("");const {data,error:e}=await s.rpc("staff_adjust_inventory",{p_item_id:item.id,p_delta:direction*amount,p_reason:adjustmentReason.trim()||"Stock adjustment"});setAdjustingId("");if(e){setError(e.message);return;}setItems(old=>old.map(x=>x.id===item.id?data as InventoryItem:x));const {data:history}=await s.rpc("get_inventory_movements",{p_restaurant_id:workspace.restaurant_id});setMovements((Array.isArray(history)?history:[]) as Movement[]);setNotice("Stock movement recorded.");}
  function exportInventory(){const safe=(value:string|number)=>{const raw=String(value).replace(/[\r\n]+/g," ");const protectedValue=/^[=+@\-]/.test(raw)?`'${raw}`:raw;return `"${protectedValue.replace(/"/g,'""')}"`;};const rows=[["Item","Unit","Current stock","Reorder level","Cost per unit INR","Estimated stock value INR","Status"],...visible.map(item=>[item.name,item.unit,Number(item.stock),Number(item.low_stock_at),(item.cost_per_unit_paise/100).toFixed(2),(Number(item.stock)*item.cost_per_unit_paise/100).toFixed(2),item.active?"Active":"Inactive"])];const csv=rows.map(row=>row.map(safe).join(",")).join("\r\n");const url=URL.createObjectURL(new Blob(["\uFEFF",csv],{type:"text/csv;charset=utf-8"}));const link=document.createElement("a");link.href=url;link.download="tapmenu-inventory.csv";link.click();window.setTimeout(()=>URL.revokeObjectURL(url),1000);}
  function exportMovements(){
-  const safe=(value:string|number)=>{const raw=String(value).replace(/[\\r\\n]+/g," ");const protectedValue=/^[=+@\\-]/.test(raw)?`'${raw}`:raw;return `"${protectedValue.replace(/"/g,'""')}"`;};
+  const safe=(value:string|number)=>{const raw=String(value).replace(/[\r\n]+/g," ");const protectedValue=/^[=+@\-]/.test(raw)?`'${raw}`:raw;return `"${protectedValue.replace(/"/g,'""')}"`;};
   const rows=[["Item","Movement","Quantity change","Unit","Order #","Reason","Staff","Created at"],...movements.map(m=>[
    m.item_name,m.movement_type??"manual",Number(m.delta),m.unit,m.order_no??"",m.reason,m.actor??"System",new Date(m.created_at).toISOString()
   ])];
-  const csv=rows.map(row=>row.map(safe).join(",")).join("\\r\\n");
-  const url=URL.createObjectURL(new Blob(["\\uFEFF",csv],{type:"text/csv;charset=utf-8"}));
+  const csv=rows.map(row=>row.map(safe).join(",")).join("\r\n");
+  const url=URL.createObjectURL(new Blob(["\uFEFF",csv],{type:"text/csv;charset=utf-8"}));
   const link=document.createElement("a");link.href=url;link.download="tapmenu-stock-movements.csv";link.click();
   window.setTimeout(()=>URL.revokeObjectURL(url),1000);
  }
