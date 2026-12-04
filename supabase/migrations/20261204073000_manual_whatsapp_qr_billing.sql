@@ -34,7 +34,8 @@ create index if not exists billing_payment_submissions_status_created_idx on pub
 create index if not exists billing_payment_submissions_restaurant_idx on public.billing_payment_submissions (restaurant_id, created_at desc);
 alter table public.billing_payment_submissions enable row level security;
 drop policy if exists billing_payment_submissions_member_read on public.billing_payment_submissions;
-create policy billing_payment_submissions_member_read on public.billing_payment_submissions for select to authenticated using (tapmenu_private.is_restaurant_member(restaurant_id));
+drop policy if exists billing_payment_submissions_manager_read on public.billing_payment_submissions;
+create policy billing_payment_submissions_manager_read on public.billing_payment_submissions for select to authenticated using (tapmenu_private.is_restaurant_manager(restaurant_id));
 drop policy if exists billing_payment_submissions_admin_read on public.billing_payment_submissions;
 create policy billing_payment_submissions_admin_read on public.billing_payment_submissions for select to authenticated using (tapmenu_private.is_platform_admin());
 
