@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { BellRing, Check, Clock3, LoaderCircle, RefreshCw, Utensils, XCircle } from "lucide-react";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
@@ -20,6 +20,7 @@ export default function ServiceRequestsPage() {
   const [busyId, setBusyId] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const notifiedRequestIds = useRef<Set<string>>(new Set());
   const canHandle = ["owner", "manager", "waiter"].includes(restaurant?.role ?? "");
 
   const load = useCallback(async (silent = false) => {
@@ -63,7 +64,19 @@ export default function ServiceRequestsPage() {
     const supabase = getSupabaseBrowserClient();
     if (!supabase || !restaurant?.restaurant_id) return;
     let timer: ReturnType<typeof setTimeout> | undefined;
-    const refresh = () => {
+    const refresh = (payload?: {eventType?:string;new?:Record<string,unknown>}) => {
+      if(payload?.eventType==="INSERT"&&payload.new?.id){
+        const requestId=String(payload.new.id);
+        if(!notifiedRequestIds.current.has(requestId)){
+          notifiedRequestIds.current.add(requestId);
+          try{
+            const prefs=JSON.parse(localStorage.getItem("tapmenu:staff-notification-preferences")||'{"browser":true,"serviceRequests":true}');
+            if(prefs.browser&&prefs.serviceRequests&&"Notification" in window&&Notification.permission==="granted"){
+              new Notification("TapMenu table assistance",{body:"A guest has requested "+String(payload.new.kind??"assistance")+". Open Service Requests to respond.",tag:"tapmenu-request-"+requestId});
+            }
+          }catch{}
+        }
+      }
       if (timer) clearTimeout(timer);
       timer = setTimeout(() => { void load(true); }, 180);
     };
