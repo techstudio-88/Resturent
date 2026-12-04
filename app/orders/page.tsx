@@ -170,13 +170,13 @@ export default function OrdersPage() {
     popup.document.write(`<!doctype html><html><head><title>TapMenu Order #${order.order_no}</title>
       <meta name="viewport" content="width=device-width,initial-scale=1">
       <style>
-        *{box-sizing:border-box}body{font:14px/1.45 Arial,sans-serif;color:#171717;padding:22px;max-width:380px;margin:auto}
+        *{box-sizing:border-box}@page{size:80mm auto;margin:4mm}body{font:14px/1.45 Arial,sans-serif;color:#171717;padding:0;width:72mm;max-width:72mm;margin:auto}
         h1{font-size:20px;margin:0 0 4px}.muted{color:#555;font-size:12px}
         .rule{border-top:1px dashed #777;margin:14px 0}
         table{width:100%;border-collapse:collapse}td{padding:7px 0;border-bottom:1px dotted #bbb}
         td:last-child{text-align:right;font-weight:700}.total{display:flex;justify-content:space-between;font-size:18px;font-weight:700;margin-top:12px}
         .note{white-space:pre-wrap;margin-top:12px}.center{text-align:center}
-        @media print{body{padding:0;width:100%;max-width:none}}
+        @media print{body{padding:0;width:100%;max-width:72mm;margin:0}}
       </style></head><body>
       <div class="center"><h1>TapMenu</h1><div class="muted">RESTAURANT ORDER TICKET</div></div>
       <div class="rule"></div><h1>Order #${order.order_no}</h1>
