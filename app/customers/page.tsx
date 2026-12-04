@@ -1,17 +1,17 @@
 "use client";
 import { useCallback,useEffect,useMemo,useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft,RefreshCw,Search,Users,UserRoundCheck,Repeat2,Wallet } from "lucide-react";
+import { ArrowLeft,RefreshCw,Search,Users,UserRoundCheck,Repeat2 } from "lucide-react";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 type Order={id:string;customer_key:string|null;order_no:number;total_paise:number;payment_status:string;status:string;created_at:string;table_code:string};
 type Workspace={restaurant_id:string;name:string};
-type Customer={key:string;orders:number;spend:number;last:string;first:string;paidOrders:number};
+type Customer={key:string;orders:number;spend:number;last:string;first:string};
 const money=(n:number)=>new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR",maximumFractionDigits:0}).format(n/100);
 export default function CustomersPage(){
  const router=useRouter();const [restaurant,setRestaurant]=useState<Workspace|null>(null);const [orders,setOrders]=useState<Order[]>([]);const [search,setSearch]=useState("");const [loading,setLoading]=useState(true);const [error,setError]=useState("");const [updated,setUpdated]=useState("");
  const load=useCallback(async()=>{const s=getSupabaseBrowserClient();if(!s){router.replace("/login");return;}setLoading(true);setError("");const {data:ctx,error:e}=await s.rpc("get_my_tapmenu_context");if(e){setError(e.message);setLoading(false);return;}const c=(ctx??{}) as {memberships?:{restaurant_id:string;name:string}[];is_platform_admin?:boolean};if(c.is_platform_admin&&!c.memberships?.length){router.replace("/platform");return;}const m=c.memberships?.[0];if(!m){router.replace("/billing");return;}setRestaurant(m);const since=new Date();since.setDate(since.getDate()-89);since.setHours(0,0,0,0);const {data,error:oe}=await s.from("orders").select("id,customer_key,order_no,total_paise,payment_status,status,created_at,table_code").eq("restaurant_id",m.restaurant_id).not("customer_key","is",null).gte("created_at",since.toISOString()).order("created_at",{ascending:false}).limit(5000);if(oe)setError(oe.message);else setOrders((data??[]) as Order[]);setUpdated(new Date().toLocaleTimeString("en-IN",{hour:"2-digit",minute:"2-digit"}));setLoading(false);},[router]);
  useEffect(()=>{void load();},[load]);
- const customers=useMemo(()=>{const map=new Map<string,Customer>();for(const o of orders){if(!o.customer_key)continue;const old=map.get(o.customer_key)||{key:o.customer_key,orders:0,spend:0,last:o.created_at,first:o.created_at,paidOrders:0};old.orders++;if(o.payment_status==="paid"){old.spend+=o.total_paise;old.paidOrders++;}if(o.created_at>old.last)old.last=o.created_at;if(o.created_at<old.first)old.first=o.created_at;map.set(o.customer_key,old);}return [...map.values()].sort((a,b)=>b.spend-a.spend);},[orders]);
+ const customers=useMemo(()=>{const map=new Map<string,Customer>();for(const o of orders){if(!o.customer_key)continue;const old=map.get(o.customer_key)||{key:o.customer_key,orders:0,spend:0,last:o.created_at,first:o.created_at};old.orders++;if(o.payment_status==="paid"){old.spend+=o.total_paise;}if(o.created_at>old.last)old.last=o.created_at;if(o.created_at<old.first)old.first=o.created_at;map.set(o.customer_key,old);}return [...map.values()].sort((a,b)=>b.spend-a.spend);},[orders]);
  const visible=customers.filter(c=>(c.key.slice(0,10).toLowerCase().includes(search.toLowerCase())||("guest "+c.key.slice(0,6)).toLowerCase().includes(search.toLowerCase())));
  const repeat=customers.filter(c=>c.orders>1).length;const revenue=customers.reduce((n,c)=>n+c.spend,0);
  if(loading)return <main className="auth-loading"><div className="auth-loading-mark">t.</div><span>Loading customer insights…</span></main>;
