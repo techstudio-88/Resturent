@@ -49,7 +49,7 @@ export default function PlatformPage(){
   const paymentRowsWithProof=await Promise.all(paymentRows.map(async payment=>{
    if(!payment.proof_url||/^https:\/\//i.test(payment.proof_url))return payment;
    const {data,error:proofError}=await supabase.storage.from("tapmenu-payment-proofs").createSignedUrl(payment.proof_url,600);
-   return {...payment,proof_view_url:proofError?"":data.signedUrl};
+   return {...payment,proof_view_url:proofError?"":(data?.signedUrl??"")};
   }));
   setPayments(paymentRowsWithProof);if(settingsRes.data)setBillingSettings(settingsRes.data as BillingSettings);
   setLoading(false);
