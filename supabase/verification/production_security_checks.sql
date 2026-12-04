@@ -7,6 +7,9 @@
 with expected(schema_name,function_name) as (
   values
     ('public','get_my_tapmenu_context'),
+    ('public','staff_sync_kitchen_order_items'),
+    ('public','staff_adjust_inventory'),
+    ('public','staff_save_menu_recipe'),
     ('public','get_my_billing_context'),
     ('public','create_restaurant_workspace'),
     ('public','platform_upsert_plan'),
@@ -17,7 +20,9 @@ with expected(schema_name,function_name) as (
     ('public','staff_update_team_member'),
     ('public','get_restaurant_team_audit'),
     ('tapmenu_private','is_platform_admin'),
-    ('tapmenu_private','guard_active_restaurant_order_insert')
+    ('tapmenu_private','guard_active_restaurant_order_insert'),
+    ('tapmenu_private','assert_restaurant_active'),
+    ('tapmenu_private','guard_active_restaurant_write')
 )
 select
   e.schema_name,
@@ -38,7 +43,9 @@ with expected(table_name) as (
   values
     ('restaurants'),('restaurant_members'),('subscriptions'),('subscription_plans'),
     ('orders'),('order_items'),('tables'),('menu_items'),('inventory_items'),
-    ('inventory_movements'),('customer_feedback'),('support_requests'),
+    ('inventory_movements'),('inventory_order_consumption'),('order_item_recipe_snapshots'),
+    ('menu_item_recipes'),('kitchen_order_items'),('kitchen_stations'),('menu_categories'),
+    ('restaurant_settings'),('customer_feedback'),('support_requests'),
     ('billing_payment_submissions'),('platform_billing_settings')
 )
 select
@@ -57,8 +64,9 @@ from pg_policies
 where schemaname='public'
   and tablename in (
     'restaurants','restaurant_members','subscriptions','orders','order_items',
-    'tables','menu_items','inventory_items','inventory_movements',
-    'customer_feedback','support_requests','billing_payment_submissions',
+    'tables','menu_categories','menu_items','kitchen_stations','kitchen_order_items',
+    'menu_item_recipes','restaurant_settings','restaurant_members','inventory_items','inventory_movements',
+    'inventory_order_consumption','order_item_recipe_snapshots','customer_feedback','support_requests','billing_payment_submissions',
     'platform_billing_settings'
   )
 order by tablename,policyname;
