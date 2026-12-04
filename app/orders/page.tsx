@@ -31,6 +31,7 @@ export default function OrdersPage() {
   const [busyId, setBusyId] = useState("");
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+  const [realtimeStatus, setRealtimeStatus] = useState<"connecting" | "live" | "offline">("connecting");
 
   const loadOrders = useCallback(async () => {
     const supabase = getSupabaseBrowserClient();
@@ -73,6 +74,20 @@ export default function OrdersPage() {
     return () => subscription.unsubscribe();
   }, [loadOrders, router]);
 
+  useEffect(() => {
+    const supabase = getSupabaseBrowserClient();
+    const restaurantId = restaurant?.restaurant_id;
+    if (!supabase || !restaurantId) return;
+    setRealtimeStatus("connecting");
+    const channel = supabase.channel(`orders-live-${restaurantId}`)
+      .on("postgres_changes", { event: "*", schema: "public", table: "orders", filter: `restaurant_id=eq.${restaurantId}` }, () => { void loadOrders(); })
+      .on("postgres_changes", { event: "*", schema: "public", table: "order_items", filter: `restaurant_id=eq.${restaurantId}` }, () => { void loadOrders(); })
+      .subscribe(status => {
+        setRealtimeStatus(status === "SUBSCRIBED" ? "live" : status === "CHANNEL_ERROR" || status === "TIMED_OUT" ? "offline" : "connecting");
+      });
+    return () => { void supabase.removeChannel(channel); };
+  }, [restaurant?.restaurant_id, loadOrders]);
+
   const visibleOrders = useMemo(() => orders.filter(order =>
     (filter === "all" || order.status === filter) &&
     (` ${order.order_no} ${order.table_code ?? ""} ${order.status} ${order.payment_status} `.toLowerCase().includes(search.toLowerCase()))
@@ -114,7 +129,7 @@ export default function OrdersPage() {
         <div><span>READY</span><strong>{loading ? "—" : counts.ready}</strong></div>
       </div>
       <section className="orders-board">
-        <div className="orders-board-head"><div><h2>Order queue</h2><p>Latest 100 orders from your restaurant</p></div><div className="orders-search"><Search size={15}/><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Search order, table or status"/></div></div>
+        <div className="orders-board-head"><div><h2>Order queue</h2><p>Latest 100 orders · {realtimeStatus === "live" ? "Live updates connected" : realtimeStatus === "offline" ? "Live updates unavailable · use refresh" : "Connecting live updates…"}</p></div><div className="orders-search"><Search size={15}/><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Search order, table or status"/></div></div>
         <div className="orders-filters"><Filter size={14}/>{[["all","All orders"],["placed","New"],["accepted","Accepted"],["preparing","Preparing"],["ready","Ready"],["served","Served"],["completed","Completed"],["cancelled","Cancelled"]].map(([value,label]) => <button key={value} className={filter===value?"active":""} onClick={() => setFilter(value)}>{label}</button>)}</div>
         {message && <div className="orders-message">{message}</div>}
         {error && <div className="orders-error">{error}</div>}
