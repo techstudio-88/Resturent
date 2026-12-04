@@ -370,3 +370,11 @@
 
 .order-card-bottom button.order-cancel-action{background:#fff0f1;color:#a72f48;border:1px solid #f2d5dc}
 .order-card-bottom button.order-cancel-action:hover{background:#ffe4e8}
+
+
+/* Kitchen ticket printing */
+.kds-ticket-head-actions{display:flex;align-items:center;gap:9px;flex-wrap:wrap;justify-content:flex-end}
+.kds-print,.kds-print-station{display:inline-flex;align-items:center;justify-content:center;gap:5px;border:1px solid #e8dce1;border-radius:7px;background:#fff;color:#71364d;padding:6px 8px;font-size:9px;font-weight:800}
+.kds-print:hover,.kds-print-station:hover{background:#f8eff2}
+.kds-print-station{margin-left:auto;padding:5px 7px}
+@media(max-width:520px){.kds-ticket-head{align-items:flex-start;gap:8px}.kds-ticket-head-actions{align-items:flex-end;flex-direction:column;gap:5px}.kds-ticket-head-actions .kds-ticket-time{font-size:10px}}
