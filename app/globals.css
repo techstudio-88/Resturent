@@ -1561,3 +1561,9 @@ button,a,[role="button"]{-webkit-tap-highlight-color:transparent}
 .guest-upi-payment strong{font-size:12px}.guest-upi-payment p{margin:8px 0;color:#76646c;line-height:1.5}.guest-upi-payment p button{margin-left:6px;border:1px solid #e5d5dc;border-radius:7px;background:#fff;padding:5px 8px;color:#8b2d4a;font-weight:800}
 .guest-recommendations{width:min(100%,520px);margin:20px auto 10px;padding:16px;border:1px solid #eadfe3;border-radius:15px;background:#fff;text-align:left}.guest-recommendations h2{font:800 16px Manrope;margin:0 0 5px}.guest-recommendations>p{font-size:10px;color:#8b7b81;margin:0 0 12px}.guest-recommendation-list{display:grid;gap:8px}.guest-recommendation-list button{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px;border:1px solid #eee4e8;border-radius:9px;background:#fff;text-align:left;color:#392330}.guest-recommendation-list button strong{font-size:11px}.guest-recommendation-list button span{font-size:10px;color:#9a3150;font-weight:800;white-space:nowrap}
 @media(max-width:520px){.guest-recommendations{padding:12px}.guest-recommendation-list button{align-items:flex-start;flex-direction:column;gap:4px}}
+
+/* Keep the fixed six-item portal dock from covering the final content card on mobile. */
+@media(max-width:760px){
+  .app-shell{padding-bottom:calc(112px + env(safe-area-inset-bottom))!important}
+  .app-shell .main-area{padding-bottom:env(safe-area-inset-bottom)}
+}
