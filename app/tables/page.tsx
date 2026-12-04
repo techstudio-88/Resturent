@@ -215,7 +215,7 @@ export default function TablesPage() {
           <div className="floor-map-card-title"><h3>{table.label || `Table ${table.code}`}</h3><span>{order?`Order #${order.order_no}`:paused?"Not in service":"Ready for guests"}</span></div>
           <div className="floor-map-actions"><button className="floor-toggle" disabled={saving || occupied} onClick={()=>{setEditingTable(table);setTableCode(table.code);setTableLabel(table.label);setSeats(String(table.seats));setShowTableForm(true);}}><Pencil size={13}/> Edit</button><button className="floor-toggle" disabled={!restaurant?.slug} onClick={()=>setQrTable(table)}><QrCode size={13}/> QR</button><a className="floor-toggle" href={restaurant?.slug?"/order/"+restaurant.slug+"?table="+encodeURIComponent(table.code):undefined} target="_blank" rel="noreferrer"><ExternalLink size={13}/> Menu</a></div>
           <div className="floor-map-more"><button className="floor-toggle" disabled={!restaurant?.slug} onClick={()=>{const link=window.location.origin+"/order/"+restaurant?.slug+"?table="+encodeURIComponent(table.code);void navigator.clipboard.writeText(link).then(()=>{setCopiedTable(table.id);setNotice("Guest menu link copied for "+table.label+".");}).catch(()=>setError("Could not copy the link on this device."));}}><Copy size={13}/> {copiedTable===table.id?"Copied":"Copy link"}</button>{canManage&&<button className="floor-toggle" disabled={saving||occupied} onClick={()=>void toggleTable(table)}>{table.active?"Pause":"Activate"}</button>}</div>
-        </article>})}</div></>}
+        </article>})}</div></>}</>}
       </section>
       <div className="floor-footnote">Occupancy is calculated from live orders linked to each table. Tables with active orders cannot be paused.</div>
     </div>
