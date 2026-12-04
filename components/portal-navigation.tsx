@@ -27,6 +27,7 @@ export function PortalMobileNav() {
   const pathname = usePathname();
   const isAdmin = pathname.startsWith("/platform");
   const items = isAdmin ? adminItems : ownerItems;
+  const hasNativeWorkspaceDock = pathname === "/workspace";
   return (
     <>
       <nav className="portal-desktop-dock" aria-label={isAdmin ? "Platform navigation" : "Workspace shortcuts"}>
@@ -36,13 +37,13 @@ export function PortalMobileNav() {
           return <Link key={item.href} href={item.href} aria-label={item.label} aria-current={active ? "page" : undefined} className={active ? "active" : ""}><Icon size={17}/><span>{item.label}</span></Link>;
         })}
       </nav>
-      <nav className="portal-mobile-dock" aria-label={isAdmin ? "Platform navigation" : "Workspace navigation"}>
+      {!hasNativeWorkspaceDock && <nav className="portal-mobile-dock" aria-label={isAdmin ? "Platform navigation" : "Workspace navigation"}>
         {items.map((item) => {
           const Icon = item.icon;
           const active = pathname === item.href || (item.href !== "/workspace" && pathname.startsWith(item.href + "/"));
           return <Link key={item.href} href={item.href} aria-current={active ? "page" : undefined} className={active ? "active" : ""}><Icon size={19} strokeWidth={active ? 2.3 : 1.8}/><span>{item.label}</span></Link>;
         })}
-      </nav>
+      </nav>}
     </>
   );
 }
