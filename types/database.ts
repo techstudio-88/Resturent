@@ -825,6 +825,9 @@ export type Database = {
           created_at: string
           description: string
           featured: boolean
+          food_preference: string
+          spice_level: string
+          custom_tags: string[]
           id: string
           image_asset_id: string | null
           image_url: string | null
@@ -848,6 +851,9 @@ export type Database = {
           created_at?: string
           description?: string
           featured?: boolean
+          food_preference?: string
+          spice_level?: string
+          custom_tags?: string[]
           id?: string
           image_asset_id?: string | null
           image_url?: string | null
@@ -870,6 +876,9 @@ export type Database = {
           created_at?: string
           description?: string
           featured?: boolean
+          food_preference?: string
+          spice_level?: string
+          custom_tags?: string[]
           id?: string
           image_asset_id?: string | null
           image_url?: string | null
