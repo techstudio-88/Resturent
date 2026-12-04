@@ -26,8 +26,7 @@ begin
 end;
 $$;
 
-revoke all on function tapmenu_private.assert_restaurant_active(uuid) from public, anon;
-grant execute on function tapmenu_private.assert_restaurant_active(uuid) to authenticated;
+revoke all on function tapmenu_private.assert_restaurant_active(uuid) from public, anon, authenticated;
 
 create or replace function tapmenu_private.guard_active_restaurant_write()
 returns trigger
