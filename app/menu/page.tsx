@@ -32,6 +32,7 @@ export default function MenuManagementPage() {
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [busyItemIds, setBusyItemIds] = useState<string[]>([]);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [modal, setModal] = useState<"item" | "category" | "edit" | null>(null);
@@ -89,7 +90,7 @@ export default function MenuManagementPage() {
 
   const visibleItems = useMemo(() => items.filter(item =>
     (activeCategory === "all" || item.category_id === activeCategory) &&
-    (item.name.toLowerCase().includes(search.toLowerCase()) || item.description.toLowerCase().includes(search.toLowerCase()))
+    (item.name.toLowerCase().includes(search.toLowerCase()) || (item.description ?? "").toLowerCase().includes(search.toLowerCase()))
   ), [items, activeCategory, search]);
 
   function exportMenu() {
@@ -117,12 +118,15 @@ export default function MenuManagementPage() {
     const supabase = getSupabaseBrowserClient();
     if (!supabase || !restaurant) return;
     setNotice("");
+    if (busyItemIds.includes(item.id)) return;
+    setBusyItemIds(current => [...current, item.id]);
     const { data, error: updateError } = await supabase.from("menu_items")
       .update({ available: !item.available })
       .eq("id", item.id)
       .eq("restaurant_id", restaurant.restaurant_id)
       .select("id,available")
       .maybeSingle();
+    setBusyItemIds(current => current.filter(id => id !== item.id));
     if (updateError) { setNotice(updateError.message); return; }
     if (!data) { setNotice("Your account does not have permission to change menu availability."); return; }
     setItems(current => current.map(row => row.id === item.id ? { ...row, available: data.available } : row));
@@ -132,10 +136,13 @@ export default function MenuManagementPage() {
     const supabase = getSupabaseBrowserClient();
     if (!supabase || !restaurant) return;
     setNotice("");
+    if (busyItemIds.includes(item.id)) return;
+    setBusyItemIds(current => [...current, item.id]);
     const { data, error: updateError } = await supabase.from("menu_items")
       .update({ station_id: stationId || null })
       .eq("id", item.id).eq("restaurant_id", restaurant.restaurant_id)
       .select("id,station_id").maybeSingle();
+    setBusyItemIds(current => current.filter(id => id !== item.id));
     if (updateError) { setNotice(updateError.message); return; }
     if (!data) { setNotice("Your account does not have permission to assign this station."); return; }
     setItems(current => current.map(row => row.id === item.id ? { ...row, station_id: data.station_id } : row));
@@ -277,8 +284,8 @@ export default function MenuManagementPage() {
               <div className="menu-item-price">{inr(item.base_price_paise)}</div>
               {canManage&&<button type="button" className="menu-edit-button" onClick={() => openEdit(item)} aria-label={`Edit ${item.name}`}><Pencil size={13}/> Edit</button>}
               {canManage&&<button type="button" className="menu-recipe-button" onClick={() => openRecipe(item)}><ChefHat size={13}/> Recipe {recipes.some(row => row.menu_item_id === item.id) ? `· ${inr(recipeCost(item.id))} · ${item.base_price_paise > 0 ? Math.round(recipeCost(item.id) / item.base_price_paise * 100) : 0}%` : "· Not set"}</button>}
-              {canManage&&<><select className="menu-station-select" aria-label={`Kitchen station for ${item.name}`} value={item.station_id ?? ""} onChange={event => void assignStation(item,event.target.value)}><option value="">No station</option>{stations.map(station=><option key={station.id} value={station.id}>{station.name}</option>)}</select>
-              <button className={item.available ? "availability-toggle on" : "availability-toggle"} onClick={() => void toggleAvailability(item)} aria-label={item.available ? "Mark unavailable" : "Mark available"}><span/>{item.available ? "Available" : "Unavailable"}</button></>}
+              {canManage&&<><select className="menu-station-select" aria-label={`Kitchen station for ${item.name}`} disabled={busyItemIds.includes(item.id)} value={item.station_id ?? ""} onChange={event => void assignStation(item,event.target.value)}><option value="">No station</option>{stations.map(station=><option key={station.id} value={station.id}>{station.name}</option>)}</select>
+              <button disabled={busyItemIds.includes(item.id)} className={item.available ? "availability-toggle on" : "availability-toggle"} onClick={() => void toggleAvailability(item)} aria-label={item.available ? "Mark unavailable" : "Mark available"}><span/>{item.available ? "Available" : "Unavailable"}</button></>}
             </article>;
           })}</div>
         }
