@@ -11,7 +11,7 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
+  const [error, setError] = useState("");\n  const [welcome, setWelcome] = useState(false);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -55,7 +55,7 @@ export default function LoginPage() {
       <section className="auth-panel">
         <div className="auth-mobile-brand"><span className="auth-brand-mark"><UtensilsCrossed size={18} /></span> tapmenu<span className="brand-period">.</span></div>
         <div className="auth-form-wrap">
-          <div className="auth-welcome">WELCOME BACK</div>
+          <div className="auth-welcome">WELCOME BACK</div>{welcome&&<div className="saas-alert success" role="status">🎉 Welcome back! You are signed in successfully.</div>}
           <h2>Sign in to your workspace</h2>
           <p className="auth-subtitle">Enter your account details to continue to TapMenu.</p>
           <form className="auth-form" onSubmit={handleSubmit}>
