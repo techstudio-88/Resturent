@@ -13,6 +13,7 @@ type Membership = { restaurant_id: string; name: string; role: string };
 type Station = { id: string; name: string };
 type StockItem = Tables<"inventory_items">;
 type Recipe = Tables<"menu_item_recipes">;
+type MenuVariant = Tables<"menu_item_variants">;
 type RecipeDraft = { inventory_item_id: string; quantity_per_item: string };
 
 const inr = (paise: number) => new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format(paise / 100);
@@ -48,6 +49,11 @@ export default function MenuManagementPage() {
   const [categoryName, setCategoryName] = useState("");
   const [editingItem, setEditingItem] = useState<MenuItem | null>(null);
   const [prepMinutes, setPrepMinutes] = useState("10");
+  const [customItem, setCustomItem] = useState<MenuItem | null>(null);
+  const [variantDrafts, setVariantDrafts] = useState<{id?:string;name:string;price:string}[]>([]);
+  const [addonGroupName, setAddonGroupName] = useState("Add-ons");
+  const [addonOptions, setAddonOptions] = useState<{name:string;price:string}[]>([{name:"",price:"0"}]);
+  const [customSaving, setCustomSaving] = useState(false);
 
   const loadMenu = useCallback(async () => {
     const supabase = getSupabaseBrowserClient();
@@ -282,6 +288,38 @@ export default function MenuManagementPage() {
     await loadMenu();
   }
 
+  async function openCustomizations(item: MenuItem) {
+    const supabase=getSupabaseBrowserClient(); if(!supabase||!restaurant)return;
+    setCustomItem(item); setNotice("");
+    const {data,error}=await supabase.from("menu_item_variants").select("*").eq("restaurant_id",restaurant.restaurant_id).eq("item_id",item.id).order("sort");
+    if(error){setNotice(error.message);return;}
+    setVariantDrafts(((data??[]) as MenuVariant[]).map(row=>({id:row.id,name:row.name,price:(row.price_delta_paise/100).toFixed(2)})));
+    setAddonGroupName("Add-ons");setAddonOptions([{name:"",price:"0"}]);
+  }
+  async function saveCustomization(event:FormEvent<HTMLFormElement>){
+    event.preventDefault();const supabase=getSupabaseBrowserClient();if(!supabase||!restaurant||!customItem)return;
+    const rows=variantDrafts.map(row=>({...row,name:row.name.trim(),price:Number(row.price)}));
+    if(rows.some(row=>!row.name||!Number.isFinite(row.price)||row.price<0||row.price>1000000)){setNotice("Enter valid size names and prices.");return;}
+    const extras=addonOptions.map(row=>({name:row.name.trim(),price:Number(row.price)})).filter(row=>row.name);
+    if(extras.some(row=>!Number.isFinite(row.price)||row.price<0||row.price>1000000)){setNotice("Enter valid add-on prices.");return;}
+    setCustomSaving(true);setNotice("");
+    const keep=rows.filter(row=>row.id).map(row=>row.id as string);
+    const {data:old}=await supabase.from("menu_item_variants").select("id").eq("restaurant_id",restaurant.restaurant_id).eq("item_id",customItem.id);
+    const remove=(old??[]).map(row=>row.id).filter(id=>!keep.includes(id));
+    if(remove.length){const {error}=await supabase.from("menu_item_variants").delete().in("id",remove).eq("restaurant_id",restaurant.restaurant_id);if(error){setCustomSaving(false);setNotice(error.message);return;}}
+    for(let i=0;i<rows.length;i++){const row=rows[i];const payload={name:row.name,price_delta_paise:Math.round(row.price*100),available:true,is_default:i===0,sort:i};
+      const result=row.id?await supabase.from("menu_item_variants").update(payload).eq("id",row.id).eq("restaurant_id",restaurant.restaurant_id).select("id").maybeSingle():await supabase.from("menu_item_variants").insert({...payload,item_id:customItem.id,restaurant_id:restaurant.restaurant_id}).select("id").single();
+      if(result.error||!result.data){setCustomSaving(false);setNotice(result.error?.message||"Could not save a size.");return;}
+    }
+    if(extras.length){const {data:group,error:groupError}=await supabase.from("customization_groups").insert({restaurant_id:restaurant.restaurant_id,name:addonGroupName.trim()||"Add-ons",kind:"addon",min_select:0,max_select:extras.length,allow_quantity:true,sort:0}).select("id").single();
+      if(groupError||!group){setCustomSaving(false);setNotice(groupError?.message||"Could not create add-on group.");return;}
+      const {error:optionError}=await supabase.from("customization_options").insert(extras.map((row,index)=>({restaurant_id:restaurant.restaurant_id,group_id:group.id,name:row.name,price_paise:Math.round(row.price*100),sort:index,available:true,is_default:false,price_by_size:{}})));
+      if(optionError){await supabase.from("customization_groups").delete().eq("id",group.id).eq("restaurant_id",restaurant.restaurant_id);setCustomSaving(false);setNotice(optionError.message);return;}
+      const {error:linkError}=await supabase.from("menu_item_customization_groups").insert({restaurant_id:restaurant.restaurant_id,item_id:customItem.id,group_id:group.id,sort:0});
+      if(linkError){await supabase.from("customization_groups").delete().eq("id",group.id).eq("restaurant_id",restaurant.restaurant_id);setCustomSaving(false);setNotice(linkError.message);return;}
+    }
+    setCustomSaving(false);setCustomItem(null);setNotice("Dish sizes and add-ons saved.");
+  }
   async function createCategory(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const supabase = getSupabaseBrowserClient();
@@ -335,6 +373,7 @@ export default function MenuManagementPage() {
               {canManage&&<div className="menu-item-controls">
                 <button type="button" className={item.featured ? "menu-featured-button active" : "menu-featured-button"} disabled={busyItemIds.includes(item.id)} onClick={() => void toggleFeatured(item)} aria-label={item.featured ? `Remove featured status from ${item.name}` : `Feature ${item.name}`}>{item.featured ? "★ Featured" : "☆ Feature"}</button>
                 <button type="button" className="menu-edit-button" onClick={() => openEdit(item)} aria-label={`Edit ${item.name}`}><Pencil size={13}/> Edit</button>
+                <button type="button" className="menu-edit-button" onClick={() => void openCustomizations(item)}>Options & prices</button>
                 <button type="button" className="menu-recipe-button" onClick={() => openRecipe(item)}><ChefHat size={13}/> Recipe {recipes.some(row => row.menu_item_id === item.id) ? `· ${inr(recipeCost(item.id))} · ${item.base_price_paise > 0 ? Math.round(recipeCost(item.id) / item.base_price_paise * 100) : 0}%` : "· Not set"}</button>
                 <select className="menu-station-select" aria-label={`Kitchen station for ${item.name}`} disabled={busyItemIds.includes(item.id)} value={item.station_id ?? ""} onChange={event => void assignStation(item,event.target.value)}><option value="">No station</option>{stations.map(station=><option key={station.id} value={station.id}>{station.name}</option>)}</select>
                 <button disabled={busyItemIds.includes(item.id)} className={item.available ? "availability-toggle on" : "availability-toggle"} onClick={() => void toggleAvailability(item)} aria-label={item.available ? "Mark unavailable" : "Mark available"}><span/>{item.available ? "Available" : "Unavailable"}</button>
@@ -345,6 +384,25 @@ export default function MenuManagementPage() {
       </section>
       <footer className="menu-footer"><span>TapMenu · Restaurant OS</span><span>Changes are saved directly to your restaurant database.</span></footer>
     </div>
+    {customItem && <div className="menu-modal-backdrop" onClick={() => setCustomItem(null)}><section className="menu-modal menu-custom-modal" onClick={event=>event.stopPropagation()}>
+      <button className="menu-modal-close" onClick={()=>setCustomItem(null)} aria-label="Close"><X size={18}/></button>
+      <div className="menu-modal-eyebrow">DISH CUSTOMISATION</div><h2>Sizes & add-ons · {customItem.name}</h2>
+      <p>Set size price differences and guest-selectable extras. Prices are added to the base dish price.</p>
+      <form onSubmit={saveCustomization}><h3>Sizes / variants</h3>
+        {variantDrafts.map((row,index)=><div className="menu-custom-row" key={index}>
+          <label>Size name<input required maxLength={60} value={row.name} onChange={event=>setVariantDrafts(old=>old.map((v,i)=>i===index?{...v,name:event.target.value}:v))} placeholder="Half / Full / Large"/></label>
+          <label>Extra price (₹)<input required type="number" min="0" step="0.01" value={row.price} onChange={event=>setVariantDrafts(old=>old.map((v,i)=>i===index?{...v,price:event.target.value}:v))}/></label>
+          <button type="button" className="menu-recipe-remove" onClick={()=>setVariantDrafts(old=>old.filter((_,i)=>i!==index))} aria-label="Remove size"><X size={15}/></button></div>)}
+        <button type="button" className="menu-secondary" onClick={()=>setVariantDrafts(old=>[...old,{name:"",price:"0"}])}><Plus size={14}/> Add size</button>
+        <div className="menu-custom-divider"/><h3>Add-ons / extras</h3>
+        <label>Group name<input value={addonGroupName} maxLength={80} onChange={event=>setAddonGroupName(event.target.value)}/></label>
+        {addonOptions.map((row,index)=><div className="menu-custom-row" key={index}>
+          <label>Option<input value={row.name} maxLength={80} onChange={event=>setAddonOptions(old=>old.map((v,i)=>i===index?{...v,name:event.target.value}:v))} placeholder="Extra cheese / Toppings"/></label>
+          <label>Extra price (₹)<input type="number" min="0" step="0.01" value={row.price} onChange={event=>setAddonOptions(old=>old.map((v,i)=>i===index?{...v,price:event.target.value}:v))}/></label>
+          <button type="button" className="menu-recipe-remove" onClick={()=>setAddonOptions(old=>old.filter((_,i)=>i!==index))} aria-label="Remove add-on"><X size={15}/></button></div>)}
+        <button type="button" className="menu-secondary" onClick={()=>setAddonOptions(old=>[...old,{name:"",price:"0"}])}><Plus size={14}/> Add extra</button>
+        {notice && <div className="menu-notice">{notice}</div>}<button className="menu-primary menu-form-submit" disabled={customSaving}>{customSaving?"Saving…":"Save sizes & add-ons"} <Check size={16}/></button>
+      </form></section></div>}
     {recipeItem && <div className="menu-modal-backdrop" onClick={() => setRecipeItem(null)}><section className="menu-modal menu-recipe-modal" onClick={event => event.stopPropagation()}>
       <button className="menu-modal-close" onClick={() => setRecipeItem(null)} aria-label="Close"><X size={18}/></button>
       <div className="menu-modal-eyebrow">FOOD COST / INGREDIENT CONTROL</div>
