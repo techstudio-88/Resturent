@@ -1,7 +1,7 @@
 "use client";
 import { Suspense,useCallback,useEffect,useMemo,useRef,useState } from "react";
 import { useParams,useSearchParams } from "next/navigation";
-import { Check,ChevronRight,Clock3,LoaderCircle,Minus,Plus,ShoppingBag,Utensils,X } from "lucide-react";
+import { Check,ChevronRight,Clock3,LoaderCircle,Minus,Plus,ShoppingBag,X } from "lucide-react";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 
 type Option={id:string;name:string;price_paise:number;price_by_size?:Record<string,number>;available:boolean;is_default:boolean};
