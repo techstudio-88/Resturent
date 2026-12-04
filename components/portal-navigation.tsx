@@ -27,6 +27,7 @@ const extraItems = [
 
 export function PortalMobileNav() {
   const pathname = usePathname();
+  const [activeHash, setActiveHash] = useState("#overview");
   const [isPlatformAdmin, setIsPlatformAdmin] = useState(pathname.startsWith("/platform"));
   useEffect(() => {
     let active = true;
@@ -36,6 +37,12 @@ export function PortalMobileNav() {
       if (active && !error) setIsPlatformAdmin(Boolean((data as { is_platform_admin?: boolean } | null)?.is_platform_admin));
     });
     return () => { active = false; };
+  }, []);
+  useEffect(() => {
+    const syncHash = () => setActiveHash(window.location.hash || "#overview");
+    syncHash();
+    window.addEventListener("hashchange", syncHash);
+    return () => window.removeEventListener("hashchange", syncHash);
   }, []);
   const isAdmin = pathname.startsWith("/platform") || isPlatformAdmin;
   const items = isAdmin ? adminItems : ownerItems;
