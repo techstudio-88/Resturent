@@ -1,12 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { motion, useReducedMotion } from "framer-motion";
+import { motion, useReducedMotion, type Variants } from "framer-motion";
 import { ArrowRight, ArrowUpRight, BarChart3, Check, ChefHat, ChevronRight, Clock3, LayoutDashboard, Menu, QrCode, ShieldCheck , Sparkles, Utensils, WalletCards, Wifi, X, Zap } from "lucide-react";
 import { useState } from "react";
 
-const rise = { hidden: { opacity: 0, y: 28 }, show: { opacity: 1, y: 0, transition: { duration: .7, ease: [0.22, 1, .36, 1] } } };
-const stagger = { hidden: {}, show: { transition: { staggerChildren: .12 } } };
+const rise: Variants = { hidden: { opacity: 0, y: 28 }, show: { opacity: 1, y: 0, transition: { duration: .7, ease: "easeOut" } } };
+const stagger: Variants = { hidden: {}, show: { transition: { staggerChildren: .12 } } };
 const support = [{ label: "97622 01665", href: "https://wa.me/919762201665" }, { label: "88599 85492", href: "https://wa.me/918859985492" }];
 
 export default function LandingPage() {
