@@ -45,6 +45,7 @@ with expected(table_name) as (
     ('orders'),('order_items'),('tables'),('menu_items'),('inventory_items'),
     ('inventory_movements'),('inventory_order_consumption'),('order_item_recipe_snapshots'),
     ('menu_item_recipes'),('kitchen_order_items'),('kitchen_stations'),('menu_categories'),
+    ('inventory_movements'),('inventory_order_consumption'),('order_item_recipe_snapshots'),
     ('restaurant_settings'),('customer_feedback'),('support_requests'),
     ('billing_payment_submissions'),('platform_billing_settings')
 )
@@ -107,7 +108,8 @@ with expected(table_name) as (
   values
     ('orders'),('order_items'),('kitchen_order_items'),('kitchen_stations'),
     ('tables'),('menu_categories'),('menu_items'),('menu_item_recipes'),
-    ('inventory_items'),('restaurant_settings'),('restaurant_members')
+    ('inventory_items'),('inventory_movements'),('inventory_order_consumption'),
+    ('order_item_recipe_snapshots'),('customer_feedback'),('restaurant_settings'),('restaurant_members')
 )
 select
   e.table_name,
