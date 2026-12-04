@@ -1,7 +1,7 @@
 "use client";
 import { useCallback,useEffect,useMemo,useState } from "react";
 import { useRouter } from "next/navigation";
-import { Activity,ArrowLeft,BarChart3,CalendarDays,LoaderCircle,RefreshCw,ShoppingBag,Wallet } from "lucide-react";
+import { Activity,ArrowLeft,BarChart3,CalendarDays,Download,RefreshCw,ShoppingBag,Wallet } from "lucide-react";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 type Order={id:string;order_no:number;status:string;total_paise:number;payment_status:string;created_at:string};
 type Item={order_id:string;name_snapshot:string;quantity:number;line_total_paise:number};
@@ -18,10 +18,24 @@ export default function AnalyticsPage(){
  const chart=useMemo(()=>Array.from({length:range},(_,i)=>{const day=new Date();day.setDate(day.getDate()-(range-1-i));day.setHours(0,0,0,0);const next=new Date(day);next.setDate(next.getDate()+1);const total=paid.filter(o=>new Date(o.created_at)>=day&&new Date(o.created_at)<next).reduce((n,o)=>n+o.total_paise,0);return {day,total,label:range===7?dateLabel(day):day.toLocaleDateString("en-IN",{day:"numeric",month:"short"})};}),[paid,range]);
  const max=Math.max(1,...chart.map(x=>x.total));
  const topItems=useMemo(()=>{const map=new Map<string,{qty:number;value:number}>();const visibleOrderIds=new Set(filtered.map(o=>o.id));for(const item of items.filter(x=>visibleOrderIds.has(x.order_id))){const old=map.get(item.name_snapshot)||{qty:0,value:0};old.qty+=item.quantity;old.value+=item.line_total_paise;map.set(item.name_snapshot,old);}return [...map.entries()].map(([name,v])=>({name,...v})).sort((a,b)=>b.qty-a.qty).slice(0,6);},[items,filtered]);
+ function exportAnalytics(){
+  const visibleIds=new Set(filtered.map(o=>o.id));
+  const itemText=new Map<string,string>();
+  for(const item of items.filter(x=>visibleIds.has(x.order_id))){
+   const old=itemText.get(item.order_id)||[];
+   itemText.set(item.order_id,[...old, `${item.quantity} x ${item.name_snapshot}`].join("; "));
+  }
+  const data=filtered.map(o=>[o.order_no,o.status,o.payment_status,(o.total_paise/100).toFixed(2),new Date(o.created_at).toISOString(),itemText.get(o.id)||""]);
+  const cell=(v:string|number)=>{const raw=String(v).replace(/[\\r\\n]+/g," ");const safe=/^[=+@\\-]/.test(raw)?`'${raw}`:raw;return `"${safe.replace(/"/g,'""')}"`;};
+  const csv=[["Order #","Status","Payment","Total INR","Created at","Items"],...data].map(row=>row.map(cell).join(",")).join("\\r\\n");
+  const url=URL.createObjectURL(new Blob(["\\uFEFF",csv],{type:"text/csv;charset=utf-8"}));
+  const a=document.createElement("a");a.href=url;a.download=`tapmenu-analytics-${range}d-${new Date().toISOString().slice(0,10)}.csv`;a.click();
+  window.setTimeout(()=>URL.revokeObjectURL(url),1000);
+ }
  const statuses=useMemo(()=>["placed","accepted","preparing","ready","served","completed","cancelled","rejected"].map(status=>({status,count:filtered.filter(o=>o.status===status).length})).filter(x=>x.count>0),[filtered]);
  if(loading)return <main className="auth-loading"><div className="auth-loading-mark">t.</div><span>Preparing your business insights…</span></main>;
  return <main className="saas-page"><header className="saas-topbar"><button onClick={()=>router.push("/")} style={{border:0,background:"transparent",color:"#f4e8ec",display:"flex",alignItems:"center",gap:8}}><ArrowLeft size={15}/> Workspace</button><div className="saas-brand">tapmenu<span className="period">.</span></div><Activity size={17}/></header><div className="saas-wrap"><div className="saas-eyebrow">WORKSPACE / BUSINESS INTELLIGENCE</div><h1 className="saas-title">Sales <span style={{color:"#a62d49"}}>analytics.</span></h1><p className="saas-subtitle">A clear view of {restaurant?.name}'s restaurant performance.</p>
- {error&&<div className="saas-alert error">{error}</div>}<div className="analytics-toolbar"><div className="analytics-range"><button className={range===7?"active":""} onClick={()=>setRange(7)}>7 days</button><button className={range===30?"active":""} onClick={()=>setRange(30)}>30 days</button></div><button className="saas-button secondary" onClick={()=>void load()}><RefreshCw size={13}/> Refresh</button></div>
+ {error&&<div className="saas-alert error">{error}</div>}<div className="analytics-toolbar"><div className="analytics-range"><button className={range===7?"active":""} onClick={()=>setRange(7)}>7 days</button><button className={range===30?"active":""} onClick={()=>setRange(30)}>30 days</button></div><div className="analytics-toolbar-actions"><button className="saas-button secondary" onClick={exportAnalytics} disabled={!filtered.length}><Download size={13}/> Export CSV</button><button className="saas-button secondary" onClick={()=>void load()}><RefreshCw size={13}/> Refresh</button></div></div>
  <div className="platform-kpis analytics-kpis"><article className="platform-kpi"><span>PAYMENTS COLLECTED</span><strong>{money(collected)}</strong><small>Marked paid · {paid.length} orders</small></article><article className="platform-kpi"><span>VALID ORDERS</span><strong>{valid.length}</strong><small>Excludes cancelled / rejected</small></article><article className="platform-kpi"><span>AVERAGE PAID ORDER</span><strong>{money(avg)}</strong><small>Collected ÷ paid orders</small></article><article className="platform-kpi"><span>PAYMENT PENDING</span><strong>{pending.length}</strong><small>{money(pending.reduce((n,o)=>n+o.total_paise,0))} outstanding</small></article></div>
  <section className="platform-panel analytics-chart-panel"><div className="platform-panel-head"><div><h2><BarChart3 size={16} style={{verticalAlign:"-3px",marginRight:7}}/>Collected revenue</h2><p>Daily payments marked as paid · INR</p></div><strong className="analytics-total">{money(collected)}</strong></div><div className={"analytics-bars "+(range===30?"monthly":"")}>{chart.map((d,i)=><div className="analytics-bar-col" key={d.day.toISOString()}><div className="analytics-bar-value">{d.total?money(d.total):""}</div><div className="analytics-bar-track"><div className="analytics-bar-fill" style={{height:(d.total/max*100)+"%"}}/></div><small>{range===7?d.label:(i%3===0||i===29?d.label:"")}</small></div>)}</div></section>
  <div className="analytics-grid"><section className="platform-panel"><div className="platform-panel-head"><div><h2><ShoppingBag size={16} style={{verticalAlign:"-3px",marginRight:7}}/>Best-selling items</h2><p>Based on item quantities in the selected period</p></div></div>{topItems.length?<div className="analytics-list">{topItems.map((x,i)=><div className="analytics-list-row" key={x.name}><span className="analytics-rank">{i+1}</span><div className="analytics-item-name"><strong>{x.name}</strong><small>{x.qty} sold</small></div><b>{money(x.value)}</b></div>)}</div>:<div className="analytics-empty">No item sales in this period yet.</div>}</section>
