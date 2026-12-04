@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowRight, Eye, EyeOff, LockKeyhole, Mail, UtensilsCrossed } from "lucide-react";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
@@ -12,7 +12,7 @@ export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  const [welcome, setWelcome] = useState(false);
+  const [welcome, setWelcome] = useState(false);\n  const [nextPath,setNextPath]=useState("");\n  useEffect(()=>{const value=new URLSearchParams(window.location.search).get("next");if(value&&value.startsWith("/")&&!value.startsWith("//"))setNextPath(value);},[]);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -69,7 +69,7 @@ export default function LoginPage() {
             {error && <div className="auth-error" role="alert">{error}</div>}
             <button className="auth-submit" type="submit" disabled={loading}>{loading ? "Signing in…" : "Continue to workspace"} <ArrowRight size={17} /></button>
           </form>
-          <div className="auth-security"><LockKeyhole size={14} /><span>Your session is protected with Supabase authentication.</span></div><div style={{display:"flex",justifyContent:"space-between",gap:12,marginTop:18,fontSize:11}}><a href="/signup" style={{color:"#a62d49",fontWeight:800,textDecoration:"none"}}>Create restaurant account</a><a href="/pricing" style={{color:"#8b7b81",fontWeight:700,textDecoration:"none"}}>View plans</a></div>
+          <div className="auth-security"><LockKeyhole size={14} /><span>Your session is protected with Supabase authentication.</span></div><div style={{display:"flex",justifyContent:"space-between",gap:12,marginTop:18,fontSize:11}}><a href={nextPath?"/signup?next="+encodeURIComponent(nextPath):"/signup"} style={{color:"#a62d49",fontWeight:800,textDecoration:"none"}}>Create restaurant account</a><a href="/pricing" style={{color:"#8b7b81",fontWeight:700,textDecoration:"none"}}>View plans</a></div>
         </div>
         <div className="auth-bottom"><span>© 2026 TapMenu</span><span>Restaurant OS · India</span></div>
       </section>
