@@ -818,3 +818,102 @@ button:focus-visible,a:focus-visible,[role="button"]:focus-visible,input:focus-v
   .workspace-switch,.profile-row,.icon-btn,.secondary-btn,.primary-btn,.date-select,.subtle-select,
   .panel,.metric-card,.hero-strip,.order-row,.nav-item,.portal-desktop-dock a,.portal-mobile-dock a{transition:none!important}
 }
+
+
+/* TapMenu design system v2 — shared bento surfaces, useful controls and navigation. */
+:root{
+  --tm-wine-950:#210b12;--tm-wine-900:#32131e;--tm-wine-800:#401522;
+  --tm-rose-700:#8d2945;--tm-rose-600:#a62d49;--tm-gold:#d8b77a;
+  --tm-paper:#fbf8f6;--tm-line:#eee5e7;--tm-muted:#8b7d83;
+  --tm-shadow:0 14px 36px rgba(45,17,29,.09);
+}
+.workspace-switch-wrap{position:relative}
+.workspace-switch{cursor:pointer}
+.workspace-switch-menu{
+  position:absolute;z-index:60;top:calc(100% + 8px);left:0;right:0;padding:6px;
+  border:1px solid #5b3b47;border-radius:13px;background:#2b1b22;
+  box-shadow:0 18px 42px rgba(0,0,0,.32);animation:tm-pop-in .18s ease-out both
+}
+.workspace-switch-menu button{width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;
+  padding:10px;border:0;border-radius:8px;background:transparent;color:#e9dce0;text-align:left;font-size:10px}
+.workspace-switch-menu button:hover,.workspace-switch-menu button.selected{background:#51303d;color:#f2d49e}
+.workspace-switch-menu p{padding:8px 10px;margin:0;color:#bdaab1;font-size:9px}
+.plan-card-status{font-size:8px!important;font-weight:800;letter-spacing:1px;color:#e5c38e!important}
+.profile-row{cursor:default}
+.search-box{border:1px solid #eee8e9;background:#fff;text-align:left;cursor:pointer}
+.search-box:hover{border-color:#dfc4ca;box-shadow:0 7px 20px rgba(48,17,29,.07)}
+.workspace-search-backdrop{position:fixed;inset:0;z-index:100;display:flex;align-items:flex-start;justify-content:center;padding:13vh 16px 24px;background:rgba(22,9,14,.48);backdrop-filter:blur(7px)}
+.workspace-search-dialog{width:min(620px,100%);max-height:min(70vh,620px);overflow:hidden;border:1px solid #eadfe2;border-radius:18px;background:#fff;box-shadow:0 28px 90px rgba(25,7,14,.28);animation:tm-pop-in .2s ease-out both}
+.workspace-search-input{display:flex;align-items:center;gap:11px;padding:15px 17px;border-bottom:1px solid #f0e8ea;color:#9a858d}
+.workspace-search-input input{min-width:0;flex:1;border:0;outline:0!important;box-shadow:none!important;color:#34232a;font:500 14px 'DM Sans',sans-serif}
+.workspace-search-input kbd,.workspace-search-dialog footer kbd{padding:4px 6px;border:1px solid #eee5e7;border-radius:6px;background:#faf7f6;color:#8a777f;font-size:9px}
+.workspace-search-input button{width:28px;height:28px;display:grid;place-items:center;border:0;border-radius:7px;background:#f7f1f2;color:#73535f}
+.workspace-search-label{margin:14px 17px 7px;color:#a18e95;font-size:8px;font-weight:800;letter-spacing:1.4px}
+.workspace-search-results{max-height: min(48vh,410px);overflow:auto;padding:0 8px 8px}
+.workspace-search-results>button{width:100%;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 10px;border:0;border-radius:10px;background:transparent;text-align:left;color:#45333b}
+.workspace-search-results>button:hover{background:#fbf3f4;color:#8d2945}
+.workspace-search-results>button span{display:flex;flex-direction:column;gap:3px}
+.workspace-search-results strong{font-size:11px}
+.workspace-search-results small{font-size:9px;color:#9c8e93}
+.workspace-search-empty{padding:22px;text-align:center;color:#998b90;font-size:11px}
+.workspace-search-dialog footer{display:flex;justify-content:space-between;gap:12px;padding:11px 16px;border-top:1px solid #f0e8ea;color:#988990;font-size:9px}
+@keyframes tm-pop-in{from{opacity:0;transform:translateY(8px) scale(.99)}to{opacity:1;transform:translateY(0) scale(1)}}
+
+/* Owner dashboard: clear hierarchy with bento-style data panels. */
+.app-shell .content-wrap{animation:tm-page-arrive .42s cubic-bezier(.2,.8,.2,1) both}
+.app-shell .dashboard-ops-panel,.app-shell .dashboard-grid>.panel{border-radius:16px;box-shadow:0 4px 16px rgba(48,17,29,.035)}
+.app-shell .section-row{margin-top:25px}
+.app-shell .metric-card{border-radius:15px}
+.app-shell .metric-card:nth-child(1){background:linear-gradient(145deg,#fff 0%,#fff 76%,#f8eff2 100%)}
+.app-shell .hero-strip{border-radius:18px;box-shadow:0 16px 35px rgba(53,19,34,.12)}
+.app-shell .nav-item{min-height:44px}
+.app-shell .nav-item.active{position:relative}
+.app-shell .nav-item.active:after{content:"";position:absolute;left:0;top:10px;bottom:10px;width:3px;border-radius:0 4px 4px 0;background:#e7c48b}
+
+/* Platform console: bento rhythm, readable tables and calmer admin controls. */
+.saas-page{background:radial-gradient(ellipse at 90% 0%,rgba(166,45,73,.075),transparent 30%),linear-gradient(180deg,#fcf9f7 0%,#f8f4f1 100%)}
+.saas-topbar{min-height:64px;padding-inline:clamp(14px,3vw,36px)}
+.saas-wrap{max-width:1320px;padding-top:clamp(25px,4vw,48px)}
+.saas-title{line-height:1.12}
+.platform-kpis{gap:14px}
+.platform-kpi{position:relative;overflow:hidden;border-radius:16px;box-shadow:0 4px 15px rgba(48,17,29,.035);background:linear-gradient(145deg,#fff 0%,#fff 72%,#fcf5f5 100%)}
+.platform-kpi:after{content:"";position:absolute;right:-22px;bottom:-34px;width:92px;height:92px;border:1px solid rgba(166,45,73,.09);border-radius:50%;box-shadow:0 0 0 14px rgba(166,45,73,.025),0 0 0 28px rgba(166,45,73,.018);pointer-events:none}
+.platform-kpi strong{font-size:clamp(22px,2vw,28px);letter-spacing:-.8px}
+.platform-grid{grid-template-columns:repeat(12,minmax(0,1fr));align-items:start;gap:16px}
+.platform-grid>.platform-panel:first-child{grid-column:span 7}
+.platform-grid>.platform-panel:nth-child(2){grid-column:span 5}
+.platform-panel{border-radius:16px;box-shadow:0 4px 16px rgba(48,17,29,.035)}
+.platform-panel-head{align-items:flex-start}
+.platform-panel-head h2{line-height:1.35}
+.platform-table tbody tr{transition:background .16s ease}
+.platform-table tbody tr:hover{background:#fcf7f6}
+.platform-table td{line-height:1.5}
+.saas-button{min-height:37px;transition:transform .18s ease,box-shadow .18s ease,background .18s ease}
+.saas-button:hover:not(:disabled){transform:translateY(-1px);box-shadow:0 7px 18px rgba(91,27,49,.14)}
+.saas-button:active:not(:disabled){transform:scale(.98)}
+.saas-form input,.saas-form select,.saas-form textarea{min-height:40px;border-radius:9px}
+.saas-alert{border-radius:12px;line-height:1.55}
+@media(max-width:900px){
+  .platform-grid{grid-template-columns:minmax(0,1fr)}
+  .platform-grid>.platform-panel:first-child,.platform-grid>.platform-panel:nth-child(2){grid-column:1}
+}
+@media(max-width:760px){
+  .saas-wrap{padding:24px 14px calc(110px + env(safe-area-inset-bottom))}
+  .platform-kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+  .platform-kpi{padding:13px;border-radius:13px}
+  .platform-kpi strong{font-size:clamp(19px,5vw,24px)}
+  .platform-panel{padding:15px;border-radius:14px}
+  .platform-panel-head{gap:9px}
+  .workspace-search-backdrop{padding-top:9vh}
+  .workspace-search-dialog{max-height:78vh}
+  .workspace-search-results{max-height:55vh}
+}
+@media(max-width:390px){
+  .workspace-search-input{padding:12px}
+  .workspace-search-input input{font-size:12px}
+  .workspace-search-dialog footer{font-size:8px}
+}
+@media(prefers-reduced-motion:reduce){
+  .app-shell .content-wrap,.workspace-switch-menu,.workspace-search-dialog{animation:none!important}
+  .platform-kpi,.platform-panel,.platform-table tbody tr,.saas-button{transition:none!important}
+}
