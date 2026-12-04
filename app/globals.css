@@ -447,3 +447,5 @@
 @media(max-width:640px){.analytics-feedback-summary{grid-template-columns:1fr;gap:18px}}
 
 .analytics-feedback-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:flex-end}.analytics-feedback-toolbar{display:flex;justify-content:flex-end;margin:0 0 18px}.analytics-feedback-toolbar .analytics-range{flex-wrap:wrap}.analytics-feedback-toolbar .analytics-range button{white-space:nowrap}@media(max-width:640px){.analytics-feedback-actions{width:100%;justify-content:space-between}.analytics-feedback-toolbar{justify-content:flex-start}.analytics-feedback-toolbar .analytics-range{width:100%}.analytics-feedback-toolbar .analytics-range button{flex:1}}
+
+.orders-summary{grid-template-columns:repeat(auto-fit,minmax(135px,1fr))}.orders-summary>div small{display:block;margin-top:4px;color:#a89aa0;font-size:11px}.order-aging-alert{display:inline-flex;align-items:center;border-radius:999px;padding:4px 7px;background:#fff0e6;color:#a34d16;font-size:9px;font-weight:850;letter-spacing:.04em;white-space:nowrap}
