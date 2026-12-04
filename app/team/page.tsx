@@ -19,12 +19,13 @@ export default function TeamPage(){
   if(patch.role&& !roles.includes(patch.role)){setError("Choose a supported staff role.");return;}
   if(patch.is_active===false&&!window.confirm("Deactivate "+(member.display_name||"this staff member")+"? They will lose access to this restaurant workspace."))return;
   setSaving(member.id);setError("");setNotice("");
-  const {data,error:e}=await s.from("restaurant_members").update(patch).eq("id",member.id).eq("restaurant_id",workspace.restaurant_id).select("id,role,is_active").maybeSingle();
+  const {data,error:e}=await s.rpc("staff_update_team_member",{p_restaurant_id:workspace.restaurant_id,p_member_id:member.id,p_role:patch.role??null,p_is_active:patch.is_active??null});
   setSaving("");
   if(e){setError(e.message);return;}
-  if(!data){setError("No membership was changed. Your account may not have permission to update this staff member.");return;}
-  setMembers(old=>old.map(x=>x.id===member.id?{...x,role:data.role as Member["role"],is_active:data.is_active}:x));
-  setNotice((member.display_name||"Team member")+" updated.");
+  const result=(data??{}) as {ok?:boolean;role?:Member["role"];is_active?:boolean};
+  if(!result.ok){setError("No membership was changed. Refresh the directory and try again.");return;}
+  setMembers(old=>old.map(x=>x.id===member.id?{...x,role:result.role??x.role,is_active:result.is_active??x.is_active}:x));
+  setNotice((member.display_name||"Team member")+" updated. The change was recorded in the workspace audit trail.");
 }
  const active=members.filter(m=>m.is_active);const inactive=members.filter(m=>!m.is_active);const roleCounts=roles.reduce((acc,role)=>({...acc,[role]:active.filter(member=>member.role===role).length}),{} as Record<string,number>);
  function exportTeam(){const safe=(value:string|number)=>{const raw=String(value).replace(/[\r\n]+/g," ");const protectedValue=/^[=+@\-]/.test(raw)?"'"+raw:raw;return '"'+protectedValue.replace(/"/g,'""')+'"';};const rows=[["Staff name","Email","Role","Access","Joined"],...visibleMembers.map(member=>[member.display_name||"Team member",member.email||"",roleLabel[member.role],member.is_active?"Active":"Inactive",new Date(member.created_at).toISOString()])];const csv=rows.map(row=>row.map(safe).join(",")).join("\r\n");const url=URL.createObjectURL(new Blob(["\uFEFF",csv],{type:"text/csv;charset=utf-8"}));const link=document.createElement("a");link.href=url;link.download="tapmenu-team-directory.csv";link.click();window.setTimeout(()=>URL.revokeObjectURL(url),1000);}
