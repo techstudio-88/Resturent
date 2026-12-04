@@ -23,6 +23,7 @@ const statusClass = (status: string) => ["ready","served","completed"].includes(
 export default function OrdersPage() {
   const router = useRouter();
   const [restaurant, setRestaurant] = useState<Membership | null>(null);
+  const [timeZone, setTimeZone] = useState("Asia/Kolkata");
   const [orders, setOrders] = useState<OrderRow[]>([]);
   const [items, setItems] = useState<OrderItemRow[]>([]);
   const [filter, setFilter] = useState("all");
@@ -45,6 +46,8 @@ export default function OrdersPage() {
     const current = ctx.memberships?.[0] ?? null;
     if (ctx.disabled || !current) { setError("No active restaurant workspace is linked to this account."); setLoading(false); return; }
     setRestaurant(current);
+    const { data: restaurantConfig } = await supabase.from("restaurants").select("timezone").eq("id", current.restaurant_id).maybeSingle();
+    setTimeZone(restaurantConfig?.timezone || "Asia/Kolkata");
     const { data, error: queryError } = await supabase.from("orders")
       .select("id,order_no,status,total_paise,table_code,created_at,payment_status,payment_method,notes")
       .eq("restaurant_id", current.restaurant_id)
@@ -178,7 +181,7 @@ export default function OrdersPage() {
       <div class="center"><h1>TapMenu</h1><div class="muted">RESTAURANT ORDER TICKET</div></div>
       <div class="rule"></div><h1>Order #${order.order_no}</h1>
       <div>${escapeHtml(order.table_code ? `Table ${order.table_code}` : "Takeaway")}</div>
-      <div class="muted">${escapeHtml(new Date(order.created_at).toLocaleString("en-IN"))}</div>
+      <div class="muted">${escapeHtml(new Date(order.created_at).toLocaleString("en-IN", { timeZone }))}</div>
       <div class="muted">Status: ${escapeHtml(order.status)} · Payment: ${escapeHtml(order.payment_status || "pending")} · Method: ${escapeHtml(order.payment_method || "not recorded")}</div>
       <div class="rule"></div><table><tbody>${itemRows || "<tr><td>Item details unavailable</td><td>—</td></tr>"}</tbody></table>
       <div class="total"><span>Total</span><span>${escapeHtml(amount(order.total_paise))}</span></div>
@@ -240,7 +243,7 @@ export default function OrdersPage() {
             const transition = nextStatus[order.status];
             const orderItems = items.filter(item => item.order_id === order.id);
             return <article className="order-card" key={order.id}>
-              <div className="order-card-top"><div><strong>#{order.order_no}</strong><span className={`order-status ${statusClass(order.status)}`}>{order.status.replaceAll("_"," ")}</span></div><time><Clock3 size={13}/>{new Date(order.created_at).toLocaleString("en-IN",{day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"})}</time></div>
+              <div className="order-card-top"><div><strong>#{order.order_no}</strong><span className={`order-status ${statusClass(order.status)}`}>{order.status.replaceAll("_"," ")}</span></div><time><Clock3 size={13}/>{new Date(order.created_at).toLocaleString("en-IN",{timeZone,day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"})}</time></div>
               <div className="order-card-middle"><div className="order-table-label">{order.table_code ? `TABLE ${order.table_code}` : "TAKEAWAY"}</div><strong>{amount(order.total_paise)}</strong></div>
               <div className="order-card-items">{orderItems.length ? orderItems.map((item,index) => <span key={`${order.id}-${index}`}><b>{item.quantity}×</b> {item.name_snapshot}{item.variant_name_snapshot&&<small>{item.variant_name_snapshot}</small>}{item.instructions&&<small className="order-item-note">Note: {item.instructions}</small>}</span>) : "Item details unavailable"}</div>
               {order.notes && <div className="order-card-note">Note: {order.notes}</div>}
