@@ -408,3 +408,6 @@
 
 /* Customer segmentation and sorting */
 .customer-tools{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}.customer-segments{display:flex;gap:4px;padding:4px;background:#f4edef;border-radius:9px}.customer-segments button{border:0;border-radius:7px;background:transparent;color:#887780;padding:8px 10px;font-size:9px;font-weight:800}.customer-segments button.active{background:#fff;color:#401522;box-shadow:0 2px 7px #35152212}.customer-sort{display:flex;align-items:center;gap:7px;color:#8e7d84;font-size:9px;font-weight:800}.customer-sort select{border:1px solid #eadfe3;border-radius:8px;background:#fff;color:#49333e;padding:8px;font:inherit}.customer-privacy-note{margin-left:auto}@media(max-width:560px){.customer-tools{align-items:stretch}.customer-segments{overflow:auto}.customer-sort{justify-content:space-between}.customer-privacy-note{margin-left:0}}
+
+/* Order history pagination */
+.orders-load-more{display:flex;justify-content:center;padding:18px 8px 4px}.orders-load-more button{min-width:190px;justify-content:center}.orders-load-more button:disabled{opacity:.55;cursor:wait}

@@ -31,6 +31,8 @@ export default function OrdersPage() {
   const [ageFilter, setAgeFilter] = useState<"all" | "24h" | "7d">("all");
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [hasMoreOrders, setHasMoreOrders] = useState(false);
   const [busyId, setBusyId] = useState("");
   const [paymentBusyId, setPaymentBusyId] = useState("");
   const [message, setMessage] = useState("");
@@ -57,6 +59,7 @@ export default function OrdersPage() {
     if (queryError) { setError(queryError.message); setLoading(false); return; }
     const rows = (data ?? []) as OrderRow[];
     setOrders(rows);
+    setHasMoreOrders(rows.length === 100);
     const ids = rows.map(row => row.id);
     if (ids.length) {
       const { data: itemData, error: itemError } = await supabase.from("order_items")
@@ -112,6 +115,38 @@ export default function OrdersPage() {
     return (filter === "all" || order.status === filter) &&
       (paymentFilter === "all" || (paymentFilter === "paid" ? order.payment_status === "paid" : order.payment_status !== "paid")) && matchesAge && matchesText;
   }), [orders, items, filter, paymentFilter, ageFilter, search]);
+
+
+  async function loadMoreOrders() {
+    const supabase = getSupabaseBrowserClient();
+    if (!supabase || !restaurant || loadingMore || !hasMoreOrders) return;
+    setLoadingMore(true);
+    setError("");
+    const offset = orders.length;
+    const { data, error: queryError } = await supabase.from("orders")
+      .select("id,order_no,status,total_paise,table_code,created_at,payment_status,payment_method,notes")
+      .eq("restaurant_id", restaurant.restaurant_id)
+      .order("created_at", { ascending: false })
+      .range(offset, offset + 99);
+    if (queryError) {
+      setError(queryError.message);
+      setLoadingMore(false);
+      return;
+    }
+    const rows = (data ?? []) as OrderRow[];
+    const newRows = rows.filter(row => !orders.some(existing => existing.id === row.id));
+    if (newRows.length) {
+      const ids = newRows.map(row => row.id);
+      const { data: itemData, error: itemError } = await supabase.from("order_items")
+        .select("order_id,name_snapshot,quantity,variant_name_snapshot,instructions")
+        .in("order_id", ids);
+      if (itemError) setMessage("Some older order item details could not be loaded.");
+      setItems(current => [...current, ...((itemData ?? []) as OrderItemRow[])]);
+      setOrders(current => [...current, ...newRows].sort((a, b) => b.created_at.localeCompare(a.created_at)));
+    }
+    setHasMoreOrders(rows.length === 100);
+    setLoadingMore(false);
+  }
 
   async function changeStatus(order: OrderRow) {
     const transition = nextStatus[order.status];
@@ -256,6 +291,7 @@ export default function OrdersPage() {
             </article>;
           })}</div>
         }
+        {hasMoreOrders && !loading && <div className="orders-load-more"><button className="saas-button secondary" onClick={() => void loadMoreOrders()} disabled={loadingMore}>{loadingMore ? "Loading older orders…" : "Load 100 older orders"}</button></div>}
       </section>
       <footer className="orders-footer"><span>TapMenu · Restaurant OS</span><span>Order transitions are validated by your Supabase backend.</span></footer>
     </div>
