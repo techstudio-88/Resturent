@@ -31,7 +31,8 @@ export default function TablesPage() {
   const [tableCode, setTableCode] = useState("");
   const [tableLabel, setTableLabel] = useState("");
   const [seats, setSeats] = useState("4");
-  const [filter, setFilter] = useState("all");\n  const [copiedTable, setCopiedTable] = useState("");
+  const [filter, setFilter] = useState("all");
+  const [copiedTable, setCopiedTable] = useState("");
   const [qrTable, setQrTable] = useState<DiningTable | null>(null);
 
   const canManage = ["owner", "manager"].includes(restaurant?.role ?? "");
