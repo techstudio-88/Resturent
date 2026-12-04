@@ -1,5 +1,5 @@
 "use client";
-import { useCallback,useEffect,useState } from "react";
+import { useCallback,useEffect,useRef,useState } from "react";
 import { useParams } from "next/navigation";
 import { Check,ChefHat,LoaderCircle,RefreshCw,Star,Utensils } from "lucide-react";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
@@ -10,10 +10,10 @@ const steps=["placed","accepted","preparing","ready","served","completed"];
 const labels:Record<string,string>={placed:"Order received",accepted:"Accepted by restaurant",preparing:"Being prepared",ready:"Ready to serve",served:"Served",completed:"Completed",cancelled:"Cancelled",rejected:"Rejected"};
 export default function TrackOrderPage(){
  const params=useParams<{token:string}>();const token=String(params.token??"");
- const [data,setData]=useState<Payload|null>(null);const [loading,setLoading]=useState(true);const [error,setError]=useState("");const [rating,setRating]=useState(5);const [comment,setComment]=useState("");const [sending,setSending]=useState(false);const [notice,setNotice]=useState("");
- const load=useCallback(async()=>{const s=getSupabaseBrowserClient();if(!s){setError("Order tracking is unavailable.");setLoading(false);return;}setError("");const {data:d,error:e}=await s.rpc("get_guest_order_status",{p_public_token:token});if(e||!d){setError(e?.message??"This order link is invalid or has expired.");setLoading(false);return;}setData(d as unknown as Payload);setLoading(false);},[token]);
+ const [data,setData]=useState<Payload|null>(null);const [loading,setLoading]=useState(true);const requestInFlight=useRef(false);const [error,setError]=useState("");const [rating,setRating]=useState(5);const [comment,setComment]=useState("");const [sending,setSending]=useState(false);const [notice,setNotice]=useState("");
+ const load=useCallback(async()=>{if(requestInFlight.current)return;requestInFlight.current=true;try{const s=getSupabaseBrowserClient();if(!s){setError("Order tracking is unavailable.");setLoading(false);return;}setError("");const {data:d,error:e}=await s.rpc("get_guest_order_status",{p_public_token:token});if(e||!d){setError(e?.message??"This order link is invalid or has expired.");setLoading(false);return;}setData(d as unknown as Payload);setLoading(false);}catch{setError("Could not refresh this order. Check your connection and try again.");setLoading(false);}finally{requestInFlight.current=false;}},[token]);
  useEffect(()=>{if(token)void load();},[token,load]);
- useEffect(()=>{if(!token)return;const timer=window.setInterval(()=>{void load();},15000);return()=>window.clearInterval(timer);},[token,load]);
+ useEffect(()=>{if(!token)return;const refreshIfVisible=()=>{if(document.visibilityState==="visible")void load();};const timer=window.setInterval(refreshIfVisible,10000);document.addEventListener("visibilitychange",refreshIfVisible);return()=>{window.clearInterval(timer);document.removeEventListener("visibilitychange",refreshIfVisible);};},[token,load]);
  async function sendFeedback(){const s=getSupabaseBrowserClient();if(!s)return;setSending(true);setError("");const {error:e}=await s.rpc("submit_guest_feedback",{p_public_token:token,p_rating:rating,p_comment:comment.trim()});setSending(false);if(e){setError(e.message);return;}setNotice("Thank you for your feedback.");await load();}
  const order=data?.order;const activeStep=steps.indexOf(order?.status??"placed");
  if(loading)return <main className="guest-page"><div className="guest-loading"><LoaderCircle/> Loading your order…</div></main>;
