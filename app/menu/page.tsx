@@ -184,6 +184,9 @@ export default function MenuManagementPage() {
     const price = Number(itemPrice);
     const prep = Number(prepMinutes);
     if (!itemCategory) { setNotice("Choose a category before saving the menu item."); return; }
+    if (!itemName.trim()) { setNotice("Enter a menu item name."); return; }
+    const duplicateItem = items.some(row => row.id !== editingItem?.id && row.category_id === itemCategory && row.name.trim().toLocaleLowerCase() === itemName.trim().toLocaleLowerCase());
+    if (duplicateItem) { setNotice("This menu category already contains an item with that name."); return; }
     if (!Number.isFinite(price) || price < 0 || price > 1000000 || !Number.isInteger(prep) || prep < 0 || prep > 1440) {
       setNotice("Enter a valid price and preparation time."); return;
     }
@@ -205,6 +208,8 @@ export default function MenuManagementPage() {
     event.preventDefault();
     const supabase = getSupabaseBrowserClient();
     if (!supabase || !restaurant) return;
+    if (!categoryName.trim()) { setNotice("Enter a category name."); return; }
+    if (categories.some(category => category.name.trim().toLocaleLowerCase() === categoryName.trim().toLocaleLowerCase())) { setNotice("A category with this name already exists."); return; }
     setSaving(true); setNotice("");
     const { error: insertError } = await supabase.from("menu_categories").insert({
       restaurant_id: restaurant.restaurant_id,
