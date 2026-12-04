@@ -56,6 +56,7 @@ export default function MenuManagementPage() {
     const ctx = (context ?? {}) as { disabled?: boolean; memberships?: Membership[] };
     const membership = ctx.memberships?.[0] ?? null;
     if (ctx.disabled || !membership) { setError("No active restaurant workspace is linked to this account."); setLoading(false); return; }
+    if ((membership as {status?:string}).status === "suspended") { router.replace("/billing?workspace=suspended"); return; }
     setRestaurant(membership);
     const [categoryResult, itemResult, stationResult, inventoryResult, recipeResult] = await Promise.all([
       supabase.from("menu_categories").select("*").eq("restaurant_id", membership.restaurant_id).order("sort"),
