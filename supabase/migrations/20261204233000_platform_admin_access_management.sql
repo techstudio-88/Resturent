@@ -73,10 +73,12 @@ begin
 
   select u.id,u.email into target_user_id,target_email
   from auth.users u
-  join public.profiles p on p.id=u.id
+  left join public.profiles p on p.id=u.id
   where lower(u.email)=clean_email
-    and u.email_confirmed_at is not null
-    and p.disabled_at is null
+    and (
+      not p_is_admin
+      or (u.email_confirmed_at is not null and p.disabled_at is null)
+    )
   limit 1;
 
   if target_user_id is null then
