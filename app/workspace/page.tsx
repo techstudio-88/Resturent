@@ -251,6 +251,7 @@ export default function DashboardPage() {
   }, [authReady, branchFilter]);
   const [active, setActive] = useState("Overview");
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [notice, setNotice] = useState(false);
   const [workspaceMenuOpen, setWorkspaceMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -286,9 +287,9 @@ export default function DashboardPage() {
   const revenueChart = hourlyRevenue.map(value => Math.max(4, Math.round(value / chartMax * 100)));
   const greeting = useMemo(() => new Intl.DateTimeFormat("en-IN", { weekday: "long", day: "numeric", month: "long" }).format(new Date()), []);
   if (!authReady) return <main className="auth-loading"><div className="auth-loading-mark">t.</div><span>Opening your workspace…</span></main>;
-  return <main className="app-shell">
+  return <main className={`app-shell ${sidebarCollapsed ? "sidebar-collapsed" : ""}`}>
     <aside className={`sidebar ${mobileOpen ? "sidebar-open" : ""}`}>
-      <div className="brand-row"><div className="brand-mark"><UtensilsCrossed size={19}/></div><div><div className="brand-name">tapmenu<span>.</span></div><div className="brand-caption">RESTAURANT OS</div></div><button className="icon-btn mobile-close" onClick={()=>setMobileOpen(false)} aria-label="Close menu"><X size={18}/></button></div>
+      <div className="brand-row"><div className="brand-mark"><UtensilsCrossed size={19}/></div><div><div className="brand-name">tapmenu<span>.</span></div><div className="brand-caption">RESTAURANT OS</div></div><button type="button" className="sidebar-collapse" onClick={()=>setSidebarCollapsed(value=>!value)} aria-label={sidebarCollapsed?"Expand sidebar":"Collapse sidebar"} title={sidebarCollapsed?"Expand sidebar":"Collapse sidebar"}>{sidebarCollapsed?<ChevronRight size={16}/>:<ChevronLeft size={16}/>}</button><button className="icon-btn mobile-close" onClick={()=>setMobileOpen(false)} aria-label="Close menu"><X size={18}/></button></div>
       <div className="workspace-switch-wrap">
         <button className="workspace-switch" type="button" onClick={()=>setWorkspaceMenuOpen(value=>!value)} aria-expanded={workspaceMenuOpen} aria-haspopup="menu">
           <div className="restaurant-avatar">{(restaurant?.name ?? "T").slice(0,1).toUpperCase()}</div>
