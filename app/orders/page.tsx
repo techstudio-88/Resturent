@@ -154,7 +154,7 @@ export default function OrdersPage() {
     link.href = url;
     link.download = `tapmenu-orders-${new Date().toISOString().slice(0,10)}.csv`;
     link.click();
-    URL.revokeObjectURL(url);
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
   const counts = {
