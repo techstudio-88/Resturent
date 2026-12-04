@@ -6,7 +6,8 @@ import { ArrowLeft, CheckCircle2, ChefHat, Clock3, Download, Eye, FileText, Filt
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { PortalMobileNav } from "@/components/portal-navigation";
 
-// Orders page keeps all order/payment mutations behind the existing authorized Supabase RPCs.\ntype Membership = { restaurant_id: string; name: string; role: string };
+// Orders page keeps all order/payment mutations behind the existing authorized Supabase RPCs.
+type Membership = { restaurant_id: string; name: string; role: string };
 type OrderRow = { id: string; order_no: number; status: string; total_paise: number; table_code: string | null; created_at: string; payment_status: string; payment_method: string | null; notes: string | null; branch_id: string | null };
 type BranchRow = { id: string; name: string };
 type OrderItemRow = { order_id: string; name_snapshot: string; quantity: number; variant_name_snapshot: string | null; instructions: string | null };
