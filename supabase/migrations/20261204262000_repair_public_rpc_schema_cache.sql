@@ -52,4 +52,7 @@ end; $$;
 revoke all on function public.staff_resolve_assistance_request(uuid,boolean) from public,anon,authenticated;
 grant execute on function public.staff_resolve_assistance_request(uuid,boolean) to authenticated;
 
+-- SECURITY INVOKER public wrappers call tightly scoped private functions.
+grant usage on schema tapmenu_private to authenticated;
+
 notify pgrst, 'reload schema';
