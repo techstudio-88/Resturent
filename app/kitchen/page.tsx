@@ -2,7 +2,7 @@
 
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, ChefHat, Check, Clock3, Flame, LoaderCircle, Plus, RefreshCw, Utensils } from "lucide-react";
+import { ArrowLeft, ChefHat, Check, Clock3, Flame, LoaderCircle, Plus, Printer, RefreshCw, Utensils } from "lucide-react";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 
 type Membership = { restaurant_id: string; name: string; role: string };
@@ -118,6 +118,38 @@ export default function KitchenDisplayPage() {
     return stationFilter === "all" || orderItems.some(item => item.station_id === stationFilter || kitchenStatuses.some(row => row.order_item_id === item.id && row.station_id === stationFilter));
   }), [orders, items, stationFilter, kitchenStatuses]);
 
+  function printKitchenTicket(order: KitchenOrder, stationId?: string) {
+    const orderItems = items.filter(item => item.order_id === order.id &&
+      (stationId ? item.station_id === stationId : true));
+    const stationName = stationId ? stations.find(station => station.id === stationId)?.name ?? "Kitchen" : "All stations";
+    const escapeHtml = (value: string) => value.replace(/[&<>"']/g, char => ({
+      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+    })[char] ?? char);
+    const rows = orderItems.map(item => `<li><div class="item"><b>${item.quantity}×</b><span>${escapeHtml(item.name_snapshot)}${item.variant_name_snapshot ? `<small>${escapeHtml(item.variant_name_snapshot)}</small>` : ""}${item.instructions ? `<small class="note">Note: ${escapeHtml(item.instructions)}</small>` : ""}</span></div></li>`).join("");
+    const popup = window.open("", "_blank", "width=420,height=720");
+    if (!popup) { setError("Allow pop-ups to print kitchen tickets."); return; }
+    popup.document.write(`<!doctype html><html><head><title>Kitchen #${order.order_no}</title>
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      <style>
+        *{box-sizing:border-box}body{font:15px/1.4 Arial,sans-serif;color:#111;padding:16px;max-width:360px;margin:auto}
+        h1{font-size:23px;margin:0}.station{font-size:13px;font-weight:800;letter-spacing:1px;margin:7px 0 12px}
+        .meta{font-size:12px;margin:4px 0}.rule{border-top:2px dashed #555;margin:13px 0}
+        ul{list-style:none;padding:0;margin:0}li{padding:10px 0;border-bottom:1px dashed #aaa}
+        .item{display:flex;gap:10px;font-size:17px}.item>b{min-width:32px;font-size:20px}
+        .item span{font-weight:700}.item small{display:block;font-size:12px;font-weight:400;margin-top:4px}
+        .item small.note{font-weight:700}.order-note{font-size:14px;font-weight:700;white-space:pre-wrap;margin-top:12px}
+        @media print{body{padding:0;width:100%;max-width:none}}
+      </style></head><body>
+      <h1>ORDER #${order.order_no}</h1><div class="station">${escapeHtml(stationName.toUpperCase())}</div>
+      <div class="meta">${escapeHtml(order.table_code ? `TABLE ${order.table_code}` : "TAKEAWAY")}</div>
+      <div class="meta">${escapeHtml(new Date(order.created_at).toLocaleString("en-IN"))}</div>
+      <div class="rule"></div><ul>${rows || "<li>Items unavailable for this station</li>"}</ul>
+      ${order.notes ? `<div class="order-note">ORDER NOTE: ${escapeHtml(order.notes)}</div>` : ""}
+      <div class="rule"></div><div class="meta">TapMenu Kitchen</div>
+      <script>window.onload=()=>{window.print();};</script></body></html>`);
+    popup.document.close();
+  }
+
   async function addStation(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const supabase = getSupabaseBrowserClient();
@@ -170,13 +202,13 @@ export default function KitchenDisplayPage() {
         const orderItems=items.filter(item=>item.order_id===order.id);
         const stationsForOrder=stations.filter(station=>orderItems.some(item=>item.station_id===station.id || kitchenStatuses.some(row=>row.order_item_id===item.id && row.station_id===station.id)));
         return <article className={`kds-ticket ${order.priority?"priority":""}`} key={order.id}>
-          <div className="kds-ticket-head"><div><span className="kds-ticket-number">#${order.order_no}</span>{order.priority&&<i className="kds-priority">PRIORITY</i>}</div><span className="kds-ticket-time"><Clock3 size={13}/>{elapsed(order.created_at)}</span></div>
+          <div className="kds-ticket-head"><div><span className="kds-ticket-number">#{order.order_no}</span>{order.priority&&<i className="kds-priority">PRIORITY</i>}</div><div className="kds-ticket-head-actions"><span className="kds-ticket-time"><Clock3 size={13}/>{elapsed(order.created_at)}</span><button className="kds-print" onClick={()=>printKitchenTicket(order)}><Printer size={13}/> Print all</button></div></div>
           <div className="kds-ticket-table">{order.table_code ? `TABLE ${order.table_code}` : "TAKEAWAY"}</div>
           <div className="kds-ticket-items">{orderItems.map(item=><div className="kds-line" key={item.id}><strong>{item.quantity}×</strong><div><b>{item.name_snapshot}</b>{item.variant_name_snapshot&&<small>{item.variant_name_snapshot}</small>}{item.instructions&&<small className="kds-instructions">Note: {item.instructions}</small>}</div><span>{item.station_name || "Kitchen"}</span></div>)}</div>
           {order.notes&&<div className="kds-ticket-note">Order note: {order.notes}</div>}
           <div className="kds-ticket-actions">{stationsForOrder.length ? stationsForOrder.map(station=>{
             const state=kitchenStatuses.find(row=>row.order_id===order.id&&row.station_id===station.id)?.status ?? "accepted";
-            return <div key={station.id}><span>{station.name} · {state}</span>{state!=="ready"&&state!=="completed"&&<button disabled={busy===order.id} onClick={()=>state==="preparing"?void markReady(order,station.id):void advanceOrder(order,station.id)}>{busy===order.id?<LoaderCircle size={13}/>:<Check size={13}/>} {state==="preparing"?"Mark ready":"Start preparing"}</button>}</div>;
+            return <div key={station.id}><span>{station.name} · {state}</span><button className="kds-print-station" onClick={()=>printKitchenTicket(order,station.id)}><Printer size={12}/> Print</button>{state!=="ready"&&state!=="completed"&&<button disabled={busy===order.id} onClick={()=>state==="preparing"?void markReady(order,station.id):void advanceOrder(order,station.id)}>{busy===order.id?<LoaderCircle size={13}/>:<Check size={13}/>} {state==="preparing"?"Mark ready":"Start preparing"}</button>}</div>;
           }) : <span className="kds-unassigned">Items are not assigned to a kitchen station yet.</span>}</div>
         </article>;
       })}</div>}
