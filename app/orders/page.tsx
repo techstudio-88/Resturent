@@ -42,7 +42,8 @@ export default function OrdersPage() {
   const [paymentBusyId, setPaymentBusyId] = useState("");
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
-  const [realtimeStatus, setRealtimeStatus] = useState<"connecting" | "live" | "offline">("connecting");\n  const notifiedOrderIds = useRef<Set<string>>(new Set());
+  const [realtimeStatus, setRealtimeStatus] = useState<"connecting" | "live" | "offline">("connecting");
+  const notifiedOrderIds = useRef<Set<string>>(new Set());
 
   const loadOrders = useCallback(async (silent = false) => {
     const supabase = getSupabaseBrowserClient();
