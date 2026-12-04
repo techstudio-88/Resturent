@@ -26,6 +26,7 @@ export default function OrdersPage() {
   const [orders, setOrders] = useState<OrderRow[]>([]);
   const [items, setItems] = useState<OrderItemRow[]>([]);
   const [filter, setFilter] = useState("all");
+  const [paymentFilter, setPaymentFilter] = useState("all");
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState("");
@@ -34,10 +35,10 @@ export default function OrdersPage() {
   const [error, setError] = useState("");
   const [realtimeStatus, setRealtimeStatus] = useState<"connecting" | "live" | "offline">("connecting");
 
-  const loadOrders = useCallback(async () => {
+  const loadOrders = useCallback(async (silent = false) => {
     const supabase = getSupabaseBrowserClient();
     if (!supabase) { router.replace("/login"); return; }
-    setLoading(true); setError("");
+    if (!silent) setLoading(true); setError("");
     const { data: context, error: contextError } = await supabase.rpc("get_my_tapmenu_context");
     if (contextError) { setError(contextError.message); setLoading(false); return; }
     const ctx = (context ?? {}) as { disabled?: boolean; memberships?: Membership[] };
@@ -83,7 +84,7 @@ export default function OrdersPage() {
     let refreshTimer: ReturnType<typeof setTimeout> | undefined;
     const scheduleRefresh = () => {
       if (refreshTimer) clearTimeout(refreshTimer);
-      refreshTimer = setTimeout(() => { void loadOrders(); }, 180);
+      refreshTimer = setTimeout(() => { void loadOrders(true); }, 180);
     };
     const channel = supabase.channel(`orders-live-${restaurantId}`)
       .on("postgres_changes", { event: "*", schema: "public", table: "orders", filter: `restaurant_id=eq.${restaurantId}` }, scheduleRefresh)
@@ -99,8 +100,9 @@ export default function OrdersPage() {
 
   const visibleOrders = useMemo(() => orders.filter(order =>
     (filter === "all" || order.status === filter) &&
+    (paymentFilter === "all" || (paymentFilter === "paid" ? order.payment_status === "paid" : order.payment_status !== "paid")) &&
     (` ${order.order_no} ${order.table_code ?? ""} ${order.status} ${order.payment_status} `.toLowerCase().includes(search.toLowerCase()))
-  ), [orders, filter, search]);
+  ), [orders, filter, paymentFilter, search]);
 
   async function changeStatus(order: OrderRow) {
     const transition = nextStatus[order.status];
@@ -123,6 +125,7 @@ export default function OrdersPage() {
   async function markPaid(order: OrderRow) {
     const supabase = getSupabaseBrowserClient();
     if (!supabase || !["owner", "manager", "cashier"].includes(restaurant?.role ?? "") || order.payment_status === "paid") return;
+    if (!window.confirm(`Confirm payment received for order #${order.order_no}? Only confirm after checking the cash/UPI receipt.`)) return;
     setPaymentBusyId(order.id); setMessage(""); setError("");
     const { data, error: paymentError } = await supabase.rpc("staff_mark_order_paid", { p_order_id: order.id });
     setPaymentBusyId("");
@@ -152,6 +155,7 @@ export default function OrdersPage() {
       <section className="orders-board">
         <div className="orders-board-head"><div><h2>Order queue</h2><p>Latest 100 orders · {realtimeStatus === "live" ? "Live updates connected" : realtimeStatus === "offline" ? "Live updates unavailable · use refresh" : "Connecting live updates…"}</p></div><div className="orders-search"><Search size={15}/><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Search order, table or status"/></div></div>
         <div className="orders-filters"><Filter size={14}/>{[["all","All orders"],["placed","New"],["accepted","Accepted"],["preparing","Preparing"],["ready","Ready"],["served","Served"],["completed","Completed"],["cancelled","Cancelled"]].map(([value,label]) => <button key={value} className={filter===value?"active":""} onClick={() => setFilter(value)}>{label}</button>)}</div>
+        <div className="orders-payment-filters"><span>PAYMENT</span>{[["all","All payments"],["unpaid","Pending / unpaid"],["paid","Paid"]].map(([value,label]) => <button key={value} className={paymentFilter===value?"active":""} onClick={() => setPaymentFilter(value)}>{label}</button>)}</div>
         {message && <div className="orders-message">{message}</div>}
         {error && <div className="orders-error">{error}</div>}
         {loading ? <div className="orders-empty"><LoaderCircle className="orders-spin" size={22}/> Loading orders…</div> :
