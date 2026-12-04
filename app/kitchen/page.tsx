@@ -19,6 +19,7 @@ const elapsed = (date: string) => {
 export default function KitchenDisplayPage() {
   const router = useRouter();
   const [restaurant, setRestaurant] = useState<Membership | null>(null);
+  const [timeZone, setTimeZone] = useState("Asia/Kolkata");
   const [stations, setStations] = useState<Station[]>([]);
   const [orders, setOrders] = useState<KitchenOrder[]>([]);
   const [items, setItems] = useState<KitchenItem[]>([]);
@@ -43,6 +44,8 @@ export default function KitchenDisplayPage() {
     const current = ctx.memberships?.[0] ?? null;
     if (ctx.disabled || !current) { setError("No active restaurant workspace is linked to this account."); setLoading(false); return; }
     setRestaurant(current);
+    const { data: restaurantConfig } = await supabase.from("restaurants").select("timezone").eq("id", current.restaurant_id).maybeSingle();
+    setTimeZone(restaurantConfig?.timezone || "Asia/Kolkata");
     const [stationResult, orderResult] = await Promise.all([
       supabase.from("kitchen_stations").select("id,name,active,sort").eq("restaurant_id", current.restaurant_id).eq("active", true).order("sort"),
       supabase.from("orders").select("id,order_no,status,created_at,table_code,notes,priority").eq("restaurant_id", current.restaurant_id).not("status","in","(completed,cancelled,rejected)").order("created_at",{ascending:true}).limit(80),
@@ -143,7 +146,7 @@ export default function KitchenDisplayPage() {
       </style></head><body>
       <h1>ORDER #${order.order_no}</h1><div class="station">${escapeHtml(stationName.toUpperCase())}</div>
       <div class="meta">${escapeHtml(order.table_code ? `TABLE ${order.table_code}` : "TAKEAWAY")}</div>
-      <div class="meta">${escapeHtml(new Date(order.created_at).toLocaleString("en-IN"))}</div>
+      <div class="meta">${escapeHtml(new Date(order.created_at).toLocaleString("en-IN", { timeZone }))}</div>
       <div class="rule"></div><ul>${rows || "<li>Items unavailable for this station</li>"}</ul>
       ${order.notes ? `<div class="order-note">ORDER NOTE: ${escapeHtml(order.notes)}</div>` : ""}
       <div class="rule"></div><div class="meta">TapMenu Kitchen</div>
