@@ -4,6 +4,7 @@ import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, ChefHat, Check, Clock3, Flame, LoaderCircle, Plus, Printer, RefreshCw, Search, Utensils } from "lucide-react";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
+import { PortalMobileNav } from "@/components/portal-navigation";
 
 type Membership = { restaurant_id: string; name: string; role: string };
 type Branch = { id: string; name: string };
@@ -243,5 +244,6 @@ export default function KitchenDisplayPage() {
       })}</div>}
       <footer className="kds-footer"><span>TapMenu · Kitchen operations</span><span>Updates are validated by Supabase kitchen permissions.</span></footer>
     </div>
+  <PortalMobileNav />
   </main>;
 }
