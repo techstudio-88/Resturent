@@ -116,6 +116,13 @@ export default function TablesPage() {
     event.preventDefault();
     const supabase = getSupabaseBrowserClient();
     if (!supabase || !restaurant || !canManage) return;
+    const normalizedName = branchName.trim().toLocaleLowerCase();
+    if (!normalizedName) { setError("Enter a branch name."); return; }
+    const duplicateBranch = branches.some(branch =>
+      branch.id !== editingBranch?.id &&
+      branch.name.trim().toLocaleLowerCase() === normalizedName
+    );
+    if (duplicateBranch) { setError("A branch with this name already exists in your restaurant."); return; }
     setSaving(true); setError(""); setNotice("");
     const values = { name: branchName.trim(), address: branchAddress.trim(), phone: branchPhone.trim() };
     const result = editingBranch
@@ -138,6 +145,12 @@ export default function TablesPage() {
     if (!supabase || !restaurant || !branchId || !canManage) return;
     const code = tableCode.trim().toUpperCase();
     if (!code) { setError("Enter a table code."); return; }
+    const duplicateTable = tables.some(table =>
+      table.id !== editingTable?.id &&
+      table.branch_id === branchId &&
+      table.code.trim().toLocaleUpperCase() === code
+    );
+    if (duplicateTable) { setError("This table code is already used in the selected branch."); return; }
     setSaving(true); setError(""); setNotice("");
     const values = {
       code, label: tableLabel.trim() || `Table ${code}`,
@@ -180,9 +193,9 @@ export default function TablesPage() {
       </div>
       <section className="floor-panel">
         <div className="floor-panel-head"><div><span className="floor-kicker">YOUR LOCATIONS</span><h2>Branches & dining floor</h2><p>Each table belongs to a branch in your restaurant.</p></div><div className="floor-actions">{canManage && <button className="floor-secondary" onClick={()=>{setEditingBranch(null);setBranchName("");setBranchAddress("");setBranchPhone("");setShowBranchForm(v=>!v);}}><MapPin size={15}/> Add branch</button>}{canManage && branches.length>0 && <button className="floor-primary" onClick={()=>{setEditingTable(null);setTableCode("");setTableLabel("");setSeats("4");setShowTableForm(v=>!v);}}><Plus size={16}/> Add table</button>}</div></div>
-        {showBranchForm && <form className="floor-form" onSubmit={createBranch}><label>{editingBranch?"Edit branch name":"Branch name"}<input required value={branchName} onChange={e=>setBranchName(e.target.value)} placeholder="e.g. Main dining room"/></label><label>Address (optional)<input value={branchAddress} onChange={e=>setBranchAddress(e.target.value)} placeholder="Street, city"/></label><label>Phone (optional)<input value={branchPhone} onChange={e=>setBranchPhone(e.target.value)} placeholder="Branch contact number" maxLength={20}/></label><button disabled={saving}>{saving ? "Saving…" : editingBranch ? "Save branch" : "Create branch"}</button>{editingBranch && <button type="button" className="floor-secondary" onClick={()=>{setEditingBranch(null);setShowBranchForm(false);setBranchName("");setBranchAddress("");setBranchPhone("");}}><X size={14}/> Cancel</button>}</form>}
+        {showBranchForm && <form className="floor-form" onSubmit={createBranch}><label>{editingBranch?"Edit branch name":"Branch name"}<input required value={branchName} onChange={e=>setBranchName(e.target.value)} placeholder="e.g. Main dining room" maxLength={120}/></label><label>Address (optional)<input value={branchAddress} onChange={e=>setBranchAddress(e.target.value)} placeholder="Street, city"/></label><label>Phone (optional)<input value={branchPhone} onChange={e=>setBranchPhone(e.target.value)} placeholder="Branch contact number" maxLength={20}/></label><button disabled={saving}>{saving ? "Saving…" : editingBranch ? "Save branch" : "Create branch"}</button>{editingBranch && <button type="button" className="floor-secondary" onClick={()=>{setEditingBranch(null);setShowBranchForm(false);setBranchName("");setBranchAddress("");setBranchPhone("");}}><X size={14}/> Cancel</button>}</form>}
         {branches.length>0 && <div className="floor-branch-tabs">{branches.map(branch=><button key={branch.id} className={branchId===branch.id?"selected":""} onClick={()=>setBranchId(branch.id)}><MapPin size={14}/>{branch.name}</button>)}{canManage && branches.find(branch=>branch.id===branchId) && <button type="button" onClick={()=>{const branch=branches.find(row=>row.id===branchId)!;setEditingBranch(branch);setBranchName(branch.name);setBranchAddress(branch.address);setBranchPhone(branch.phone);setShowBranchForm(true);}}><Pencil size={13}/> Edit selected branch</button>}</div>}
-        {showTableForm && branches.length>0 && <form className="floor-form table-form" onSubmit={createTable}><label>{editingTable?"Edit table code":"Table code"}<input required value={tableCode} onChange={e=>setTableCode(e.target.value)} placeholder="e.g. T01" maxLength={16}/></label><label>Display name<input value={tableLabel} onChange={e=>setTableLabel(e.target.value)} placeholder="Window seat"/></label><label>Seats<input type="number" min="1" max="30" value={seats} onChange={e=>setSeats(e.target.value)}/></label><button disabled={saving}>{saving ? "Saving…" : editingTable ? "Save table" : "Add dining table"}</button>{editingTable && <button type="button" className="floor-secondary" onClick={()=>{setEditingTable(null);setShowTableForm(false);setTableCode("");setTableLabel("");setSeats("4");}}><X size={14}/> Cancel</button>}</form>}
+        {showTableForm && branches.length>0 && <form className="floor-form table-form" onSubmit={createTable}><label>{editingTable?"Edit table code":"Table code"}<input required value={tableCode} onChange={e=>setTableCode(e.target.value)} placeholder="e.g. T01" maxLength={16} autoCapitalize="characters"/></label><label>Display name<input value={tableLabel} onChange={e=>setTableLabel(e.target.value)} placeholder="Window seat"/></label><label>Seats<input type="number" min="1" max="30" value={seats} onChange={e=>setSeats(e.target.value)}/></label><button disabled={saving}>{saving ? "Saving…" : editingTable ? "Save table" : "Add dining table"}</button>{editingTable && <button type="button" className="floor-secondary" onClick={()=>{setEditingTable(null);setShowTableForm(false);setTableCode("");setTableLabel("");setSeats("4");}}><X size={14}/> Cancel</button>}</form>}
         {branches.length===0 && !loading ? <div className="floor-empty"><div><MapPin size={25}/></div><strong>Start with your first branch</strong><span>Your tables need a branch to belong to. Create your restaurant’s first location to set up the floor.</span>{canManage ? <button onClick={()=>setShowBranchForm(true)}><Plus size={15}/> Create first branch</button> : <small>Ask an owner or manager to create the first branch.</small>}</div> :
         <><div className="floor-toolbar"><div className="floor-filters">{[["all","All tables"],["occupied","Occupied"],["available","Available"]].map(([value,label])=><button key={value} className={filter===value?"active":""} onClick={()=>setFilter(value)}>{label}</button>)}</div><span>{visibleTables.length} tables</span></div>
         {loading ? <div className="floor-loading"><LoaderCircle size={20}/> Loading floor plan…</div> : visibleTables.length===0 ? <div className="floor-empty compact"><div><Armchair size={24}/></div><strong>No tables in this view</strong><span>Add a table to begin managing this floor.</span>{canManage && <button onClick={()=>setShowTableForm(true)}><Plus size={15}/> Add first table</button>}</div> :
