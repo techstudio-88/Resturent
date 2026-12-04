@@ -625,3 +625,56 @@ html{scrollbar-color:#a62d49 #f1e9e7;scrollbar-width:thin}
 @media(prefers-reduced-motion:reduce){
   *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
 }
+
+
+/* Shared TapMenu portal polish inspired by modern 21st.dev navigation and motion patterns */
+:root{--tm-wine:#401522;--tm-rose:#a62d49;--tm-gold:#d8b77a;--tm-shadow:0 16px 44px rgba(48,17,29,.09)}
+.portal-desktop-dock{position:fixed;z-index:48;left:50%;bottom:18px;transform:translateX(-50%);display:flex;align-items:center;gap:4px;padding:7px;background:rgba(35,20,27,.94);border:1px solid #ffffff22;border-radius:18px;box-shadow:0 18px 48px #19070e47,inset 0 1px #ffffff1a;backdrop-filter:blur(22px);max-width:calc(100vw - 32px)}
+.portal-desktop-dock a{position:relative;display:flex;align-items:center;gap:8px;padding:10px 13px;border-radius:12px;color:#d6c4ca;text-decoration:none;font-size:11px;font-weight:700;white-space:nowrap;transition:background .22s,color .22s,transform .22s,box-shadow .22s}
+.portal-desktop-dock a:hover{background:#ffffff13;color:#fff;transform:translateY(-2px)}
+.portal-desktop-dock a.active{color:#f2d49e;background:linear-gradient(145deg,#753047,#4a2032);box-shadow:inset 0 1px #ffffff24,0 5px 15px #16080e55}
+.portal-desktop-dock a.active:after{content:"";position:absolute;left:50%;bottom:3px;width:13px;height:2px;border-radius:4px;background:#e3c38c;transform:translateX(-50%)}
+.portal-mobile-dock{display:none}
+.saas-page,.orders-page,.menu-page,.floor-page,.kds-page{scroll-behavior:smooth}
+.saas-page{background:radial-gradient(ellipse at 88% 0%,rgba(166,45,73,.075),transparent 31%),var(--paper)}
+.saas-topbar,.orders-topbar,.menu-topbar,.floor-topbar,.kds-topbar{position:sticky;top:0;z-index:25;backdrop-filter:blur(18px);background:rgba(255,255,255,.88);box-shadow:0 5px 22px rgba(48,17,29,.045);border-bottom:1px solid rgba(64,21,34,.07)}
+.saas-wrap,.orders-content,.menu-content,.floor-content,.kds-content{animation:tm-page-arrive .48s cubic-bezier(.2,.8,.2,1) both}
+@keyframes tm-page-arrive{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+.saas-title,.orders-heading h1,.menu-heading h1,.floor-heading h1,.kds-heading h1{letter-spacing:-1.2px}
+.platform-kpi,.platform-panel,.pricing-card,.order-card,.menu-item-card,.floor-panel,.floor-table-grid article,.kds-ticket,.saas-settings-form,.analytics-grid>section,.team-member{transition:transform .24s cubic-bezier(.2,.8,.2,1),box-shadow .24s,border-color .24s,background .24s}
+.platform-kpi:hover,.pricing-card:hover,.order-card:hover,.menu-item-card:hover,.floor-table-grid article:hover,.kds-ticket:hover,.team-member:hover{transform:translateY(-3px);box-shadow:var(--tm-shadow);border-color:#e4c9ce}
+.platform-panel:hover,.floor-panel:hover,.analytics-grid>section:hover{box-shadow:0 15px 38px rgba(48,17,29,.075);border-color:#ead9dc}
+.saas-button,.menu-primary,.menu-secondary,.floor-primary,.floor-secondary,.orders-heading-actions button,.kds-add{position:relative;overflow:hidden;transition:transform .2s,box-shadow .2s,filter .2s}
+.saas-button:hover,.menu-primary:hover,.menu-secondary:hover,.floor-primary:hover,.floor-secondary:hover,.orders-heading-actions button:hover,.kds-add:hover{transform:translateY(-2px);box-shadow:0 9px 22px rgba(64,21,34,.14);filter:saturate(1.08)}
+.saas-button:active,.menu-primary:active,.floor-primary:active,.kds-add:active{transform:translateY(0) scale(.98)}
+.saas-button:after,.menu-primary:after,.floor-primary:after{content:"";position:absolute;inset:0;background:linear-gradient(110deg,transparent 25%,rgba(255,255,255,.2) 48%,transparent 70%);transform:translateX(-120%);transition:transform .65s}
+.saas-button:hover:after,.menu-primary:hover:after,.floor-primary:hover:after{transform:translateX(120%)}
+.platform-table tbody tr,.order-card,.menu-item-card,.kds-ticket{animation:tm-row-in .4s both}
+.platform-table tbody tr:nth-child(2),.order-card:nth-child(2),.menu-item-card:nth-child(2),.kds-ticket:nth-child(2){animation-delay:.035s}
+.platform-table tbody tr:nth-child(3),.order-card:nth-child(3),.menu-item-card:nth-child(3),.kds-ticket:nth-child(3){animation-delay:.07s}
+.platform-table tbody tr:nth-child(4),.order-card:nth-child(4),.menu-item-card:nth-child(4),.kds-ticket:nth-child(4){animation-delay:.105s}
+@keyframes tm-row-in{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
+input,select,textarea{transition:border-color .2s,box-shadow .2s,background .2s}
+input:focus,select:focus,textarea:focus{border-color:#b86b7c!important;box-shadow:0 0 0 4px rgba(166,45,73,.1)!important;outline:0}
+button:focus-visible,a:focus-visible{outline:3px solid #d8b77a;outline-offset:3px}
+.platform-table-wrap,.orders-list,.menu-item-list,.floor-table-grid,.kds-ticket-grid{scrollbar-width:thin;scrollbar-color:#b77a88 #f5eeed}
+.platform-table-wrap::-webkit-scrollbar,.orders-list::-webkit-scrollbar,.menu-item-list::-webkit-scrollbar,.floor-table-grid::-webkit-scrollbar,.kds-ticket-grid::-webkit-scrollbar{height:7px;width:7px}
+.platform-table-wrap::-webkit-scrollbar-thumb,.orders-list::-webkit-scrollbar-thumb,.menu-item-list::-webkit-scrollbar-thumb,.floor-table-grid::-webkit-scrollbar-thumb,.kds-ticket-grid::-webkit-scrollbar-thumb{background:#b77a88;border-radius:20px}
+.saas-alert,.orders-message,.orders-error,.menu-notice,.menu-error,.floor-alert,.kds-notice,.kds-error{animation:tm-alert-in .28s ease-out both}
+@keyframes tm-alert-in{from{opacity:0;transform:translateY(-5px)}to{opacity:1;transform:translateY(0)}}
+@media(max-width:760px){
+ .portal-desktop-dock{display:none}
+ .portal-mobile-dock{position:fixed;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));left:10px;right:10px;bottom:calc(9px + env(safe-area-inset-bottom));z-index:55;padding:7px;background:rgba(35,20,27,.96);border:1px solid #ffffff26;border-radius:18px;box-shadow:0 14px 42px #19070e59,inset 0 1px #ffffff1a;backdrop-filter:blur(22px)}
+ .portal-mobile-dock a{min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:8px 2px;border-radius:12px;color:#cbb8bf;text-decoration:none;font-size:9px;font-weight:700;transition:background .2s,color .2s,transform .2s}
+ .portal-mobile-dock a.active{color:#f3d39c;background:linear-gradient(145deg,#713047,#492033);box-shadow:inset 0 1px #ffffff22,0 5px 14px #12060b45}
+ .portal-mobile-dock a:active{transform:scale(.94)}
+ .saas-page,.orders-page,.menu-page,.floor-page,.kds-page{padding-bottom:calc(94px + env(safe-area-inset-bottom))!important}
+ .saas-wrap,.orders-content,.menu-content,.floor-content,.kds-content{padding-left:16px;padding-right:16px}
+ .saas-topbar,.orders-topbar,.menu-topbar,.floor-topbar,.kds-topbar{padding-left:14px;padding-right:14px}
+ .platform-table-wrap,.orders-list,.menu-item-list,.floor-table-grid,.kds-ticket-grid{max-width:100%;overflow-x:auto}
+ .platform-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .platform-grid,.analytics-grid{grid-template-columns:minmax(0,1fr)}
+ .saas-title{font-size:clamp(27px,7vw,36px);line-height:1.08}
+}
+@media(max-width:390px){.portal-mobile-dock{left:6px;right:6px;gap:2px}.portal-mobile-dock a{font-size:8px;padding:8px 1px}.portal-mobile-dock a svg{width:17px;height:17px}}
+@media(prefers-reduced-motion:reduce){.saas-wrap,.orders-content,.menu-content,.floor-content,.kds-content,.platform-table tbody tr,.order-card,.menu-item-card,.kds-ticket{animation:none!important}.platform-kpi,.platform-panel,.pricing-card,.order-card,.menu-item-card,.floor-panel,.floor-table-grid article,.kds-ticket,.team-member,.saas-button,.menu-primary,.floor-primary{transition:none!important}}
