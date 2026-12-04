@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { motion } from "framer-motion";
-import { Activity, AlertTriangle, ArrowDownRight, ArrowUpRight, Bell, CalendarDays, ChevronDown, ChevronLeft, ChevronRight, CircleHelp, ClipboardList, Clock3, Command, CreditCard, Download, Flame, LayoutDashboard, LifeBuoy, Menu, MoreHorizontal, Package, Plus, QrCode, Search, Settings2, ShieldCheck, ShoppingBag, Sparkles, UtensilsCrossed, Users, WalletCards, X } from "lucide-react";
+import { Activity, AlertTriangle, Check, ArrowDownRight, ArrowUpRight, Bell, CalendarDays, ChevronDown, ChevronLeft, ChevronRight, CircleHelp, ClipboardList, Clock3, Command, CreditCard, Download, Flame, LayoutDashboard, LifeBuoy, Menu, MoreHorizontal, Package, Plus, QrCode, Search, Settings2, ShieldCheck, ShoppingBag, Sparkles, UtensilsCrossed, Users, WalletCards, X } from "lucide-react";
 import { PortalMobileNav } from "@/components/portal-navigation";
 
 const nav = [
