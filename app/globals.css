@@ -428,3 +428,7 @@
 
 /* Branch context in order queue */
 .order-branch-label{display:block;margin-top:4px;color:#927d86;font-size:10px;font-weight:600}.orders-payment-filters{flex-wrap:wrap}
+
+
+/* Branch selector and context on kitchen display */
+.kds-branch-filter{display:flex;align-items:center;gap:7px;color:#9b8991;font-size:10px;font-weight:800;white-space:nowrap}.kds-branch-filter select{max-width:170px;border:1px solid #eadfe3;border-radius:8px;background:#fff;color:#49333e;padding:8px 9px;font:inherit}.kds-ticket-table small{display:block;margin-top:4px;color:#9b8991;font-size:10px;font-weight:600;letter-spacing:0;text-transform:none}@media(max-width:680px){.kds-branch-filter{width:100%;justify-content:space-between}.kds-branch-filter select{flex:1;max-width:none}}
