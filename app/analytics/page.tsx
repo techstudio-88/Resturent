@@ -20,12 +20,12 @@ export default function AnalyticsPage(){
  const topItems=useMemo(()=>{const map=new Map<string,{qty:number;value:number}>();const visibleOrderIds=new Set(filtered.map(o=>o.id));for(const item of items.filter(x=>visibleOrderIds.has(x.order_id))){const old=map.get(item.name_snapshot)||{qty:0,value:0};old.qty+=item.quantity;old.value+=item.line_total_paise;map.set(item.name_snapshot,old);}return [...map.entries()].map(([name,v])=>({name,...v})).sort((a,b)=>b.qty-a.qty).slice(0,6);},[items,filtered]);
  function exportAnalytics(){
   const visibleIds=new Set(filtered.map(o=>o.id));
-  const itemText=new Map<string,string>();
+  const itemText=new Map<string,string[]>();
   for(const item of items.filter(x=>visibleIds.has(x.order_id))){
    const old=itemText.get(item.order_id)||[];
-   itemText.set(item.order_id,[...old, `${item.quantity} x ${item.name_snapshot}`].join("; "));
+   itemText.set(item.order_id,[...old, `${item.quantity} x ${item.name_snapshot}`]);
   }
-  const data=filtered.map(o=>[o.order_no,o.status,o.payment_status,(o.total_paise/100).toFixed(2),new Date(o.created_at).toISOString(),itemText.get(o.id)||""]);
+  const data=filtered.map(o=>[o.order_no,o.status,o.payment_status,(o.total_paise/100).toFixed(2),new Date(o.created_at).toISOString(),(itemText.get(o.id)||[]).join("; ")]);
   const cell=(v:string|number)=>{const raw=String(v).replace(/[\\r\\n]+/g," ");const safe=/^[=+@\\-]/.test(raw)?`'${raw}`:raw;return `"${safe.replace(/"/g,'""')}"`;};
   const csv=[["Order #","Status","Payment","Total INR","Created at","Items"],...data].map(row=>row.map(cell).join(",")).join("\\r\\n");
   const url=URL.createObjectURL(new Blob(["\\uFEFF",csv],{type:"text/csv;charset=utf-8"}));
