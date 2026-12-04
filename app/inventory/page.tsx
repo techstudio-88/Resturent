@@ -20,9 +20,9 @@ export default function InventoryPage(){
  useEffect(()=>{void load();},[load]);
  useEffect(()=>{
   const s=getSupabaseBrowserClient();const restaurantId=workspace?.restaurant_id;
-  if(!s||!restaurantId||!canManage)return;
+  if(!s||!restaurantId)return;
   setRealtimeStatus("connecting");
-  const channel=s.channel(`inventory-live-${restaurantId}`)
+  let channel=s.channel(`inventory-live-${restaurantId}`)
    .on("postgres_changes",{event:"*",schema:"public",table:"inventory_items",filter:`restaurant_id=eq.${restaurantId}`},payload=>{
     if(payload.eventType==="DELETE"){
      const removed=(payload.old as {id?:string})?.id;
@@ -37,11 +37,11 @@ export default function InventoryPage(){
       .sort((a,b)=>a.name.localeCompare(b.name));
     });
    })
-   .on("postgres_changes",{event:"*",schema:"public",table:"inventory_movements",filter:`restaurant_id=eq.${restaurantId}`},async()=>{
-    const {data}=await s.rpc("get_inventory_movements",{p_restaurant_id:restaurantId});
-    setMovements((Array.isArray(data)?data:[]) as Movement[]);
-   })
-   .subscribe(status=>setRealtimeStatus(status==="SUBSCRIBED"?"live":status==="CHANNEL_ERROR"||status==="TIMED_OUT"?"offline":"connecting"));
+  if(canManage)channel=channel.on("postgres_changes",{event:"*",schema:"public",table:"inventory_movements",filter:`restaurant_id=eq.${restaurantId}`},async()=>{
+   const {data}=await s.rpc("get_inventory_movements",{p_restaurant_id:restaurantId});
+   setMovements((Array.isArray(data)?data:[]) as Movement[]);
+  });
+  channel=channel.subscribe(status=>setRealtimeStatus(status==="SUBSCRIBED"?"live":status==="CHANNEL_ERROR"||status==="TIMED_OUT"?"offline":"connecting"));
   return()=>{void s.removeChannel(channel);};
  },[workspace?.restaurant_id,canManage]);
  const visible=useMemo(()=>items.filter(i=>(filter==="all"||(filter==="low"&&i.active&&i.stock<=i.low_stock_at)||(filter==="inactive"&&!i.active))&&i.name.toLowerCase().includes(search.toLowerCase())),[items,filter,search]);
