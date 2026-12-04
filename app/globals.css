@@ -1136,3 +1136,12 @@ button,a,[role="button"]{-webkit-tap-highlight-color:transparent}
 @media(max-width:620px){.floor-map-heading{align-items:flex-start;flex-direction:column;padding:14px}.floor-map-legend{gap:10px}.floor-map-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.floor-map-card{padding:11px 9px}.floor-table-stage{height:122px}.floor-table-stage:before{width:110px;height:110px}.floor-map-card-title{align-items:flex-start;flex-direction:column;gap:3px}.floor-map-card-title span{text-align:left}.floor-map-actions,.floor-map-more{gap:4px}.floor-map-card .floor-toggle{font-size:7px;height:29px;gap:3px}}
 @media(max-width:370px){.floor-map-grid{grid-template-columns:1fr}.floor-map-card{padding:13px}.floor-table-stage{height:135px}}
 @media(prefers-reduced-motion:reduce){.floor-map-card{animation:none;transition:none}.floor-map-card:hover{transform:none}}
+
+.floor-table-stage{width:100%;border:0;padding:0;cursor:pointer;color:inherit}.floor-table-stage:focus-visible{outline:3px solid #a62d49;outline-offset:3px}
+.floor-detail-backdrop{position:fixed;inset:0;z-index:90;background:#20131bb0;backdrop-filter:blur(5px);display:flex;align-items:flex-end;justify-content:center;padding:18px;animation:tm-fade-in .2s ease}
+.floor-detail-sheet{width:min(100%,480px);background:#fff;border:1px solid #f0e3e7;border-radius:22px;padding:23px;box-shadow:0 25px 80px #1e101a40;animation:tm-card-in .28s ease}
+.floor-detail-head{display:flex;justify-content:space-between;gap:15px;align-items:flex-start}.floor-detail-head h2{font:800 22px Manrope;margin:6px 0 4px}.floor-detail-head p{font-size:10px;color:#95888e;margin:0}.floor-detail-head>button{width:34px;height:34px;border:1px solid #eee5e8;border-radius:10px;background:#fff;color:#6f5b64}
+.floor-detail-status{display:flex;align-items:center;gap:9px;padding:14px 0;border-bottom:1px solid #f0e8ea;margin-bottom:15px;font-size:11px}
+.floor-detail-order{padding:15px;background:#faf7f6;border:1px solid #f0e8ea;border-radius:13px;display:grid;gap:7px}.floor-detail-order>span{font-size:8px;font-weight:900;letter-spacing:1px;color:#9a8b91}.floor-detail-order strong{font:800 16px Manrope}.floor-detail-order small,.floor-detail-order p{font-size:10px;color:#8d8086;margin:0}
+.floor-detail-actions{display:grid;gap:8px;margin-top:16px}.floor-detail-actions>*{height:40px;display:flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;border-radius:10px;font-size:10px;font-weight:800}
+@media(prefers-reduced-motion:reduce){.floor-detail-backdrop,.floor-detail-sheet{animation:none}}
