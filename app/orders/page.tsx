@@ -259,25 +259,34 @@ export default function OrdersPage() {
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
+  const branchOrders = orders.filter(order =>
+    branchFilter === "all" ||
+    (branchFilter === "unassigned" ? !order.branch_id : order.branch_id === branchFilter)
+  );
   const counts = {
-    all: orders.length,
-    active: orders.filter(order => !["completed","cancelled"].includes(order.status)).length,
-    preparing: orders.filter(order => order.status === "preparing").length,
-    ready: orders.filter(order => order.status === "ready").length,
+    all: branchOrders.length,
+    active: branchOrders.filter(order => !["completed","cancelled","rejected"].includes(order.status)).length,
+    preparing: branchOrders.filter(order => order.status === "preparing").length,
+    ready: branchOrders.filter(order => order.status === "ready").length,
   };
+  const selectedBranchName = branchFilter === "all"
+    ? "All branches"
+    : branchFilter === "unassigned"
+      ? "Unassigned orders"
+      : branches.find(branch => branch.id === branchFilter)?.name ?? "Selected branch";
 
   return <main className="orders-page">
     <header className="orders-topbar"><button onClick={() => router.push("/")}><ArrowLeft size={17}/> Workspace</button><div className="orders-brand"><span><Utensils size={16}/></span> tapmenu<span>.</span></div><div className="orders-restaurant">{restaurant?.name ?? "Restaurant workspace"}</div></header>
     <div className="orders-content">
       <div className="orders-heading"><div><div className="orders-eyebrow">WORKSPACE / ORDER MANAGEMENT</div><h1>Every order, <em>under control.</em></h1><p>Review incoming orders and move each one through service.</p></div><div className="orders-heading-actions"><button className="orders-export" onClick={exportOrders} disabled={!visibleOrders.length}><Download size={15}/> Export CSV</button><button className="orders-refresh" onClick={() => void loadOrders()} disabled={loading}><RefreshCw size={15}/> Refresh</button></div></div>
       <div className="orders-summary">
-        <div><span>ALL ORDERS</span><strong>{loading ? "—" : counts.all}</strong></div>
+        <div><span>{branchFilter === "all" ? "ALL ORDERS" : "BRANCH ORDERS"}</span><strong>{loading ? "—" : counts.all}</strong></div>
         <div><span>ACTIVE</span><strong>{loading ? "—" : counts.active}</strong></div>
         <div><span>PREPARING</span><strong>{loading ? "—" : counts.preparing}</strong></div>
         <div><span>READY</span><strong>{loading ? "—" : counts.ready}</strong></div>
       </div>
       <section className="orders-board">
-        <div className="orders-board-head"><div><h2>Order queue</h2><p>Latest 100 orders · {visibleOrders.length} shown · {realtimeStatus === "live" ? "Live updates connected" : realtimeStatus === "offline" ? "Live updates unavailable · use refresh" : "Connecting live updates…"}</p></div><div className="orders-search"><Search size={15}/><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Search order, dish, note or payment"/></div></div>
+        <div className="orders-board-head"><div><h2>Order queue</h2><p>{selectedBranchName} · Latest 100 orders · {visibleOrders.length} shown · {realtimeStatus === "live" ? "Live updates connected" : realtimeStatus === "offline" ? "Live updates unavailable · use refresh" : "Connecting live updates…"}</p></div><div className="orders-search"><Search size={15}/><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Search order, dish, note or payment"/></div></div>
         <div className="orders-filters"><Filter size={14}/>{[["all","All orders"],["placed","New"],["accepted","Accepted"],["preparing","Preparing"],["ready","Ready"],["served","Served"],["completed","Completed"],["cancelled","Cancelled"]].map(([value,label]) => <button key={value} className={filter===value?"active":""} onClick={() => setFilter(value)}>{label}</button>)}</div>
         <div className="orders-payment-filters"><span>PAYMENT</span>{[["all","All payments"],["unpaid","Pending / unpaid"],["paid","Paid"]].map(([value,label]) => <button key={value} className={paymentFilter===value?"active":""} onClick={() => setPaymentFilter(value)}>{label}</button>)}</div>
         <div className="orders-payment-filters"><span>BRANCH</span><button className={branchFilter==="all"?"active":""} aria-pressed={branchFilter==="all"} onClick={()=>setBranchFilter("all")}>All branches</button>{branches.map(branch=><button key={branch.id} className={branchFilter===branch.id?"active":""} aria-pressed={branchFilter===branch.id} onClick={()=>setBranchFilter(branch.id)}>{branch.name}</button>)}<button className={branchFilter==="unassigned"?"active":""} aria-pressed={branchFilter==="unassigned"} onClick={()=>setBranchFilter("unassigned")}>Unassigned</button></div>
