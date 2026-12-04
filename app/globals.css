@@ -400,3 +400,7 @@
 
 /* Featured menu item controls */
 .menu-featured-button{display:inline-flex;align-items:center;justify-content:center;border:1px solid #eadde2;border-radius:8px;background:#fff;color:#80556a;padding:7px 9px;font-size:9px;font-weight:800;white-space:nowrap}.menu-featured-button.active{background:#fbf3e5;border-color:#e8d4a9;color:#89672e}.menu-featured-button:disabled{opacity:.45;cursor:not-allowed}
+
+
+/* Menu featured quick filter and inventory refill guidance */
+.menu-featured-filter{border:1px solid #eadde2;border-radius:9px;background:#fff;color:#80556a;padding:9px 11px;font-size:10px;font-weight:800;white-space:nowrap}.menu-featured-filter.active{background:#fbf3e5;border-color:#e8d4a9;color:#89672e}.inventory-refill-hint{display:block;max-width:190px;margin-top:4px;color:#9a6b37;font-size:9px;line-height:1.35}
