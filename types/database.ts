@@ -2027,6 +2027,10 @@ export type Database = {
         Returns: Json
       }
       staff_resolve_assistance_request: { Args: { p_request_id: string; p_resolved?: boolean }; Returns: Json }
+      create_restaurant_invitation: { Args: { p_restaurant_id: string; p_email: string; p_role: string }; Returns: Json }
+      accept_restaurant_invitation: { Args: { p_token: string }; Returns: Json }
+      owner_save_restaurant_payment_profile: { Args: { p_restaurant_id: string; p_upi_id: string | null; p_qr_image_url: string | null; p_payment_instructions: string }; Returns: Json }
+      get_public_restaurant_payment_profile: { Args: { p_slug: string }; Returns: Json }
       get_guest_order_status: {
         Args: { p_public_token: string }
         Returns: Json
