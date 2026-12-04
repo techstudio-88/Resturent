@@ -404,3 +404,7 @@
 
 /* Menu featured quick filter and inventory refill guidance */
 .menu-featured-filter{border:1px solid #eadde2;border-radius:9px;background:#fff;color:#80556a;padding:9px 11px;font-size:10px;font-weight:800;white-space:nowrap}.menu-featured-filter.active{background:#fbf3e5;border-color:#e8d4a9;color:#89672e}.inventory-refill-hint{display:block;max-width:190px;margin-top:4px;color:#9a6b37;font-size:9px;line-height:1.35}
+
+
+/* Customer segmentation and sorting */
+.customer-tools{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}.customer-segments{display:flex;gap:4px;padding:4px;background:#f4edef;border-radius:9px}.customer-segments button{border:0;border-radius:7px;background:transparent;color:#887780;padding:8px 10px;font-size:9px;font-weight:800}.customer-segments button.active{background:#fff;color:#401522;box-shadow:0 2px 7px #35152212}.customer-sort{display:flex;align-items:center;gap:7px;color:#8e7d84;font-size:9px;font-weight:800}.customer-sort select{border:1px solid #eadfe3;border-radius:8px;background:#fff;color:#49333e;padding:8px;font:inherit}.customer-privacy-note{margin-left:auto}@media(max-width:560px){.customer-tools{align-items:stretch}.customer-segments{overflow:auto}.customer-sort{justify-content:space-between}.customer-privacy-note{margin-left:0}}

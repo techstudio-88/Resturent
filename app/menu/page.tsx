@@ -94,7 +94,7 @@ export default function MenuManagementPage() {
     (activeCategory === "all" || item.category_id === activeCategory) &&
     (!featuredOnly || item.featured) &&
     (item.name.toLowerCase().includes(search.toLowerCase()) || (item.description ?? "").toLowerCase().includes(search.toLowerCase()))
-  ), [items, activeCategory, search]);
+  ), [items, activeCategory, search, featuredOnly]);
 
   function exportMenu() {
     const safe = (value: string | number) => {
