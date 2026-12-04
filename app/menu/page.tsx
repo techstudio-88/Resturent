@@ -30,6 +30,7 @@ export default function MenuManagementPage() {
   const canManage = ["owner", "manager"].includes(restaurant?.role ?? "");
   const [activeCategory, setActiveCategory] = useState("all");
   const [search, setSearch] = useState("");
+  const [featuredOnly, setFeaturedOnly] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [busyItemIds, setBusyItemIds] = useState<string[]>([]);
@@ -91,6 +92,7 @@ export default function MenuManagementPage() {
 
   const visibleItems = useMemo(() => items.filter(item =>
     (activeCategory === "all" || item.category_id === activeCategory) &&
+    (!featuredOnly || item.featured) &&
     (item.name.toLowerCase().includes(search.toLowerCase()) || (item.description ?? "").toLowerCase().includes(search.toLowerCase()))
   ), [items, activeCategory, search]);
 
@@ -300,7 +302,7 @@ export default function MenuManagementPage() {
         <div><span>UNAVAILABLE</span><strong>{loading ? "—" : items.filter(item => !item.available).length}</strong><small>Temporarily hidden</small></div>
       </div>
       <section className="menu-catalog">
-        <div className="catalog-head"><div><h2>Menu catalog</h2><p>{restaurant ? restaurant.name : "Your restaurant"} · Live database records</p></div><div className="menu-search"><Search size={16}/><input placeholder="Search dishes or descriptions" value={search} onChange={event => setSearch(event.target.value)}/><SlidersHorizontal size={15}/></div></div>
+        <div className="catalog-head"><div><h2>Menu catalog</h2><p>{restaurant ? restaurant.name : "Your restaurant"} · Live database records</p></div><div className="menu-search"><Search size={16}/><input placeholder="Search dishes or descriptions" value={search} onChange={event => setSearch(event.target.value)}/><SlidersHorizontal size={15}/></div><button type="button" className={featuredOnly ? "menu-featured-filter active" : "menu-featured-filter"} aria-pressed={featuredOnly} onClick={() => setFeaturedOnly(value => !value)}>★ Featured only</button></div>
         <div className="category-tabs"><button className={activeCategory === "all" ? "selected" : ""} onClick={() => setActiveCategory("all")}>All items <span>{items.length}</span></button>{categories.map(category => <button key={category.id} className={activeCategory === category.id ? "selected" : ""} onClick={() => setActiveCategory(category.id)}>{category.name}<span>{items.filter(item => item.category_id === category.id).length}</span></button>)}</div>
         {notice && <div className="menu-notice">{notice}</div>}
         {error && <div className="menu-error">{error}</div>}
