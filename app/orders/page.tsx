@@ -2,10 +2,11 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, CheckCircle2, Clock3, Download, Filter, LoaderCircle, Printer, RefreshCw, Search, Utensils, Wallet, XCircle } from "lucide-react";
+import { ArrowLeft, CheckCircle2, ChefHat, Clock3, Download, Eye, FileText, Filter, LoaderCircle, Printer, RefreshCw, Search, Utensils, Wallet, X, XCircle } from "lucide-react";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { PortalMobileNav } from "@/components/portal-navigation";
 
+// Orders page keeps all order/payment mutations behind the existing authorized Supabase RPCs.
 type Membership = { restaurant_id: string; name: string; role: string };
 type OrderRow = { id: string; order_no: number; status: string; total_paise: number; table_code: string | null; created_at: string; payment_status: string; payment_method: string | null; notes: string | null; branch_id: string | null };
 type BranchRow = { id: string; name: string };
@@ -40,6 +41,7 @@ export default function OrdersPage() {
   const [hasMoreOrders, setHasMoreOrders] = useState(false);
   const [busyId, setBusyId] = useState("");
   const [paymentBusyId, setPaymentBusyId] = useState("");
+  const [selectedOrderId, setSelectedOrderId] = useState("");
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [realtimeStatus, setRealtimeStatus] = useState<"connecting" | "live" | "offline">("connecting");
@@ -137,7 +139,7 @@ export default function OrdersPage() {
     const matchesAge = ageFilter === "all" || (ageFilter === "overdue" ? isActive && Number.isFinite(createdAt) && createdAt <= clockNow - 20 * 60 * 1000 : Number.isFinite(createdAt) && createdAt >= cutoff);
     const matchesText = !term || ` ${order.order_no} ${order.table_code ?? ""} ${order.status} ${order.payment_status} ${order.payment_method ?? ""} ${order.notes ?? ""} `.toLowerCase().includes(term) ||
       items.some(item => item.order_id === order.id && ` ${item.name_snapshot} ${item.variant_name_snapshot ?? ""} ${item.instructions ?? ""} `.toLowerCase().includes(term));
-    return (filter === "all" || order.status === filter) &&
+    return (filter === "all" || order.status === filter || (filter === "placed" && order.status === "new")) &&
       (paymentFilter === "all" || (paymentFilter === "paid" ? order.payment_status === "paid" : order.payment_status !== "paid")) &&
       (branchFilter === "all" || (branchFilter === "unassigned" ? !order.branch_id : order.branch_id === branchFilter)) && matchesAge && matchesText;
     });
@@ -224,7 +226,7 @@ export default function OrdersPage() {
     await loadOrders();
   }
 
-  function printOrder(order: OrderRow) {
+  function printOrder(order: OrderRow, kind: "kot" | "bill") {
     const lines = items.filter(item => item.order_id === order.id);
     const escapeHtml = (value: string) => value.replace(/[&<>"']/g, char => ({
       "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
@@ -234,7 +236,8 @@ export default function OrdersPage() {
     ).join("");
     const popup = window.open("", "_blank", "width=420,height=720");
     if (!popup) { setError("Allow pop-ups to print an order ticket."); return; }
-    popup.document.write(`<!doctype html><html><head><title>TapMenu Order #${order.order_no}</title>
+    const isKot = kind === "kot";
+    popup.document.write(`<!doctype html><html><head><title>TapMenu ${isKot ? "KOT" : "Bill"} #${order.order_no}</title>
       <meta name="viewport" content="width=device-width,initial-scale=1">
       <style>
         *{box-sizing:border-box}@page{size:80mm auto;margin:4mm}body{font:14px/1.45 Arial,sans-serif;color:#171717;padding:0;width:72mm;max-width:72mm;margin:auto}
@@ -245,15 +248,15 @@ export default function OrdersPage() {
         .note{white-space:pre-wrap;margin-top:12px}.center{text-align:center}
         @media print{body{padding:0;width:100%;max-width:72mm;margin:0}}
       </style></head><body>
-      <div class="center"><h1>TapMenu</h1><div class="muted">RESTAURANT ORDER TICKET</div></div>
+      <div class="center"><h1>TapMenu</h1><div class="muted">${isKot ? "KITCHEN ORDER TICKET" : "CUSTOMER BILL"}</div></div>
       <div class="rule"></div><h1>Order #${order.order_no}</h1>
       <div>${escapeHtml(order.table_code ? `Table ${order.table_code}` : "Takeaway")}</div>
       <div class="muted">${escapeHtml(new Date(order.created_at).toLocaleString("en-IN", { timeZone }))}</div>
-      <div class="muted">Status: ${escapeHtml(order.status)} · Payment: ${escapeHtml(order.payment_status || "pending")} · Method: ${escapeHtml(order.payment_method || "not recorded")}</div>
+      ${isKot ? "" : `<div class="muted">Payment: ${escapeHtml(order.payment_status || "pending")} · Method: ${escapeHtml(order.payment_method || "not recorded")}</div>`}
       <div class="rule"></div><table><tbody>${itemRows || "<tr><td>Item details unavailable</td><td>—</td></tr>"}</tbody></table>
-      <div class="total"><span>Total</span><span>${escapeHtml(amount(order.total_paise))}</span></div>
+      ${isKot ? "" : `<div class="total"><span>Total</span><span>${escapeHtml(amount(order.total_paise))}</span></div>`}
       ${order.notes ? `<div class="note"><b>Order note:</b> ${escapeHtml(order.notes)}</div>` : ""}
-      <div class="rule"></div><div class="center muted">Thank you · TapMenu</div>
+      <div class="rule"></div><div class="center muted">${isKot ? "Kitchen copy · TapMenu" : "Thank you · TapMenu"}</div>
       <script>window.onload=()=>{window.print();};</script></body></html>`);
     popup.document.close();
   }
@@ -267,13 +270,14 @@ export default function OrdersPage() {
         new Date(order.created_at).toISOString(), orderItems, order.notes ?? ""];
     });
     const safe = (value: string | number) => {
-      const raw = String(value).replace(/[\r\n]+/g, " ");
-      const protectedValue = /^[=+@\-]/.test(raw) ? `'${raw}` : raw;
+      const raw = String(value).replace(/[\x0d\x0a]+/g, " ");
+      const protectedValue = /^[=+@-]/.test(raw) ? `'${raw}` : raw;
       return `"${protectedValue.replace(/"/g, '""')}"`;
     };
+    const lineBreak = String.fromCharCode(13, 10);
     const csv = [["Order #","Table","Branch","Order status","Payment status","Payment method","Total INR","Created at","Items","Notes"], ...rows]
-      .map(row => row.map(safe).join(",")).join("\r\n");
-    const url = URL.createObjectURL(new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" }));
+      .map(row => row.map(safe).join(",")).join(lineBreak);
+    const url = URL.createObjectURL(new Blob([String.fromCharCode(0xfeff), csv], { type: "text/csv;charset=utf-8" }));
     const link = document.createElement("a");
     link.href = url;
     link.download = `tapmenu-orders-${new Date().toISOString().slice(0,10)}.csv`;
@@ -281,6 +285,25 @@ export default function OrdersPage() {
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
+  function exportPendingPayments() {
+    const safe = (value: string | number) => {
+      const raw = String(value).replace(/[\x0d\x0a]+/g, " ");
+      const protectedValue = /^[=+@-]/.test(raw) ? `'${raw}` : raw;
+      return `"${protectedValue.replace(/"/g, '""')}"`;
+    };
+    const rows = [
+      ["Order #","Branch","Table","Order status","Payment method","Outstanding INR","Created at"],
+      ...pendingPaymentOrders.map(order => [order.order_no, order.branch_id ? (branches.find(branch => branch.id === order.branch_id)?.name || "Other branch") : "Unassigned", order.table_code || "Takeaway", order.status, order.payment_method || "Not recorded", (order.total_paise / 100).toFixed(2), new Date(order.created_at).toISOString()])
+    ];
+    const lineBreak = String.fromCharCode(13, 10);
+    const csv = rows.map(row => row.map(safe).join(",")).join(lineBreak);
+    const url = URL.createObjectURL(new Blob([String.fromCharCode(0xfeff), csv], { type: "text/csv;charset=utf-8" }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `tapmenu-pending-payments-${new Date().toISOString().slice(0,10)}.csv`;
+    link.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
   const branchOrders = orders.filter(order =>
     branchFilter === "all" ||
     (branchFilter === "unassigned" ? !order.branch_id : order.branch_id === branchFilter)
@@ -294,8 +317,15 @@ export default function OrdersPage() {
   const pendingPaymentOrders=branchOrders.filter(order=>order.payment_status!=="paid"&&!["cancelled","rejected"].includes(order.status));
   const pendingPaymentValue=pendingPaymentOrders.reduce((sum,order)=>sum+order.total_paise,0);
   const pendingPaymentByMethod=Object.entries(pendingPaymentOrders.reduce((map,order)=>{const method=(order.payment_method||"Not recorded").replaceAll("_"," ");map[method]=(map[method]||0)+order.total_paise;return map;},{} as Record<string,number>)).sort((a,b)=>b[1]-a[1]);
-  function exportPendingPayments(){const safe=(value:string|number)=>{const raw=String(value).replace(/[\r\n]+/g," ");const protectedValue=/^[=+@\-]/.test(raw)?"'"+raw:raw;return '"'+protectedValue.replace(/"/g,'""')+'"';};const rows=[["Order #","Branch","Table","Order status","Payment method","Outstanding INR","Created at"],...pendingPaymentOrders.map(order=>[order.order_no,order.branch_id?(branches.find(branch=>branch.id===order.branch_id)?.name||"Other branch"):"Unassigned",order.table_code||"Takeaway",order.status,order.payment_method||"Not recorded",(order.total_paise/100).toFixed(2),new Date(order.created_at).toISOString()])];const csv=rows.map(row=>row.map(safe).join(",")).join("\r\n");const url=URL.createObjectURL(new Blob(["\uFEFF",csv],{type:"text/csv;charset=utf-8"}));const link=document.createElement("a");link.href=url;link.download="tapmenu-pending-payments-"+new Date().toISOString().slice(0,10)+".csv";link.click();window.setTimeout(()=>URL.revokeObjectURL(url),1000);}
   const overdueCount=branchOrders.filter(order=>!["completed","cancelled","rejected"].includes(order.status)&&Date.parse(order.created_at)<=clockNow-20*60*1000).length;
+  const selectedOrder = orders.find(order => order.id === selectedOrderId) ?? null;
+  const selectedOrderItems = selectedOrder ? items.filter(item => item.order_id === selectedOrder.id) : [];
+  useEffect(() => {
+    if (!selectedOrderId) return;
+    const onKeyDown = (event: KeyboardEvent) => { if (event.key === "Escape") setSelectedOrderId(""); };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [selectedOrderId]);
   const selectedBranchName = branchFilter === "all"
     ? "All branches"
     : branchFilter === "unassigned"
@@ -333,12 +363,29 @@ export default function OrdersPage() {
               <div className="order-card-middle"><div><div className="order-table-label">{order.table_code ? `TABLE ${order.table_code}` : "TAKEAWAY"}</div><small className="order-branch-label">{order.branch_id ? (branches.find(branch => branch.id === order.branch_id)?.name ?? "Other branch") : "Unassigned branch"}</small></div><strong>{amount(order.total_paise)}</strong></div>
               <div className="order-card-items">{orderItems.length ? orderItems.map((item,index) => <span key={`${order.id}-${index}`}><b>{item.quantity}×</b> {item.name_snapshot}{item.variant_name_snapshot&&<small>{item.variant_name_snapshot}</small>}{item.instructions&&<small className="order-item-note">Note: {item.instructions}</small>}</span>) : "Item details unavailable"}</div>
               {order.notes && <div className="order-card-note">Note: {order.notes}</div>}
-              <div className="order-card-bottom"><span>Payment · {order.payment_status || "pending"}{order.payment_method ? ` · ${order.payment_method.toUpperCase()}` : ""}</span><button onClick={() => printOrder(order)}><Printer size={14}/> Print</button>{["owner","manager","cashier"].includes(restaurant?.role ?? "") && order.payment_status !== "paid" && <button onClick={() => void markPaid(order)} disabled={paymentBusyId===order.id}>{paymentBusyId===order.id ? <LoaderCircle className="orders-spin" size={14}/> : <Wallet size={14}/>} {paymentBusyId===order.id ? "Saving…" : "Mark paid"}</button>}{transition && <button onClick={() => void changeStatus(order)} disabled={busyId===order.id}>{busyId===order.id ? <LoaderCircle className="orders-spin" size={14}/> : <CheckCircle2 size={14}/>} {transition.label}</button>}{["owner","manager"].includes(restaurant?.role ?? "") && !["completed","cancelled"].includes(order.status) && <button className="order-cancel-action" onClick={() => void cancelOrder(order)} disabled={busyId===order.id}>{busyId===order.id ? <LoaderCircle className="orders-spin" size={14}/> : <XCircle size={14}/>} Cancel</button>}{!transition && <span className="order-closed"><XCircle size={13}/> Closed</span>}</div>
+              <div className="order-card-bottom"><span>Payment · {order.payment_status || "pending"}{order.payment_method ? ` · ${order.payment_method.toUpperCase()}` : ""}</span><button onClick={() => setSelectedOrderId(order.id)}><Eye size={14}/> Details</button><button onClick={() => printOrder(order,"kot")}><ChefHat size={14}/> KOT</button><button onClick={() => printOrder(order,"bill")}><Printer size={14}/> Bill</button>{["owner","manager","cashier"].includes(restaurant?.role ?? "") && order.payment_status !== "paid" && <button onClick={() => void markPaid(order)} disabled={paymentBusyId===order.id}>{paymentBusyId===order.id ? <LoaderCircle className="orders-spin" size={14}/> : <Wallet size={14}/>} {paymentBusyId===order.id ? "Saving…" : "Mark paid"}</button>}{transition && <button onClick={() => void changeStatus(order)} disabled={busyId===order.id}>{busyId===order.id ? <LoaderCircle className="orders-spin" size={14}/> : <CheckCircle2 size={14}/>} {transition.label}</button>}{["owner","manager"].includes(restaurant?.role ?? "") && !["completed","cancelled"].includes(order.status) && <button className="order-cancel-action" onClick={() => void cancelOrder(order)} disabled={busyId===order.id}>{busyId===order.id ? <LoaderCircle className="orders-spin" size={14}/> : <XCircle size={14}/>} Cancel</button>}{!transition && <span className="order-closed"><XCircle size={13}/> Closed</span>}</div>
             </article>;
           })}</div>
         }
         {hasMoreOrders && !loading && <div className="orders-load-more"><button className="saas-button secondary" onClick={() => void loadMoreOrders()} disabled={loadingMore}>{loadingMore ? "Loading older orders…" : "Load 100 older orders"}</button></div>}
       </section>
+      {selectedOrder && <div className="orders-drawer-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) setSelectedOrderId(""); }}>
+        <aside className="orders-detail-drawer" role="dialog" aria-modal="true" aria-labelledby="orders-detail-title">
+          <header className="orders-detail-head">
+            <div><span className="orders-eyebrow">ORDER DETAILS</span><h2 id="orders-detail-title">Order #{selectedOrder.order_no}</h2><p>{selectedOrder.table_code ? `Table ${selectedOrder.table_code}` : "Takeaway"} · {new Date(selectedOrder.created_at).toLocaleString("en-IN",{timeZone,day:"2-digit",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit"})}</p></div>
+            <button type="button" aria-label="Close order details" onClick={() => setSelectedOrderId("")}><X size={18}/></button>
+          </header>
+          <div className="orders-detail-body">
+            <section className="orders-detail-status"><div><small>ORDER STATUS</small><strong className={`order-status ${statusClass(selectedOrder.status)}`}>{selectedOrder.status.replaceAll("_"," ")}</strong></div><div><small>PAYMENT STATUS</small><strong className={selectedOrder.payment_status==="paid"?"orders-paid":"orders-unpaid"}>{selectedOrder.payment_status || "pending"}</strong></div></section>
+            <section className="orders-detail-section"><h3>Items ordered</h3>{selectedOrderItems.length ? selectedOrderItems.map((item,index)=><div className="orders-detail-item" key={`${selectedOrder.id}-detail-${index}`}><div><strong>{item.quantity} × {item.name_snapshot}</strong>{item.variant_name_snapshot&&<small>{item.variant_name_snapshot}</small>}{item.instructions&&<small className="orders-detail-note">Kitchen note: {item.instructions}</small>}</div></div>) : <p className="orders-detail-muted">Item details are not available for this order.</p>}</section>
+            {selectedOrder.notes && <section className="orders-detail-section"><h3>Order note</h3><p className="orders-detail-note">{selectedOrder.notes}</p></section>}
+            <section className="orders-detail-section"><h3>Payment</h3><div className="orders-detail-total"><span>Order total</span><strong>{amount(selectedOrder.total_paise)}</strong></div><div className="orders-detail-meta"><span>Method</span><strong>{(selectedOrder.payment_method || "Not recorded").replaceAll("_"," ")}</strong></div><div className="orders-detail-meta"><span>Payment state</span><strong>{selectedOrder.payment_status || "Pending"}</strong></div>
+              {["owner","manager","cashier"].includes(restaurant?.role ?? "") && selectedOrder.payment_status!=="paid" && <button className="orders-detail-primary" onClick={()=>void markPaid(selectedOrder)} disabled={paymentBusyId===selectedOrder.id}>{paymentBusyId===selectedOrder.id?<LoaderCircle className="orders-spin" size={15}/>:<Wallet size={15}/>} Confirm payment received</button>}
+            </section>
+            <section className="orders-detail-section"><h3>Service actions</h3><div className="orders-detail-actions">{nextStatus[selectedOrder.status] && <button className="orders-detail-primary" onClick={()=>void changeStatus(selectedOrder)} disabled={busyId===selectedOrder.id}>{busyId===selectedOrder.id?<LoaderCircle className="orders-spin" size={15}/>:<CheckCircle2 size={15}/>} {nextStatus[selectedOrder.status].label}</button>}<button onClick={()=>printOrder(selectedOrder,"kot")}><ChefHat size={15}/> Print KOT</button><button onClick={()=>printOrder(selectedOrder,"bill")}><Printer size={15}/> Print bill</button></div></section>
+          </div>
+        </aside>
+      </div>}
       <footer className="orders-footer"><span>TapMenu · Restaurant OS</span><span>Order transitions are validated by your Supabase backend.</span></footer>
     </div>
   <PortalMobileNav />
