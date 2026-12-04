@@ -285,5 +285,8 @@ export default function DashboardPage() {
       <footer className="footer"><span>© 2026 TapMenu Technologies</span><span><LifeBuoy size={13}/> Help centre <span className="footer-dot">·</span> <CircleHelp size={13}/> Documentation</span><span>Made for better hospitality <span className="footer-heart">✦</span></span></footer>
       </div>
     </section>
+    <nav className="mobile-bottom-nav" aria-label="Workspace quick navigation">
+      {[{label:"Home",icon:LayoutDashboard,path:"/workspace"},{label:"Orders",icon:ClipboardList,path:"/orders"},{label:"Menu",icon:UtensilsCrossed,path:"/menu"},{label:"Tables",icon:QrCode,path:"/tables"},{label:"Kitchen",icon:Flame,path:"/kitchen"}].map(item=>{const Icon=item.icon;const selected=active===({Home:"Overview",Orders:"Live orders",Menu:"Menu & catalog",Tables:"Floor & tables",Kitchen:"Kitchen display"}[item.label] ?? "");return <button type="button" key={item.label} className={selected?"active":""} aria-current={selected?"page":undefined} onClick={()=>{setActive(({Home:"Overview",Orders:"Live orders",Menu:"Menu & catalog",Tables:"Floor & tables",Kitchen:"Kitchen display"}[item.label] ?? item.label));router.push(item.path);}}><Icon size={19} strokeWidth={selected?2.3:1.8}/><span>{item.label}</span></button>})}
+    </nav>
   </main>;
 }
