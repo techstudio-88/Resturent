@@ -133,6 +133,24 @@ export default function MenuManagementPage() {
     setItems(current => current.map(row => row.id === item.id ? { ...row, available: data.available } : row));
   }
 
+  async function toggleFeatured(item: MenuItem) {
+    const supabase = getSupabaseBrowserClient();
+    if (!supabase || !restaurant || !canManage || busyItemIds.includes(item.id)) return;
+    setNotice("");
+    setBusyItemIds(current => [...current, item.id]);
+    const { data, error: updateError } = await supabase.from("menu_items")
+      .update({ featured: !item.featured })
+      .eq("id", item.id)
+      .eq("restaurant_id", restaurant.restaurant_id)
+      .select("id,featured")
+      .maybeSingle();
+    setBusyItemIds(current => current.filter(id => id !== item.id));
+    if (updateError) { setNotice(updateError.message); return; }
+    if (!data) { setNotice("Your account does not have permission to update featured status."); return; }
+    setItems(current => current.map(row => row.id === item.id ? { ...row, featured: data.featured } : row));
+    setNotice(data.featured ? "Item marked as featured." : "Featured label removed.");
+  }
+
   async function assignStation(item: MenuItem, stationId: string) {
     const supabase = getSupabaseBrowserClient();
     if (!supabase || !restaurant) return;
@@ -294,6 +312,7 @@ export default function MenuManagementPage() {
               <div className="menu-item-art">{item.image_url ? <img src={item.image_url} alt="" /> : <Utensils size={22}/>}</div>
               <div className="menu-item-copy"><div className="menu-item-category">{category?.name ?? "Uncategorised"} {item.featured && <span>FEATURED</span>}</div><h3>{item.name}</h3><p>{item.description || "No description added yet."}</p><div className="menu-item-meta"><span>{item.prep_minutes} min prep</span><span>·</span><span>{item.available ? "Visible on menu" : "Hidden from guests"}</span></div></div>
               <div className="menu-item-price">{inr(item.base_price_paise)}</div>
+              {canManage&&<button type="button" className={item.featured ? "menu-featured-button active" : "menu-featured-button"} disabled={busyItemIds.includes(item.id)} onClick={() => void toggleFeatured(item)} aria-label={item.featured ? `Remove featured status from ${item.name}` : `Feature ${item.name}`}>{item.featured ? "★ Featured" : "☆ Feature"}</button>}
               {canManage&&<button type="button" className="menu-edit-button" onClick={() => openEdit(item)} aria-label={`Edit ${item.name}`}><Pencil size={13}/> Edit</button>}
               {canManage&&<button type="button" className="menu-recipe-button" onClick={() => openRecipe(item)}><ChefHat size={13}/> Recipe {recipes.some(row => row.menu_item_id === item.id) ? `· ${inr(recipeCost(item.id))} · ${item.base_price_paise > 0 ? Math.round(recipeCost(item.id) / item.base_price_paise * 100) : 0}%` : "· Not set"}</button>}
               {canManage&&<><select className="menu-station-select" aria-label={`Kitchen station for ${item.name}`} disabled={busyItemIds.includes(item.id)} value={item.station_id ?? ""} onChange={event => void assignStation(item,event.target.value)}><option value="">No station</option>{stations.map(station=><option key={station.id} value={station.id}>{station.name}</option>)}</select>
