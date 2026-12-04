@@ -143,6 +143,7 @@ export default function PlatformPage(){
   <article className="platform-kpi"><span>MONTHLY RECURRING REVENUE</span><strong>{money(mrr)}</strong><small>Annual plans normalised monthly</small></article>
   <article className="platform-kpi"><span>LIVE PLANS</span><strong>{plans.filter(p=>p.is_active).length}</strong><small>Publicly available plan options</small></article>
   <article className="platform-kpi"><span>TRIAL WORKSPACES</span><strong>{subscriptionCounts.trial}</strong><small>Currently in trial</small></article>
+  <article className="platform-kpi"><span>SUSPENDED TENANTS</span><strong>{restaurants.filter(r=>r.status==="suspended").length}</strong><small>Workspace access paused</small></article>
   <article className="platform-kpi"><span>EXPIRED / ENDED</span><strong>{subscriptionCounts.expired}</strong><small>Require renewal or review</small></article>
  </div>
  <div className="platform-grid">
@@ -173,7 +174,7 @@ export default function PlatformPage(){
  </section>
  <section className="platform-panel" style={{marginTop:16}}><div className="platform-panel-head"><div><h2><Activity size={16} style={{verticalAlign:"-3px",marginRight:7}}/>Platform audit trail</h2><p>Latest 100 administrative and onboarding events</p></div><div style={{display:"flex",gap:7,alignItems:"center"}}><button className="saas-button secondary" onClick={exportAudit} disabled={!filteredAudit.length}><ArrowDownToLine size={13}/> Export</button><ShieldCheck size={19} color="#9b3150"/></div></div>
   <input aria-label="Search audit events" placeholder="Search action, object or reference…" value={auditQuery} onChange={e=>setAuditQuery(e.target.value)} style={{width:"100%",height:35,border:"1px solid #eee5e8",borderRadius:8,padding:"0 10px",fontSize:10,marginBottom:10}}/>
-  {filteredAudit.length===0?<div className="saas-empty">No platform events match this search.</div>:<div className="platform-table-wrap"><table className="platform-table"><thead><tr><th>EVENT</th><th>OBJECT</th><th>REFERENCE</th><th>WHEN</th></tr></thead><tbody>{filteredAudit.map(a=><tr key={a.id}><td><strong>{a.action.replaceAll("."," · ")}</strong></td><td>{a.target_type}</td><td>{a.target_id??"—"}</td><td>{date(a.created_at)}</td></tr>)}</tbody></table></div>}
+  {filteredAudit.length===0?<div className="saas-empty">No platform events match this search.</div>:<div className="platform-table-wrap"><table className="platform-table"><thead><tr><th>EVENT</th><th>OBJECT</th><th>REFERENCE / NOTE</th><th>WHEN</th></tr></thead><tbody>{filteredAudit.map(a=><tr key={a.id}><td><strong>{a.action.replaceAll("."," · ")}</strong></td><td>{a.target_type}</td><td>{a.target_id??"—"}{typeof a.metadata?.admin_note==="string"&&a.metadata.admin_note.trim()&&<small style={{display:"block",maxWidth:240,whiteSpace:"normal"}}>{a.metadata.admin_note}</small>}</td><td>{date(a.created_at)}</td></tr>)}</tbody></table></div>}
  </section>
 
 
