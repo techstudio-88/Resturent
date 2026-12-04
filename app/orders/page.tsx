@@ -138,7 +138,7 @@ export default function OrdersPage() {
     const matchesAge = ageFilter === "all" || (ageFilter === "overdue" ? isActive && Number.isFinite(createdAt) && createdAt <= clockNow - 20 * 60 * 1000 : Number.isFinite(createdAt) && createdAt >= cutoff);
     const matchesText = !term || ` ${order.order_no} ${order.table_code ?? ""} ${order.status} ${order.payment_status} ${order.payment_method ?? ""} ${order.notes ?? ""} `.toLowerCase().includes(term) ||
       items.some(item => item.order_id === order.id && ` ${item.name_snapshot} ${item.variant_name_snapshot ?? ""} ${item.instructions ?? ""} `.toLowerCase().includes(term));
-    return (filter === "all" || order.status === filter) &&
+    return (filter === "all" || order.status === filter || (filter === "placed" && order.status === "new")) &&
       (paymentFilter === "all" || (paymentFilter === "paid" ? order.payment_status === "paid" : order.payment_status !== "paid")) &&
       (branchFilter === "all" || (branchFilter === "unassigned" ? !order.branch_id : order.branch_id === branchFilter)) && matchesAge && matchesText;
     });
@@ -235,7 +235,8 @@ export default function OrdersPage() {
     ).join("");
     const popup = window.open("", "_blank", "width=420,height=720");
     if (!popup) { setError("Allow pop-ups to print an order ticket."); return; }
-    const isKot = kind === "kot";\n    popup.document.write(`<!doctype html><html><head><title>TapMenu ${isKot ? "KOT" : "Bill"} #${order.order_no}</title>
+    const isKot = kind === "kot";
+    popup.document.write(`<!doctype html><html><head><title>TapMenu ${isKot ? "KOT" : "Bill"} #${order.order_no}</title>
       <meta name="viewport" content="width=device-width,initial-scale=1">
       <style>
         *{box-sizing:border-box}@page{size:80mm auto;margin:4mm}body{font:14px/1.45 Arial,sans-serif;color:#171717;padding:0;width:72mm;max-width:72mm;margin:auto}
@@ -268,12 +269,14 @@ export default function OrdersPage() {
         new Date(order.created_at).toISOString(), orderItems, order.notes ?? ""];
     });
     const safe = (value: string | number) => {
-      const raw = String(value).replace(/[\r\n]+/g, " ");
+      const raw = String(value).replace(/[\r
+]+/g, " ");
       const protectedValue = /^[=+@\-]/.test(raw) ? `'${raw}` : raw;
       return `"${protectedValue.replace(/"/g, '""')}"`;
     };
     const csv = [["Order #","Table","Branch","Order status","Payment status","Payment method","Total INR","Created at","Items","Notes"], ...rows]
-      .map(row => row.map(safe).join(",")).join("\r\n");
+      .map(row => row.map(safe).join(",")).join("\r
+");
     const url = URL.createObjectURL(new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" }));
     const link = document.createElement("a");
     link.href = url;
@@ -295,9 +298,19 @@ export default function OrdersPage() {
   const pendingPaymentOrders=branchOrders.filter(order=>order.payment_status!=="paid"&&!["cancelled","rejected"].includes(order.status));
   const pendingPaymentValue=pendingPaymentOrders.reduce((sum,order)=>sum+order.total_paise,0);
   const pendingPaymentByMethod=Object.entries(pendingPaymentOrders.reduce((map,order)=>{const method=(order.payment_method||"Not recorded").replaceAll("_"," ");map[method]=(map[method]||0)+order.total_paise;return map;},{} as Record<string,number>)).sort((a,b)=>b[1]-a[1]);
-  function exportPendingPayments(){const safe=(value:string|number)=>{const raw=String(value).replace(/[\r\n]+/g," ");const protectedValue=/^[=+@\-]/.test(raw)?"'"+raw:raw;return '"'+protectedValue.replace(/"/g,'""')+'"';};const rows=[["Order #","Branch","Table","Order status","Payment method","Outstanding INR","Created at"],...pendingPaymentOrders.map(order=>[order.order_no,order.branch_id?(branches.find(branch=>branch.id===order.branch_id)?.name||"Other branch"):"Unassigned",order.table_code||"Takeaway",order.status,order.payment_method||"Not recorded",(order.total_paise/100).toFixed(2),new Date(order.created_at).toISOString()])];const csv=rows.map(row=>row.map(safe).join(",")).join("\r\n");const url=URL.createObjectURL(new Blob(["\uFEFF",csv],{type:"text/csv;charset=utf-8"}));const link=document.createElement("a");link.href=url;link.download="tapmenu-pending-payments-"+new Date().toISOString().slice(0,10)+".csv";link.click();window.setTimeout(()=>URL.revokeObjectURL(url),1000);}
+  function exportPendingPayments(){const safe=(value:string|number)=>{const raw=String(value).replace(/[\r
+]+/g," ");const protectedValue=/^[=+@\-]/.test(raw)?"'"+raw:raw;return '"'+protectedValue.replace(/"/g,'""')+'"';};const rows=[["Order #","Branch","Table","Order status","Payment method","Outstanding INR","Created at"],...pendingPaymentOrders.map(order=>[order.order_no,order.branch_id?(branches.find(branch=>branch.id===order.branch_id)?.name||"Other branch"):"Unassigned",order.table_code||"Takeaway",order.status,order.payment_method||"Not recorded",(order.total_paise/100).toFixed(2),new Date(order.created_at).toISOString()])];const csv=rows.map(row=>row.map(safe).join(",")).join("\r
+");const url=URL.createObjectURL(new Blob(["\uFEFF",csv],{type:"text/csv;charset=utf-8"}));const link=document.createElement("a");link.href=url;link.download="tapmenu-pending-payments-"+new Date().toISOString().slice(0,10)+".csv";link.click();window.setTimeout(()=>URL.revokeObjectURL(url),1000);}
   const overdueCount=branchOrders.filter(order=>!["completed","cancelled","rejected"].includes(order.status)&&Date.parse(order.created_at)<=clockNow-20*60*1000).length;
-  const selectedOrder = orders.find(order => order.id === selectedOrderId) ?? null;\n  const selectedOrderItems = selectedOrder ? items.filter(item => item.order_id === selectedOrder.id) : [];\n  const selectedBranchName = branchFilter === "all"
+  const selectedOrder = orders.find(order => order.id === selectedOrderId) ?? null;
+  const selectedOrderItems = selectedOrder ? items.filter(item => item.order_id === selectedOrder.id) : [];
+  useEffect(() => {
+    if (!selectedOrderId) return;
+    const onKeyDown = (event: KeyboardEvent) => { if (event.key === "Escape") setSelectedOrderId(""); };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [selectedOrderId]);
+  const selectedBranchName = branchFilter === "all"
     ? "All branches"
     : branchFilter === "unassigned"
       ? "Unassigned orders"
