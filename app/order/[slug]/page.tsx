@@ -1,5 +1,5 @@
 "use client";
-import { Suspense,useCallback,useEffect,useMemo,useState } from "react";
+import { Suspense,useCallback,useEffect,useMemo,useRef,useState } from "react";
 import { useParams,useSearchParams } from "next/navigation";
 import { Check,ChevronRight,Clock3,LoaderCircle,Minus,Plus,ShoppingBag,Utensils,X } from "lucide-react";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
@@ -18,7 +18,7 @@ function GuestOrderContent(){
  const params=useParams<{slug:string}>();const search=useSearchParams();const slug=String(params.slug??"");const table=(search.get("table")??"").trim().toUpperCase();
  const [menu,setMenu]=useState<Menu|null>(null);const [loading,setLoading]=useState(true);const [error,setError]=useState("");const [tableValid,setTableValid]=useState(false);const [category,setCategory]=useState("all");const [searchText,setSearchText]=useState("");
  const [cart,setCart]=useState<Line[]>([]);const [editing,setEditing]=useState<Item|null>(null);const [variantId,setVariantId]=useState("");const [options,setOptions]=useState<Record<string,string[]>>({});const [itemNote,setItemNote]=useState("");
- const [payment,setPayment]=useState("cash");const [notes,setNotes]=useState("");const [busy,setBusy]=useState(false);const [order,setOrder]=useState<Order|null>(null);const [notice,setNotice]=useState("");
+ const [payment,setPayment]=useState("cash");const [notes,setNotes]=useState("");const [busy,setBusy]=useState(false);const submitting=useRef(false);const [order,setOrder]=useState<Order|null>(null);const [notice,setNotice]=useState("");
  const load=useCallback(async()=>{const s=getSupabaseBrowserClient();if(!s){setError("Menu service is not configured.");setLoading(false);return;}setLoading(true);const {data,error:e}=await s.rpc("get_public_menu",{p_slug:slug});if(e||!data){setError(e?.message??"This menu is unavailable or the restaurant subscription is inactive.");setLoading(false);return;}const m=data as unknown as Menu;setMenu(m);if(table){const {data:tableResult,error:tableError}=await s.rpc("resolve_public_table",{p_slug:slug,p_table_code:table});const valid=!tableError&&(tableResult as {status?:string}|null)?.status==="ok";setTableValid(valid);if(!valid)setError("This table QR is inactive or invalid. Please ask staff for the correct QR code.");}else setTableValid(false);const methods=Object.entries(m.settings?.payment_methods??{}).filter((x)=>x[1]).map(x=>x[0]);setPayment(methods.includes("cash")?"cash":methods[0]??"cash");setLoading(false);},[slug,table]);
  useEffect(()=>{if(slug)void load();},[slug,load]);
  const shown=useMemo(()=>menu?.categories.filter(c=>category==="all"||c.id===category).map(c=>({...c,items:c.items.filter(i=>i.name.toLowerCase().includes(searchText.toLowerCase())||i.description.toLowerCase().includes(searchText.toLowerCase()))})).filter(c=>c.items.length)??[],[menu,category,searchText]);
@@ -28,9 +28,32 @@ function GuestOrderContent(){
  function toggleOption(g:Group,o:Option){setOptions(old=>{const current=old[g.id]??[];if(current.includes(o.id))return {...old,[g.id]:current.filter(x=>x!==o.id)};if(g.max_select===1)return {...old,[g.id]:[o.id]};if(current.length>=(g.max_select>0?g.max_select:g.options.length))return old;return {...old,[g.id]:[...current,o.id]};});}
  function addItem(){if(!editing)return;for(const g of editing.customization_groups??[]){const n=(options[g.id]??[]).length;if(n<g.min_select||(g.max_select>0&&n>g.max_select)){setNotice("Please complete "+g.name);return;}}const ids=Object.values(options).flat();const key=JSON.stringify([editing.id,variantId||null,ids.slice().sort(),itemNote.trim()]);setCart(old=>{const exists=old.find(x=>x.key===key);return exists?old.map(x=>x.key===key?{...x,quantity:Math.min(50,x.quantity+1)}:x):[...old,{key,item:editing,quantity:1,variantId:variantId||null,optionIds:ids,instructions:itemNote.trim()}];});setEditing(null);}
  function quantity(key:string,d:number){setCart(old=>old.map(x=>x.key===key?{...x,quantity:Math.max(0,Math.min(50,x.quantity+d))}:x).filter(x=>x.quantity>0));}
- async function placeOrder(){const s=getSupabaseBrowserClient();if(!s||!menu)return;setBusy(true);setError("");let key="";try{key=localStorage.getItem("tapmenu_order_key")??"";if(!key){key=crypto.randomUUID();localStorage.setItem("tapmenu_order_key",key);}}catch{key=crypto.randomUUID();}
- const items=cart.map(x=>({menu_item_id:x.item.id,quantity:x.quantity,variant_id:x.variantId,option_ids:x.optionIds,instructions:x.instructions}));
- const {data,error:e}=await s.rpc("place_guest_order",{p_slug:slug,p_client_key:key,p_items:items,p_payment_method:payment,p_table_code:table,p_language:menu.restaurant.default_language??"en",p_notes:notes.trim(),p_coupon_code:""});setBusy(false);if(e){setError(e.message);return;}const result=data as unknown as Order;if(!result?.public_token){setError("Could not confirm your order. Please try again.");return;}setOrder(result);setCart([]);try{localStorage.setItem("tapmenu_order_key",crypto.randomUUID());}catch{}}
+ async function placeOrder(){
+  if(submitting.current||busy)return;
+  if(!menu||!cart.length){setError("Add at least one item before placing your order.");return;}
+  if(!menu.settings?.ordering_enabled){setError("Online ordering is currently paused.");return;}
+  if(!table||!tableValid){setError("Please scan the active QR code on your dining table to place an order.");return;}
+  const availableMethods=Object.entries(menu.settings?.payment_methods??{}).filter((entry)=>entry[1]).map(([method])=>method);
+  if(!availableMethods.includes(payment)){setError("Please select an available payment method.");return;}
+  const s=getSupabaseBrowserClient();if(!s){setError("Ordering service is unavailable. Please try again.");return;}
+  submitting.current=true;setBusy(true);setError("");
+  try{
+   let key="";
+   try{key=localStorage.getItem("tapmenu_order_key")??"";if(!key){key=crypto.randomUUID();localStorage.setItem("tapmenu_order_key",key);}}
+   catch{key=crypto.randomUUID();}
+   const items=cart.map(x=>({menu_item_id:x.item.id,quantity:x.quantity,variant_id:x.variantId,option_ids:x.optionIds,instructions:x.instructions}));
+   const {data,error:e}=await s.rpc("place_guest_order",{p_slug:slug,p_client_key:key,p_items:items,p_payment_method:payment,p_table_code:table,p_language:menu.restaurant.default_language??"en",p_notes:notes.trim(),p_coupon_code:""});
+   if(e){setError(e.message);return;}
+   const result=data as unknown as Order;
+   if(!result?.public_token){setError("The restaurant did not confirm this order. Please refresh before trying again.");return;}
+   setOrder(result);setCart([]);
+   try{localStorage.setItem("tapmenu_order_key",crypto.randomUUID());}catch{}
+  }catch{
+   setError("We couldn't confirm the order because of a connection issue. Check your order status before retrying.");
+  }finally{
+   submitting.current=false;setBusy(false);
+  }
+ }
  if(loading)return <main className="guest-page"><div className="guest-loading"><span className="guest-mark">t.</span><LoaderCircle/> Loading menu…</div></main>;
  if(error&&!menu)return <main className="guest-page"><section className="guest-unavailable"><span className="guest-mark">t.</span><h1>Menu unavailable</h1><p>{error}</p><button onClick={()=>void load()}>Try again</button></section></main>;
  if(order)return <main className="guest-page"><section className="guest-success"><div className="guest-success-icon"><Check size={30}/></div><span className="guest-kicker">ORDER RECEIVED</span><h1>Thank you!</h1><p>Your order has been sent to {menu?.restaurant.name}.</p><div className="guest-order-number">#{order.order_no}</div><div className="guest-order-total">{money(order.total_paise)}</div><span className="guest-status">Status: {order.status}</span><p className="guest-small">You can follow preparation progress and leave feedback from your private order link.</p><a className="guest-track-link" href={"/track/"+order.public_token}>Track your order <ChevronRight size={15}/></a><button onClick={()=>setOrder(null)}>Back to menu</button></section></main>;
