@@ -49,6 +49,7 @@ Recent platform-control migrations requiring explicit live-project verification 
 - `20261204232000_platform_restaurant_status_controls.sql`
 - `20261204233000_platform_admin_access_management.sql`
 - `20261204234000_enforce_suspended_tenant_order_gate.sql`
+- `20261204235000_serialize_platform_admin_access_changes.sql`
 
 Do not mark these as production-applied until they appear in the target project's migration history and the verification queries pass.
 
