@@ -30,6 +30,7 @@ export default function KitchenDisplayPage() {
   const [busy, setBusy] = useState("");
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
+  const [realtimeStatus, setRealtimeStatus] = useState<"connecting" | "live" | "offline">("connecting");
 
   const loadKitchen = useCallback(async () => {
     const supabase = getSupabaseBrowserClient();
@@ -88,6 +89,21 @@ export default function KitchenDisplayPage() {
     return () => subscription.unsubscribe();
   }, [loadKitchen, router]);
 
+  useEffect(() => {
+    const supabase = getSupabaseBrowserClient();
+    const restaurantId = restaurant?.restaurant_id;
+    if (!supabase || !restaurantId) return;
+    setRealtimeStatus("connecting");
+    const channel = supabase.channel(`kitchen-live-${restaurantId}`)
+      .on("postgres_changes", { event: "*", schema: "public", table: "orders", filter: `restaurant_id=eq.${restaurantId}` }, () => { void loadKitchen(); })
+      .on("postgres_changes", { event: "*", schema: "public", table: "order_items", filter: `restaurant_id=eq.${restaurantId}` }, () => { void loadKitchen(); })
+      .on("postgres_changes", { event: "*", schema: "public", table: "kitchen_order_items", filter: `restaurant_id=eq.${restaurantId}` }, () => { void loadKitchen(); })
+      .subscribe(status => {
+        setRealtimeStatus(status === "SUBSCRIBED" ? "live" : status === "CHANNEL_ERROR" || status === "TIMED_OUT" ? "offline" : "connecting");
+      });
+    return () => { void supabase.removeChannel(channel); };
+  }, [restaurant?.restaurant_id, loadKitchen]);
+
   const statusFor = (item: KitchenItem) => kitchenStatuses.find(row => row.order_item_id === item.id && (!item.station_id || row.station_id === item.station_id))?.status ?? "accepted";
   const visibleOrders = useMemo(() => orders.filter(order => {
     const orderItems = items.filter(item => item.order_id === order.id);
@@ -132,7 +148,7 @@ export default function KitchenDisplayPage() {
   }
 
   return <main className="kds-page">
-    <header className="kds-topbar"><button onClick={() => router.push("/")}><ArrowLeft size={17}/> Workspace</button><div className="kds-brand"><span><ChefHat size={17}/></span> tapmenu<span>.</span><b>KITCHEN</b></div><div className="kds-right"><span><i/> LIVE QUEUE</span><button onClick={() => void loadKitchen()} disabled={loading}><RefreshCw size={14}/></button></div></header>
+    <header className="kds-topbar"><button onClick={() => router.push("/")}><ArrowLeft size={17}/> Workspace</button><div className="kds-brand"><span><ChefHat size={17}/></span> tapmenu<span>.</span><b>KITCHEN</b></div><div className="kds-right"><span><i/> {realtimeStatus === "live" ? "LIVE QUEUE" : realtimeStatus === "offline" ? "RECONNECTING" : "CONNECTING"}</span><button onClick={() => void loadKitchen()} disabled={loading}><RefreshCw size={14}/></button></div></header>
     <div className="kds-content">
       <div className="kds-heading"><div><div className="kds-eyebrow">RESTAURANT OPERATIONS / KITCHEN</div><h1>Kitchen <em>display.</em></h1><p>{restaurant?.name ?? "Restaurant workspace"} · Keep every ticket moving.</p></div><button className="kds-add" onClick={() => setShowStationForm(value => !value)}><Plus size={15}/> Add station</button></div>
       <div className="kds-stats"><div><span>OPEN TICKETS</span><strong>{loading?"—":orders.length}</strong></div><div><span>ITEMS IN QUEUE</span><strong>{loading?"—":items.length}</strong></div><div><span>IN PREPARATION</span><strong>{loading?"—":kitchenStatuses.filter(row=>row.status==="preparing").length}</strong></div><div><span>READY ITEMS</span><strong>{loading?"—":kitchenStatuses.filter(row=>row.status==="ready").length}</strong></div></div>
