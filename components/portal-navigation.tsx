@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
+import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { BarChart3, ChefHat, ClipboardList, LayoutDashboard, Package, QrCode, Settings2, ShieldCheck, Store, Users, UtensilsCrossed, Wallet } from "lucide-react";
 
 const ownerItems = [
@@ -25,7 +27,17 @@ const extraItems = [
 
 export function PortalMobileNav() {
   const pathname = usePathname();
-  const isAdmin = pathname.startsWith("/platform");
+  const [isPlatformAdmin, setIsPlatformAdmin] = useState(pathname.startsWith("/platform"));
+  useEffect(() => {
+    let active = true;
+    const supabase = getSupabaseBrowserClient();
+    if (!supabase) return;
+    void supabase.rpc("get_my_tapmenu_context").then(({ data, error }) => {
+      if (active && !error) setIsPlatformAdmin(Boolean((data as { is_platform_admin?: boolean } | null)?.is_platform_admin));
+    });
+    return () => { active = false; };
+  }, []);
+  const isAdmin = pathname.startsWith("/platform") || isPlatformAdmin;
   const items = isAdmin ? adminItems : ownerItems;
   const hasNativeWorkspaceDock = pathname === "/workspace";
   return (
