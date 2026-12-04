@@ -27,6 +27,7 @@ export default function MenuManagementPage() {
   const [recipeItem, setRecipeItem] = useState<MenuItem | null>(null);
   const [recipeDraft, setRecipeDraft] = useState<RecipeDraft[]>([]);
   const [recipeSaving, setRecipeSaving] = useState(false);
+  const canManage = ["owner", "manager"].includes(restaurant?.role ?? "");
   const [activeCategory, setActiveCategory] = useState("all");
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
@@ -227,7 +228,7 @@ export default function MenuManagementPage() {
     <div className="menu-content">
       <div className="menu-heading">
         <div><div className="menu-eyebrow">MENU MANAGEMENT / CATALOG</div><h1>Your menu, <em>your way.</em></h1><p>Manage categories, keep availability current and shape what guests see.</p></div>
-        <div className="menu-actions"><button className="menu-secondary" onClick={() => setModal("category")}><CirclePlus size={15}/> Add category</button><button className="menu-primary" onClick={() => setModal("item")}><Plus size={16}/> Add menu item</button></div>
+        <div className="menu-actions">{canManage&&<><button className="menu-secondary" onClick={() => setModal("category")}><CirclePlus size={15}/> Add category</button><button className="menu-primary" onClick={() => { setEditingItem(null); setModal("item"); }}><Plus size={16}/> Add menu item</button></>}</div>
       </div>
       <div className="menu-stats">
         <div><span>MENU ITEMS</span><strong>{loading ? "—" : items.length}</strong><small>Across all categories</small></div>
@@ -248,8 +249,8 @@ export default function MenuManagementPage() {
               <div className="menu-item-art">{item.image_url ? <img src={item.image_url} alt="" /> : <Utensils size={22}/>}</div>
               <div className="menu-item-copy"><div className="menu-item-category">{category?.name ?? "Uncategorised"} {item.featured && <span>FEATURED</span>}</div><h3>{item.name}</h3><p>{item.description || "No description added yet."}</p><div className="menu-item-meta"><span>{item.prep_minutes} min prep</span><span>·</span><span>{item.available ? "Visible on menu" : "Hidden from guests"}</span></div></div>
               <div className="menu-item-price">{inr(item.base_price_paise)}</div>
-              <button type="button" className="menu-edit-button" onClick={() => openEdit(item)} aria-label={`Edit ${item.name}`}><Pencil size={13}/> Edit</button>
-              <button type="button" className="menu-recipe-button" onClick={() => openRecipe(item)}><ChefHat size={13}/> Recipe {recipes.some(row => row.menu_item_id === item.id) ? `· ${inr(recipeCost(item.id))} cost` : ""}</button>
+              {canManage&&<button type="button" className="menu-edit-button" onClick={() => openEdit(item)} aria-label={`Edit ${item.name}`}><Pencil size={13}/> Edit</button>}
+              {canManage&&<button type="button" className="menu-recipe-button" onClick={() => openRecipe(item)}><ChefHat size={13}/> Recipe {recipes.some(row => row.menu_item_id === item.id) ? `· ${inr(recipeCost(item.id))} cost` : ""}</button>}
               <select className="menu-station-select" aria-label={`Kitchen station for ${item.name}`} value={item.station_id ?? ""} onChange={event => void assignStation(item,event.target.value)}><option value="">No station</option>{stations.map(station=><option key={station.id} value={station.id}>{station.name}</option>)}</select>
               <button className={item.available ? "availability-toggle on" : "availability-toggle"} onClick={() => void toggleAvailability(item)} aria-label={item.available ? "Mark unavailable" : "Mark available"}><span/>{item.available ? "Available" : "Unavailable"}</button>
             </article>;
@@ -278,8 +279,8 @@ export default function MenuManagementPage() {
       </form>}
       {stockItems.length===0 && <button className="menu-primary menu-form-submit" onClick={()=>setRecipeItem(null)}>Close</button>}
     </section></div>}
-    {modal && <div className="menu-modal-backdrop" onClick={() => setModal(null)}><section className="menu-modal" onClick={event => event.stopPropagation()}>
-      <button className="menu-modal-close" onClick={() => setModal(null)} aria-label="Close"><X size={18}/></button>
+    {modal && <div className="menu-modal-backdrop" onClick={() => { setModal(null); setEditingItem(null); }}><section className="menu-modal" onClick={event => event.stopPropagation()}>
+      <button className="menu-modal-close" onClick={() => { setModal(null); setEditingItem(null); }} aria-label="Close"><X size={18}/></button>
       <div className="menu-modal-eyebrow">{modal === "category" ? "ORGANISE YOUR MENU" : editingItem ? "UPDATE YOUR MENU" : "ADD TO YOUR MENU"}</div>
       <h2>{modal === "category" ? "Create a category" : editingItem ? "Edit menu item" : "Create a menu item"}</h2>
       <p>{modal === "category" ? "Group related dishes so guests can browse easily." : "Keep the guest-facing description, price and prep time up to date."}</p>
