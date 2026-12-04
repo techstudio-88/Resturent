@@ -436,3 +436,7 @@
 
 /* Dashboard branch context */
 .dashboard-branch-filter{display:flex;align-items:center;gap:8px;color:#8e7d84;font-size:10px;font-weight:800;white-space:nowrap}.dashboard-branch-filter select{max-width:180px;border:1px solid #eadfe3;border-radius:10px;background:#fff;color:#49333e;padding:10px 11px;font:inherit;outline:none}.dashboard-branch-filter select:focus{border-color:#a62d49;box-shadow:0 0 0 3px rgba(166,45,73,.08)}@media(max-width:720px){.dashboard-branch-filter{width:100%;justify-content:space-between}.dashboard-branch-filter select{flex:1;max-width:none}}
+
+
+/* Live kitchen ticket aging */
+.kds-ticket-time.waiting{color:#a34b2d;font-weight:800}.kds-ticket-time.waiting b{margin-left:3px;padding:3px 5px;border-radius:5px;background:#fff0e7;color:#9a4d22;font-size:8px;letter-spacing:.04em;white-space:nowrap}
