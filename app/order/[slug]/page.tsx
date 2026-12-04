@@ -39,7 +39,7 @@ function GuestOrderContent(){
   submitting.current=true;setBusy(true);setError("");
   try{
    let key="";
-   try{key=localStorage.getItem("tapmenu_order_key")??"";if(!key){key=crypto.randomUUID();localStorage.setItem("tapmenu_order_key",key);}}
+   try{key=localStorage.getItem("tapmenu_order_key:"+slug+":"+table)??"";if(!key){key=crypto.randomUUID();localStorage.setItem("tapmenu_order_key:"+slug+":"+table,key);}}
    catch{key=crypto.randomUUID();}
    const items=cart.map(x=>({menu_item_id:x.item.id,quantity:x.quantity,variant_id:x.variantId,option_ids:x.optionIds,instructions:x.instructions}));
    const {data,error:e}=await s.rpc("place_guest_order",{p_slug:slug,p_client_key:key,p_items:items,p_payment_method:payment,p_table_code:table,p_language:menu.restaurant.default_language??"en",p_notes:notes.trim(),p_coupon_code:""});
@@ -47,7 +47,7 @@ function GuestOrderContent(){
    const result=data as unknown as Order;
    if(!result?.public_token){setError("The restaurant did not confirm this order. Please refresh before trying again.");return;}
    setOrder(result);setCart([]);
-   try{localStorage.setItem("tapmenu_order_key",crypto.randomUUID());}catch{}
+   try{localStorage.setItem("tapmenu_order_key:"+slug+":"+table,crypto.randomUUID());}catch{}
   }catch{
    setError("We couldn't confirm the order because of a connection issue. Check your order status before retrying.");
   }finally{
