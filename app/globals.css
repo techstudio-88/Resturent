@@ -380,3 +380,13 @@
 @media(max-width:520px){.kds-ticket-head{align-items:flex-start;gap:8px}.kds-ticket-head-actions{align-items:flex-end;flex-direction:column;gap:5px}.kds-ticket-head-actions .kds-ticket-time{font-size:10px}}
 
 .order-card-items{display:flex;flex-wrap:wrap;gap:7px 13px}.order-card-items>span{display:inline-flex;align-items:baseline;gap:4px;flex-wrap:wrap}.order-card-items>span>small{font-size:9px;color:#8e7b83}.order-card-items>span>small.order-item-note{color:#9b4358;font-weight:700}
+
+
+/* Bulk table QR print sheet */
+.floor-qr-sheet-backdrop{position:fixed;inset:0;z-index:95;background:#1a0f16c9;display:grid;place-items:center;padding:14px}
+.floor-qr-sheet{width:min(920px,100%);max-height:92vh;overflow:auto;background:#fff;border-radius:18px;padding:22px;box-shadow:0 25px 90px #0004;color:#291b22}
+.floor-qr-sheet-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:18px}.floor-qr-sheet-head h2{font:800 17px Manrope;margin:7px 0 3px}.floor-qr-sheet-head p{font-size:10px;color:#8e7e85;margin:0}.floor-qr-sheet-head>button{border:1px solid #eee5e8;border-radius:8px;background:#f7f1f3;color:#71364d;padding:8px 11px;font-size:10px;font-weight:800}
+.floor-qr-sheet-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.floor-qr-sheet-card{border:1px solid #eee5e8;border-radius:12px;padding:13px;display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;break-inside:avoid}.floor-qr-sheet-card strong{font:800 12px Manrope}.floor-qr-sheet-card small{font-size:8px;letter-spacing:1px;color:#8e7e85}
+.floor-qr-sheet-actions{display:flex;justify-content:center;gap:8px;margin-top:17px}.floor-qr-sheet-actions button{border:0;border-radius:9px;background:#351522;color:#fff;padding:10px 14px;font-size:10px;font-weight:800}.floor-qr-sheet-actions button+button{background:#f3ecef;color:#6b3549}
+@media(max-width:650px){.floor-qr-sheet-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.floor-qr-sheet{padding:14px}.floor-qr-sheet-card{padding:8px}.floor-qr-sheet-card svg{width:100%;max-width:124px;height:auto}}
+@media print{body *{visibility:hidden!important}.floor-qr-sheet-backdrop,.floor-qr-sheet-backdrop *{visibility:visible!important}.floor-qr-sheet-backdrop{position:absolute;inset:0;background:#fff;display:block;padding:0}.floor-qr-sheet{width:100%;max-width:none;max-height:none;overflow:visible;border:0;border-radius:0;box-shadow:none;padding:0}.floor-qr-sheet-head>button,.floor-qr-sheet-actions{display:none!important}.floor-qr-sheet-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.floor-qr-sheet-card{border:1px solid #bbb}}
