@@ -61,9 +61,9 @@ revoke all on function tapmenu_private.guard_active_restaurant_write() from publ
 -- Do not attach to restaurants (platform status controls), subscriptions/billing,
 -- support requests, platform audit logs, or payment submissions.
 do $$
-declare table_name text;
+declare v_table text;
 begin
-  foreach table_name in array array[
+  foreach v_table in array array[
     'orders',
     'order_items',
     'kitchen_order_items',
@@ -77,19 +77,19 @@ begin
     'restaurant_members'
   ]
   loop
-    if to_regclass('public.' || table_name) is not null
+    if to_regclass('public.' || v_table) is not null
        and exists (
          select 1
          from information_schema.columns c
          where c.table_schema = 'public'
-           and c.table_name = table_name
+           and c.table_name = v_table
            and c.column_name = 'restaurant_id'
        )
     then
-      execute format('drop trigger if exists tenant_active_write_guard on public.%I', table_name);
+      execute format('drop trigger if exists tenant_active_write_guard on public.%I', v_table);
       execute format(
         'create trigger tenant_active_write_guard before insert or update or delete on public.%I for each row execute function tapmenu_private.guard_active_restaurant_write()',
-        table_name
+        v_table
       );
     end if;
   end loop;
