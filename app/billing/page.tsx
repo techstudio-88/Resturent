@@ -3,6 +3,7 @@ import { FormEvent,useCallback,useEffect,useMemo,useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeft,CheckCircle2,Clock3,CreditCard,LoaderCircle,RefreshCw,MessageCircle,ShieldCheck,Upload,Wallet } from "lucide-react";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
+import { PortalMobileNav } from "@/components/portal-navigation";
 type Membership={restaurant_id:string;name:string;role:string;status?:string;subscription_active?:boolean};
 type Plan={id:string;code:string;name:string;description:string;price_paise:number;billing_interval:string;features:string[];limits:Record<string,number>};
 type Subscription={id:string;status:string;starts_at:string;current_period_end:string|null;subscription_plans:Plan|null};
@@ -91,5 +92,6 @@ export default function BillingPage(){
  </div>
  {selectedPlan&&<div style={{position:"fixed",inset:0,zIndex:50,background:"#160c11bb",display:"grid",placeItems:"center",padding:14}}><section className="platform-panel" style={{width:"min(500px,100%)",maxHeight:"92vh",overflow:"auto",boxShadow:"0 25px 80px #0004"}}><div className="platform-panel-head"><div><span className="saas-eyebrow">PAYMENT CONFIRMATION</span><h2 style={{marginTop:5}}>{selectedPlan.name} · {money(selectedPlan.price_paise)}</h2></div><button className="saas-button secondary" onClick={()=>setSelectedPlan(null)}>Close</button></div>
  <form className="saas-form" onSubmit={submitPayment}><p className="saas-note">Pay using the QR code above, then enter the transaction reference from your UPI/bank app. Submission does not activate the plan automatically.</p><label>UTR / transaction reference<input required minLength={6} maxLength={40} pattern="[A-Za-z0-9-]+" value={utr} onChange={e=>setUtr(e.target.value)} placeholder="Enter UTR / reference number"/></label><label>Payment screenshot / receipt (optional)<input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" onChange={e=>setProofFile(e.target.files?.[0]??null)}/><small style={{color:"#9a8c92",fontSize:9}}>JPG, PNG, WebP or PDF · up to 5 MB {proofFile?`· ${proofFile.name}`:""}</small></label><label>Or paste a secure proof link (optional)<input type="url" value={proofUrl} onChange={e=>setProofUrl(e.target.value)} placeholder="https://…"/></label><label>Note (optional)<textarea value={customerNote} onChange={e=>setCustomerNote(e.target.value)} placeholder="Any additional payment details"/></label><div className="saas-form-actions"><button className="saas-button" disabled={busy}>{busy?<><LoaderCircle size={14}/> Submitting…</>:<>Submit for verification <Upload size={13}/></>}</button><button type="button" className="saas-button secondary" onClick={()=>setSelectedPlan(null)}>Cancel</button></div></form></section></div>}
- </main>;
+ <PortalMobileNav />
+  </main>;
 }
