@@ -1104,3 +1104,15 @@ button,a,[role="button"]{-webkit-tap-highlight-color:transparent}
  .menu-page .menu-stats>div,.menu-page .menu-item-card,.menu-page .menu-item-art img{transition:none!important;animation:none!important}
  .menu-skeleton-art,.menu-skeleton-copy i,.menu-skeleton-price,.menu-skeleton-controls i{animation:none!important}
 }
+
+/* Dashboard chart skeleton and honest no-data state. */
+.dashboard-chart-skeleton{height:190px;display:grid;grid-template-columns:54px minmax(0,1fr);gap:14px;padding:8px 0 22px}
+.chart-skeleton-labels{display:flex;flex-direction:column;justify-content:space-between;padding:4px 0 24px}
+.chart-skeleton-labels i{height:6px;width:34px;border-radius:6px;background:linear-gradient(100deg,#f0e8eb 20%,#fff8f8 38%,#f0e8eb 58%);background-size:220% 100%;animation:tm-line-sweep 1.5s ease-in-out infinite}
+.chart-skeleton-plot{position:relative;display:flex;flex-direction:column;justify-content:space-between;padding-bottom:24px}
+.chart-skeleton-plot i{height:1px;background:#f0e9eb}
+.chart-skeleton-plot span{position:absolute;left:0;right:0;bottom:24px;height:58%;border-radius:50% 50% 0 0/45% 45% 0 0;background:linear-gradient(100deg,rgba(166,45,73,.035),rgba(166,45,73,.11),rgba(166,45,73,.035));clip-path:polygon(0 75%,12% 60%,25% 68%,38% 35%,50% 52%,63% 20%,76% 44%,88% 15%,100% 30%,100% 100%,0 100%);animation:tm-glow 2.2s ease-in-out infinite}
+.dashboard-chart-empty{height:190px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;color:#a38e96;text-align:center;padding:16px}
+.dashboard-chart-empty strong{font:700 12px Manrope;color:#59434d}
+.dashboard-chart-empty span{max-width:310px;font-size:9px;line-height:1.55;color:#a09298}
+@media(prefers-reduced-motion:reduce){.chart-skeleton-labels i,.chart-skeleton-plot span{animation:none!important}}
