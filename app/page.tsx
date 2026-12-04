@@ -21,11 +21,16 @@ const startOfTodayInZone = (timeZone: string, now: Date, dayOffset = 0) => {
   const [year, month, day] = localDate.split("-").map(Number);
   const shifted = new Date(Date.UTC(year, month - 1, day + dayOffset));
   const date = `${shifted.getUTCFullYear()}-${String(shifted.getUTCMonth()+1).padStart(2,"0")}-${String(shifted.getUTCDate()).padStart(2,"0")}`;
-  const noonUtc = new Date(`${date}T12:00:00Z`);
-  const offset = new Intl.DateTimeFormat("en-US", { timeZone, timeZoneName: "longOffset" }).formatToParts(noonUtc).find(part => part.type === "timeZoneName")?.value ?? "GMT+00:00";
-  const match = offset.match(/GMT([+-])(\d{2}):(\d{2})/);
-  const minutes = match ? (match[1] === "+" ? 1 : -1) * (Number(match[2]) * 60 + Number(match[3])) : 0;
-  return new Date(Date.parse(`${date}T00:00:00Z`) - minutes * 60000).toISOString();
+  const utcMidnight = Date.parse(`${date}T00:00:00Z`);
+  const offsetAt = (instant: Date) => {
+    const value = new Intl.DateTimeFormat("en-US", { timeZone, timeZoneName: "longOffset" }).formatToParts(instant).find(part => part.type === "timeZoneName")?.value ?? "GMT+00:00";
+    const match = value.match(/GMT([+-])(\d{2}):(\d{2})/);
+    return match ? (match[1] === "+" ? 1 : -1) * (Number(match[2]) * 60 + Number(match[3])) : 0;
+  };
+  const firstOffset = offsetAt(new Date(utcMidnight));
+  const localMidnightProbe = new Date(utcMidnight - firstOffset * 60000 + 30 * 60000);
+  const actualOffset = offsetAt(localMidnightProbe);
+  return new Date(utcMidnight - actualOffset * 60000).toISOString();
 };
 const hourInZone = (value: string, timeZone: string) => Number(new Intl.DateTimeFormat("en-GB", { timeZone, hour: "2-digit", hourCycle: "h23" }).format(new Date(value)));
 const timeAgo = (value: string) => {
