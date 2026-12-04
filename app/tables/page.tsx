@@ -2,7 +2,7 @@
 
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Armchair, Check, CirclePlus, Clock3, LoaderCircle, MapPin, Plus, RefreshCw, Users, Utensils, Copy, ExternalLink, QrCode } from "lucide-react";
+import { ArrowLeft, Armchair, Check, CirclePlus, Clock3, LoaderCircle, MapPin, Plus, RefreshCw, Users, Utensils, Copy, ExternalLink, QrCode, Pencil, X } from "lucide-react";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { QRCodeSVG } from "qrcode.react";
 import type { Tables } from "@/types/database";
@@ -29,6 +29,7 @@ export default function TablesPage() {
   const [branchName, setBranchName] = useState("");
   const [branchAddress, setBranchAddress] = useState("");
   const [tableCode, setTableCode] = useState("");
+  const [editingTable, setEditingTable] = useState<DiningTable | null>(null);
   const [tableLabel, setTableLabel] = useState("");
   const [seats, setSeats] = useState("4");
   const [filter, setFilter] = useState("all");
@@ -132,15 +133,20 @@ export default function TablesPage() {
     const code = tableCode.trim().toUpperCase();
     if (!code) { setError("Enter a table code."); return; }
     setSaving(true); setError(""); setNotice("");
-    const { data, error: insertError } = await supabase.from("tables").insert({
-      restaurant_id: restaurant.restaurant_id, branch_id: branchId, code,
-      label: tableLabel.trim() || `Table ${code}`, seats: Math.max(1, Number(seats) || 4),
-    }).select("*").single();
+    const values = {
+      code, label: tableLabel.trim() || `Table ${code}`,
+      seats: Math.max(1, Math.min(30, Number(seats) || 4)),
+    };
+    const result = editingTable
+      ? await supabase.from("tables").update(values).eq("id", editingTable.id).eq("restaurant_id", restaurant.restaurant_id).select("*").single()
+      : await supabase.from("tables").insert({ restaurant_id: restaurant.restaurant_id, branch_id: branchId, ...values }).select("*").single();
     setSaving(false);
-    if (insertError) { setError(insertError.message); return; }
-    setTables(current => [...current, data as DiningTable].sort((a,b) => a.code.localeCompare(b.code)));
-    setTableCode(""); setTableLabel(""); setSeats("4"); setShowTableForm(false);
-    setNotice(`Table ${code} added to your floor.`);
+    if (result.error) { setError(result.error.message); return; }
+    setTables(current => (editingTable
+      ? current.map(row => row.id === editingTable.id ? result.data as DiningTable : row)
+      : [...current, result.data as DiningTable]).sort((a,b) => a.code.localeCompare(b.code)));
+    setTableCode(""); setTableLabel(""); setSeats("4"); setEditingTable(null); setShowTableForm(false);
+    setNotice(editingTable ? `Table ${code} updated.` : `Table ${code} added to your floor.`);
   }
 
   async function toggleTable(table: DiningTable) {
@@ -167,14 +173,14 @@ export default function TablesPage() {
         <article><span>SEATING CAPACITY</span><strong>{loading ? "—" : totalSeats}</strong><small>Active seats</small></article>
       </div>
       <section className="floor-panel">
-        <div className="floor-panel-head"><div><span className="floor-kicker">YOUR LOCATIONS</span><h2>Branches & dining floor</h2><p>Each table belongs to a branch in your restaurant.</p></div><div className="floor-actions">{canManage && <button className="floor-secondary" onClick={()=>setShowBranchForm(v=>!v)}><MapPin size={15}/> Add branch</button>}{canManage && branches.length>0 && <button className="floor-primary" onClick={()=>setShowTableForm(v=>!v)}><Plus size={16}/> Add table</button>}</div></div>
+        <div className="floor-panel-head"><div><span className="floor-kicker">YOUR LOCATIONS</span><h2>Branches & dining floor</h2><p>Each table belongs to a branch in your restaurant.</p></div><div className="floor-actions">{canManage && <button className="floor-secondary" onClick={()=>setShowBranchForm(v=>!v)}><MapPin size={15}/> Add branch</button>}{canManage && branches.length>0 && <button className="floor-primary" onClick={()=>{setEditingTable(null);setTableCode("");setTableLabel("");setSeats("4");setShowTableForm(v=>!v);}}><Plus size={16}/> Add table</button>}</div></div>
         {showBranchForm && <form className="floor-form" onSubmit={createBranch}><label>Branch name<input required value={branchName} onChange={e=>setBranchName(e.target.value)} placeholder="e.g. Main dining room"/></label><label>Address (optional)<input value={branchAddress} onChange={e=>setBranchAddress(e.target.value)} placeholder="Street, city"/></label><button disabled={saving}>{saving ? "Saving…" : "Create branch"}</button></form>}
         {branches.length>0 && <div className="floor-branch-tabs">{branches.map(branch=><button key={branch.id} className={branchId===branch.id?"selected":""} onClick={()=>setBranchId(branch.id)}><MapPin size={14}/>{branch.name}</button>)}</div>}
-        {showTableForm && branches.length>0 && <form className="floor-form table-form" onSubmit={createTable}><label>Table code<input required value={tableCode} onChange={e=>setTableCode(e.target.value)} placeholder="e.g. T01" maxLength={16}/></label><label>Display name<input value={tableLabel} onChange={e=>setTableLabel(e.target.value)} placeholder="Window seat"/></label><label>Seats<input type="number" min="1" max="30" value={seats} onChange={e=>setSeats(e.target.value)}/></label><button disabled={saving}>{saving ? "Saving…" : "Add dining table"}</button></form>}
+        {showTableForm && branches.length>0 && <form className="floor-form table-form" onSubmit={createTable}><label>{editingTable?"Edit table code":"Table code"}<input required value={tableCode} onChange={e=>setTableCode(e.target.value)} placeholder="e.g. T01" maxLength={16}/></label><label>Display name<input value={tableLabel} onChange={e=>setTableLabel(e.target.value)} placeholder="Window seat"/></label><label>Seats<input type="number" min="1" max="30" value={seats} onChange={e=>setSeats(e.target.value)}/></label><button disabled={saving}>{saving ? "Saving…" : editingTable ? "Save table" : "Add dining table"}</button>{editingTable && <button type="button" className="floor-secondary" onClick={()=>{setEditingTable(null);setShowTableForm(false);setTableCode("");setTableLabel("");setSeats("4");}}><X size={14}/> Cancel</button>}</form>}
         {branches.length===0 && !loading ? <div className="floor-empty"><div><MapPin size={25}/></div><strong>Start with your first branch</strong><span>Your tables need a branch to belong to. Create your restaurant’s first location to set up the floor.</span>{canManage ? <button onClick={()=>setShowBranchForm(true)}><Plus size={15}/> Create first branch</button> : <small>Ask an owner or manager to create the first branch.</small>}</div> :
         <><div className="floor-toolbar"><div className="floor-filters">{[["all","All tables"],["occupied","Occupied"],["available","Available"]].map(([value,label])=><button key={value} className={filter===value?"active":""} onClick={()=>setFilter(value)}>{label}</button>)}</div><span>{visibleTables.length} tables</span></div>
         {loading ? <div className="floor-loading"><LoaderCircle size={20}/> Loading floor plan…</div> : visibleTables.length===0 ? <div className="floor-empty compact"><div><Armchair size={24}/></div><strong>No tables in this view</strong><span>Add a table to begin managing this floor.</span>{canManage && <button onClick={()=>setShowTableForm(true)}><Plus size={15}/> Add first table</button>}</div> :
-        <div className="floor-table-grid">{visibleTables.map(table=>{const occupied=occupiedIds.has(table.id);const order=activeOrders.find(row=>row.table_id===table.id);return <article key={table.id} className={`floor-table-card ${occupied?"occupied":""} ${!table.active?"paused":""}`}><div className="floor-table-top"><span className="floor-table-icon"><Armchair size={19}/></span><span className={`floor-state ${!table.active?"paused":occupied?"busy":"free"}`}>{!table.active?"Paused":occupied?"Occupied":"Available"}</span></div><h3>{table.label || `Table ${table.code}`}</h3><div className="floor-table-code">TABLE {table.code}</div><div className="floor-table-meta"><span><Users size={14}/>{table.seats} seats</span>{order ? <span><Clock3 size={13}/>Order #{order.order_no}</span> : <span><Check size={13}/>{table.active?"Ready":"Offline"}</span>}</div><button className="floor-toggle" disabled={!restaurant?.slug} onClick={()=>setQrTable(table)}><QrCode size={13}/> Show / print QR</button><a className="floor-toggle" href={restaurant?.slug?"/order/"+restaurant.slug+"?table="+encodeURIComponent(table.code):undefined} target="_blank" rel="noreferrer" style={{display:"inline-flex",alignItems:"center",justifyContent:"center",gap:6,textDecoration:"none"}}><ExternalLink size={13}/> Open guest menu</a><button className="floor-toggle" disabled={!restaurant?.slug} onClick={()=>{const link=window.location.origin+"/order/"+restaurant?.slug+"?table="+encodeURIComponent(table.code);void navigator.clipboard.writeText(link).then(()=>{setCopiedTable(table.id);setNotice("Guest menu link copied for "+table.label+".");}).catch(()=>setError("Could not copy the link on this device."));}}><Copy size={13}/> {copiedTable===table.id?"Copied":"Copy menu link"}</button>{canManage && <button className="floor-toggle" disabled={saving || occupied} onClick={()=>void toggleTable(table)}>{table.active?"Pause table":"Activate table"}</button>}</article>})}</div>}</>}
+        <div className="floor-table-grid">{visibleTables.map(table=>{const occupied=occupiedIds.has(table.id);const order=activeOrders.find(row=>row.table_id===table.id);return <article key={table.id} className={`floor-table-card ${occupied?"occupied":""} ${!table.active?"paused":""}`}><div className="floor-table-top"><span className="floor-table-icon"><Armchair size={19}/></span><span className={`floor-state ${!table.active?"paused":occupied?"busy":"free"}`}>{!table.active?"Paused":occupied?"Occupied":"Available"}</span></div><h3>{table.label || `Table ${table.code}`}</h3><div className="floor-table-code">TABLE {table.code}</div><div className="floor-table-meta"><span><Users size={14}/>{table.seats} seats</span>{order ? <span><Clock3 size={13}/>Order #{order.order_no}</span> : <span><Check size={13}/>{table.active?"Ready":"Offline"}</span>}</div><button className="floor-toggle" disabled={saving || occupied} onClick={()=>{setEditingTable(table);setTableCode(table.code);setTableLabel(table.label);setSeats(String(table.seats));setShowTableForm(true);}}><Pencil size={13}/> Edit table</button><button className="floor-toggle" disabled={!restaurant?.slug} onClick={()=>setQrTable(table)}><QrCode size={13}/> Show / print QR</button><a className="floor-toggle" href={restaurant?.slug?"/order/"+restaurant.slug+"?table="+encodeURIComponent(table.code):undefined} target="_blank" rel="noreferrer" style={{display:"inline-flex",alignItems:"center",justifyContent:"center",gap:6,textDecoration:"none"}}><ExternalLink size={13}/> Open guest menu</a><button className="floor-toggle" disabled={!restaurant?.slug} onClick={()=>{const link=window.location.origin+"/order/"+restaurant?.slug+"?table="+encodeURIComponent(table.code);void navigator.clipboard.writeText(link).then(()=>{setCopiedTable(table.id);setNotice("Guest menu link copied for "+table.label+".");}).catch(()=>setError("Could not copy the link on this device."));}}><Copy size={13}/> {copiedTable===table.id?"Copied":"Copy menu link"}</button>{canManage && <button className="floor-toggle" disabled={saving || occupied} onClick={()=>void toggleTable(table)}>{table.active?"Pause table":"Activate table"}</button>}</article>})}</div>}</>}
       </section>
       <div className="floor-footnote">Occupancy is calculated from live orders linked to each table. Tables with active orders cannot be paused.</div>
     </div>
