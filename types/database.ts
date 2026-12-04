@@ -1389,6 +1389,7 @@ export type Database = {
           updated_at: string
           utr_reference: string
         }
+        ComputedFields: never
         Insert: {
           admin_note?: string
           amount_paise: number
@@ -1446,6 +1447,7 @@ export type Database = {
           updated_at: string
           whatsapp_number: string
         }
+        ComputedFields: never
         Insert: {
           id?: boolean
           payment_instructions?: string
