@@ -202,8 +202,8 @@ export default function PlatformPage(){
 
 
  <section className="platform-panel" id="admins" style={{marginTop:16}}>
-  <div className="platform-panel-head"><div><h2><Users size={16} style={{verticalAlign:"-3px",marginRight:7}}/>Platform administrator access</h2><p>Grant or revoke control-centre access for existing verified TapMenu accounts</p></div><span className="saas-pill active">{platformAdmins.length} admins</span></div>
-  {!adminAccessAvailable?<div className="saas-alert error">Admin access management is unavailable in the connected database. Apply migrations 20261204233000 and 20261204235000, then refresh. {adminAccessError&&<small style={{display:"block",marginTop:6}}>{adminAccessError}</small>}</div>:<>
+  <div className="platform-panel-head"><div><h2><Users size={16} style={{verticalAlign:"-3px",marginRight:7}}/>Platform administrator access</h2><p>Grant or revoke control-centre access for existing verified TapMenu accounts</p></div><span className={"saas-pill "+(adminAccessAvailable?"active":"")}>{adminAccessAvailable?`${platformAdmins.length} admins`:"Admin count unavailable"}</span></div>
+  {!adminAccessAvailable?<div className="saas-alert error">Admin access management is unavailable because the public RPC is missing from the database schema cache. Apply migrations 20261204232000, 20261204233000, 20261204235000 and 20261204262000, then refresh. {adminAccessError&&<small style={{display:"block",marginTop:6}}>{adminAccessError}</small>}</div>:<>
    <div style={{display:"grid",gridTemplateColumns:"minmax(180px,1fr) auto",gap:9,alignItems:"end",marginBottom:14}}>
     <label style={{fontSize:10,color:"#7c6870"}}>Existing verified account email<input type="email" value={adminEmail} onChange={e=>setAdminEmail(e.target.value)} placeholder="admin@example.com" style={{display:"block",width:"100%",height:38,border:"1px solid #eee5e8",borderRadius:8,padding:"0 10px",marginTop:5}}/></label>
     <button className="saas-button" disabled={!adminEmail.trim()||Boolean(adminBusy)} onClick={()=>void managePlatformAdmin(adminEmail.trim().toLowerCase(),true)}><Plus size={13}/> Grant access</button>
