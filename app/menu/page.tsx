@@ -2,7 +2,7 @@
 
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Check, ChevronDown, CirclePlus, LoaderCircle, Plus, Search, SlidersHorizontal, Utensils, X } from "lucide-react";
+import { ArrowLeft, Check, ChefHat, CirclePlus, LoaderCircle, Plus, Search, SlidersHorizontal, Utensils, X } from "lucide-react";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import type { Tables } from "@/types/database";
 
@@ -10,6 +10,9 @@ type Category = Tables<"menu_categories">;
 type MenuItem = Tables<"menu_items">;
 type Membership = { restaurant_id: string; name: string; role: string };
 type Station = { id: string; name: string };
+type StockItem = Tables<"inventory_items">;
+type Recipe = Tables<"menu_item_recipes">;
+type RecipeDraft = { inventory_item_id: string; quantity_per_item: string };
 
 const inr = (paise: number) => new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format(paise / 100);
 
@@ -19,6 +22,11 @@ export default function MenuManagementPage() {
   const [categories, setCategories] = useState<Category[]>([]);
   const [items, setItems] = useState<MenuItem[]>([]);
   const [stations, setStations] = useState<Station[]>([]);
+  const [stockItems, setStockItems] = useState<StockItem[]>([]);
+  const [recipes, setRecipes] = useState<Recipe[]>([]);
+  const [recipeItem, setRecipeItem] = useState<MenuItem | null>(null);
+  const [recipeDraft, setRecipeDraft] = useState<RecipeDraft[]>([]);
+  const [recipeSaving, setRecipeSaving] = useState(false);
   const [activeCategory, setActiveCategory] = useState("all");
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
@@ -47,13 +55,17 @@ export default function MenuManagementPage() {
       supabase.from("menu_categories").select("*").eq("restaurant_id", membership.restaurant_id).order("sort"),
       supabase.from("menu_items").select("*").eq("restaurant_id", membership.restaurant_id).order("sort"),
       supabase.from("kitchen_stations").select("id,name").eq("restaurant_id", membership.restaurant_id).eq("active", true).order("sort"),
+      supabase.from("inventory_items").select("*").eq("restaurant_id", membership.restaurant_id).eq("active", true).order("name"),
+      supabase.from("menu_item_recipes").select("*").eq("restaurant_id", membership.restaurant_id),
     ]);
-    if (categoryResult.error || itemResult.error || stationResult.error) {
-      setError(categoryResult.error?.message || itemResult.error?.message || stationResult.error?.message || "Unable to load menu.");
+    if (categoryResult.error || itemResult.error || stationResult.error || inventoryResult.error || recipeResult.error) {
+      setError(categoryResult.error?.message || itemResult.error?.message || stationResult.error?.message || inventoryResult.error?.message || recipeResult.error?.message || "Unable to load menu.");
     } else {
       setCategories(categoryResult.data ?? []);
       setItems(itemResult.data ?? []);
       setStations(stationResult.data ?? []);
+      setStockItems(inventoryResult.data ?? []);
+      setRecipes(recipeResult.data ?? []);
       setItemCategory(current => current || categoryResult.data?.[0]?.id || "");
     }
     setLoading(false);
@@ -104,6 +116,51 @@ export default function MenuManagementPage() {
     if (!data) { setNotice("Your account does not have permission to assign this station."); return; }
     setItems(current => current.map(row => row.id === item.id ? { ...row, station_id: data.station_id } : row));
     setNotice("Kitchen station assignment saved.");
+  }
+
+  function openRecipe(item: MenuItem) {
+    const current = recipes.filter(row => row.menu_item_id === item.id);
+    setRecipeDraft(current.map(row => ({ inventory_item_id: row.inventory_item_id, quantity_per_item: String(row.quantity_per_item) })));
+    setRecipeItem(item);
+    setNotice("");
+  }
+
+  function recipeCost(itemId: string) {
+    return recipes.filter(row => row.menu_item_id === itemId).reduce((total, row) => {
+      const stock = stockItems.find(value => value.id === row.inventory_item_id);
+      return total + (stock ? Number(row.quantity_per_item) * stock.cost_per_unit_paise : 0);
+    }, 0);
+  }
+
+  async function saveRecipe(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const supabase = getSupabaseBrowserClient();
+    if (!supabase || !restaurant || !recipeItem) return;
+    const payload = recipeDraft.filter(row => row.inventory_item_id && Number(row.quantity_per_item) > 0)
+      .map(row => ({ inventory_item_id: row.inventory_item_id, quantity_per_item: Number(row.quantity_per_item) }));
+    if (payload.length !== recipeDraft.length) { setNotice("Choose a stock item and enter a quantity greater than zero for every row."); return; }
+    if (new Set(payload.map(row => row.inventory_item_id)).size !== payload.length) { setNotice("Each stock item can appear only once. Update its existing quantity instead."); return; }
+    setRecipeSaving(true); setNotice("");
+    const { data, error: saveError } = await supabase.rpc("staff_save_menu_recipe", {
+      p_menu_item_id: recipeItem.id,
+      p_ingredients: payload,
+    });
+    setRecipeSaving(false);
+    if (saveError) { setNotice(saveError.message); return; }
+    const saved = (Array.isArray(data) ? data : []) as { inventory_item_id: string; quantity_per_item: number }[];
+    setRecipes(current => [
+      ...current.filter(row => row.menu_item_id !== recipeItem.id),
+      ...saved.map(row => ({
+        id: `${recipeItem.id}-${row.inventory_item_id}`,
+        restaurant_id: restaurant.restaurant_id,
+        menu_item_id: recipeItem.id,
+        inventory_item_id: row.inventory_item_id,
+        quantity_per_item: Number(row.quantity_per_item),
+        created_at: new Date().toISOString(),
+      })),
+    ]);
+    setRecipeItem(null);
+    setNotice("Recipe and ingredient quantities saved.");
   }
 
   async function createItem(event: FormEvent<HTMLFormElement>) {
@@ -175,6 +232,7 @@ export default function MenuManagementPage() {
               <div className="menu-item-art">{item.image_url ? <img src={item.image_url} alt="" /> : <Utensils size={22}/>}</div>
               <div className="menu-item-copy"><div className="menu-item-category">{category?.name ?? "Uncategorised"} {item.featured && <span>FEATURED</span>}</div><h3>{item.name}</h3><p>{item.description || "No description added yet."}</p><div className="menu-item-meta"><span>{item.prep_minutes} min prep</span><span>·</span><span>{item.available ? "Visible on menu" : "Hidden from guests"}</span></div></div>
               <div className="menu-item-price">{inr(item.base_price_paise)}</div>
+              <button type="button" className="menu-recipe-button" onClick={() => openRecipe(item)}><ChefHat size={13}/> Recipe {recipes.some(row => row.menu_item_id === item.id) ? `· ${inr(recipeCost(item.id))} cost` : ""}</button>
               <select className="menu-station-select" aria-label={`Kitchen station for ${item.name}`} value={item.station_id ?? ""} onChange={event => void assignStation(item,event.target.value)}><option value="">No station</option>{stations.map(station=><option key={station.id} value={station.id}>{station.name}</option>)}</select>
               <button className={item.available ? "availability-toggle on" : "availability-toggle"} onClick={() => void toggleAvailability(item)} aria-label={item.available ? "Mark unavailable" : "Mark available"}><span/>{item.available ? "Available" : "Unavailable"}</button>
             </article>;
@@ -183,6 +241,26 @@ export default function MenuManagementPage() {
       </section>
       <footer className="menu-footer"><span>TapMenu · Restaurant OS</span><span>Changes are saved directly to your restaurant database.</span></footer>
     </div>
+    {recipeItem && <div className="menu-modal-backdrop" onClick={() => setRecipeItem(null)}><section className="menu-modal menu-recipe-modal" onClick={event => event.stopPropagation()}>
+      <button className="menu-modal-close" onClick={() => setRecipeItem(null)} aria-label="Close"><X size={18}/></button>
+      <div className="menu-modal-eyebrow">FOOD COST / INGREDIENT CONTROL</div>
+      <h2>Recipe · {recipeItem.name}</h2>
+      <p>Add the quantity of each stock item used to prepare one serving. Quantities use the units configured in Inventory.</p>
+      {stockItems.length === 0 ? <div className="menu-notice">Add active ingredients in Inventory before creating a recipe.</div> : <form onSubmit={saveRecipe}>
+        <div className="menu-recipe-rows">{recipeDraft.map((row,index)=><div className="menu-recipe-row" key={index}>
+          <select required value={row.inventory_item_id} onChange={event => setRecipeDraft(old => old.map((value,i) => i===index ? {...value,inventory_item_id:event.target.value} : value))}>
+            <option value="">Select stock item</option>{stockItems.map(stock => <option key={stock.id} value={stock.id}>{stock.name} ({stock.unit})</option>)}
+          </select>
+          <input required type="number" min="0.0001" max="1000000" step="0.0001" placeholder="Qty / serving" value={row.quantity_per_item} onChange={event => setRecipeDraft(old => old.map((value,i) => i===index ? {...value,quantity_per_item:event.target.value} : value))}/>
+          <button type="button" className="menu-recipe-remove" onClick={() => setRecipeDraft(old => old.filter((_,i)=>i!==index))} aria-label="Remove ingredient"><X size={15}/></button>
+        </div>)}</div>
+        <button type="button" className="menu-secondary menu-recipe-add" onClick={() => setRecipeDraft(old => [...old,{inventory_item_id:"",quantity_per_item:""}])}><Plus size={14}/> Add ingredient</button>
+        <div className="menu-recipe-cost"><span>Estimated ingredient cost / serving</span><strong>{inr(recipeDraft.reduce((sum,row)=>sum+(stockItems.find(stock=>stock.id===row.inventory_item_id)?.cost_per_unit_paise||0)*Math.max(0,Number(row.quantity_per_item)||0),0))}</strong></div>
+        {notice && <div className="menu-notice">{notice}</div>}
+        <button className="menu-primary menu-form-submit" disabled={recipeSaving}>{recipeSaving ? "Saving recipe…" : "Save recipe"} <Check size={16}/></button>
+      </form>}
+      {stockItems.length===0 && <button className="menu-primary menu-form-submit" onClick={()=>setRecipeItem(null)}>Close</button>}
+    </section></div>}
     {modal && <div className="menu-modal-backdrop" onClick={() => setModal(null)}><section className="menu-modal" onClick={event => event.stopPropagation()}>
       <button className="menu-modal-close" onClick={() => setModal(null)} aria-label="Close"><X size={18}/></button>
       <div className="menu-modal-eyebrow">{modal === "item" ? "ADD TO YOUR MENU" : "ORGANISE YOUR MENU"}</div>
