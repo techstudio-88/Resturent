@@ -6,6 +6,7 @@ import { ArrowLeft, Armchair, Check, CirclePlus, Clock3, LoaderCircle, MapPin, P
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { QRCodeSVG } from "qrcode.react";
 import type { Tables } from "@/types/database";
+import { PortalMobileNav } from "@/components/portal-navigation";
 
 type Membership = { restaurant_id: string; name: string; role: string; slug?: string };
 type Branch = Tables<"branches">;
@@ -212,5 +213,6 @@ export default function TablesPage() {
     </div>
     {showQrSheet && restaurant?.slug && <div className="floor-qr-sheet-backdrop" onClick={()=>setShowQrSheet(false)}><section className="floor-qr-sheet" onClick={event=>event.stopPropagation()}><div className="floor-qr-sheet-head"><div><div className="floor-qr-brand">tapmenu<span>.</span></div><h2>{restaurant.name} · {branches.find(branch=>branch.id===branchId)?.name ?? "Dining floor"}</h2><p>Table QR cards · scan to open the guest menu</p></div><button onClick={()=>setShowQrSheet(false)}>Close</button></div><div className="floor-qr-sheet-grid">{branchTables.filter(table=>table.active).map(table=><article className="floor-qr-sheet-card" key={table.id}><QRCodeSVG value={(typeof window!=="undefined"?window.location.origin:"https://tapmenu.in")+"/order/"+restaurant.slug+"?table="+encodeURIComponent(table.code)} size={124} level="H" includeMargin/><strong>{table.label||"Table "+table.code}</strong><small>TABLE {table.code} · {table.seats} seats</small></article>)}</div><div className="floor-qr-sheet-actions"><button onClick={()=>window.print()}>Print all QR cards</button><button onClick={()=>setShowQrSheet(false)}>Close</button></div></section></div>}
     {qrTable && restaurant?.slug && <div className="floor-qr-backdrop" onClick={()=>setQrTable(null)}><section className="floor-qr-modal" onClick={event=>event.stopPropagation()}><div className="floor-qr-brand">tapmenu<span>.</span></div><h2>{restaurant.name}</h2><p>{qrTable.label || "Table "+qrTable.code}</p><div className="floor-qr-art"><QRCodeSVG value={typeof window!=="undefined"?window.location.origin+"/order/"+restaurant.slug+"?table="+encodeURIComponent(qrTable.code):"https://tapmenu.in/order/"+restaurant.slug+"?table="+encodeURIComponent(qrTable.code)} size={230} level="H" includeMargin /></div><strong>SCAN TO VIEW MENU & ORDER</strong><small>Table {qrTable.code} · {qrTable.seats} seats</small><div className="floor-qr-actions"><button onClick={()=>window.print()}>Print QR card</button><button onClick={()=>setQrTable(null)}>Close</button></div></section></div>}
+  <PortalMobileNav />
   </main>;
 }
