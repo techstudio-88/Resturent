@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { ArrowLeft, ArrowRight, Check, ChefHat, Minus, Plus, ShoppingBag, Sparkles, Utensils, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, ChefHat, Minus, Plus, ShoppingBag, Utensils, X } from "lucide-react";
 
 const categories=["All","Small plates","Mains","Desserts","Drinks"];
 const dishes=[
