@@ -57,7 +57,7 @@ export default function OnboardingPage() {
 
         if (context.memberships?.length) {
           router.replace(
-            context.memberships[0].subscription_active ? "/" : "/billing"
+            context.memberships[0].subscription_active ? "/workspace" : "/billing"
           );
           return;
         }
@@ -103,7 +103,7 @@ export default function OnboardingPage() {
         throw new Error("Workspace could not be created. Please try again.");
       }
 
-      router.replace("/");
+      router.replace("/workspace");
       router.refresh();
     } catch (cause) {
       setError(
