@@ -51,6 +51,7 @@ export default function TablesPage() {
     const ctx = (context ?? {}) as { disabled?: boolean; memberships?: Membership[] };
     const current = ctx.memberships?.[0] ?? null;
     if (ctx.disabled || !current) { setError("No active restaurant workspace is linked to this account."); setLoading(false); return; }
+    if ((current as {status?:string}).status === "suspended") { router.replace("/billing?workspace=suspended"); return; }
     setRestaurant(current);
     const [branchResult, tableResult, orderResult] = await Promise.all([
       supabase.from("branches").select("*").eq("restaurant_id", current.restaurant_id).eq("active", true).order("created_at"),
