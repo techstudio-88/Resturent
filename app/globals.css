@@ -424,3 +424,7 @@
 
 /* Branch-aware analytics controls */
 .analytics-branch-filter{display:flex;align-items:center;gap:7px;color:#8e7d84;font-size:9px;font-weight:800;white-space:nowrap}.analytics-branch-filter select{max-width:190px;border:1px solid #eadfe3;border-radius:8px;background:#fff;color:#49333e;padding:9px 10px;font:inherit}.analytics-branch-panel{margin-top:16px}.analytics-branch-panel .analytics-status-row small{color:#8e7d84;font-size:9px;white-space:nowrap}@media(max-width:620px){.analytics-branch-filter{width:100%;justify-content:space-between}.analytics-branch-filter select{flex:1;max-width:none}.analytics-toolbar-actions{width:100%;flex-wrap:wrap}}
+
+
+/* Branch context in order queue */
+.order-branch-label{display:block;margin-top:4px;color:#927d86;font-size:10px;font-weight:600}.orders-payment-filters{flex-wrap:wrap}
