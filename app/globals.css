@@ -749,3 +749,72 @@ html,body{max-width:100%;overflow-x:clip}
  .hero-strip{padding:16px}
  .hero-stats{flex-wrap:wrap}
 }
+
+
+/* TapMenu UX clarity pass: calmer hierarchy, stronger affordances and restrained motion. */
+:root{
+  --tm-focus:rgba(166,45,73,.16);
+  --tm-card-border:#eee5e7;
+  --tm-ease:cubic-bezier(.2,.75,.25,1);
+}
+html{scroll-behavior:smooth;scroll-padding-top:82px}
+body{-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+button,a,[role="button"]{-webkit-tap-highlight-color:transparent}
+button:focus-visible,a:focus-visible,[role="button"]:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{
+  outline:3px solid #d8b77a!important;outline-offset:3px!important
+}
+.sidebar .nav-item{min-height:42px;position:relative;overflow:hidden}
+.sidebar .nav-item.active:before{
+  content:"";position:absolute;left:0;top:9px;bottom:9px;width:3px;border-radius:0 4px 4px 0;background:#e4c18a
+}
+.workspace-switch,.profile-row,.icon-btn,.secondary-btn,.primary-btn,.date-select,.subtle-select{
+  transition:transform .2s var(--tm-ease),box-shadow .2s,border-color .2s,background .2s,color .2s
+}
+.workspace-switch:hover,.icon-btn:hover,.secondary-btn:hover,.date-select:hover,.subtle-select:hover{
+  border-color:#dfc4ca;box-shadow:0 7px 20px rgba(48,17,29,.07)
+}
+.primary-btn:hover{transform:translateY(-1px);box-shadow:0 9px 22px rgba(91,27,49,.2)}
+.primary-btn:active,.secondary-btn:active{transform:scale(.98)}
+.panel,.metric-card,.hero-strip,.order-row,.nav-item{transition:transform .22s var(--tm-ease),box-shadow .22s,border-color .22s,background .22s}
+.metric-card{border-color:var(--tm-card-border);background:linear-gradient(145deg,#fff 0%,#fff 72%,#fcf6f6 100%)}
+.metric-card:hover{transform:translateY(-3px);box-shadow:0 14px 32px rgba(48,17,29,.075);border-color:#e5cbd1}
+.panel{border-color:var(--tm-card-border)}
+.panel:focus-within{border-color:#dfc1c9;box-shadow:0 0 0 3px rgba(166,45,73,.045)}
+.page-heading h1,.section-row h3,.panel-head h3{color:#30232a}
+.page-heading p,.section-row p,.panel-head p{line-height:1.55}
+.hero-strip{isolation:isolate}
+.hero-orb{animation:tm-orb-drift 16s ease-in-out infinite alternate}
+@keyframes tm-orb-drift{from{transform:translate3d(0,0,0) scale(.96)}to{transform:translate3d(-13px,10px,0) scale(1.04)}}
+.portal-desktop-dock a,.portal-mobile-dock a{min-height:42px}
+.portal-desktop-dock a:focus-visible,.portal-mobile-dock a:focus-visible{outline-color:#f0d49d!important}
+.portal-mobile-dock a{touch-action:manipulation}
+.order-row:not(.order-header):hover{background:#fff9f8}
+.orders-panel,.platform-table-wrap,.orders-list,.menu-item-list,.floor-table-grid,.kds-ticket-grid{
+  scrollbar-width:thin;scrollbar-color:#cbb4bb transparent
+}
+.orders-panel::-webkit-scrollbar,.platform-table-wrap::-webkit-scrollbar,.orders-list::-webkit-scrollbar,.menu-item-list::-webkit-scrollbar,.floor-table-grid::-webkit-scrollbar,.kds-ticket-grid::-webkit-scrollbar{height:6px;width:6px}
+.orders-panel::-webkit-scrollbar-thumb,.platform-table-wrap::-webkit-scrollbar-thumb,.orders-list::-webkit-scrollbar-thumb,.menu-item-list::-webkit-scrollbar-thumb,.floor-table-grid::-webkit-scrollbar-thumb,.kds-ticket-grid::-webkit-scrollbar-thumb{background:#cbb4bb;border-radius:20px}
+@media(max-width:760px){
+  .content-wrap{padding-top:20px;padding-bottom:calc(112px + env(safe-area-inset-bottom))}
+  .page-heading{margin-bottom:18px}
+  .page-heading h1{line-height:1.12}
+  .heading-actions{gap:8px}
+  .heading-actions button,.primary-btn,.secondary-btn{min-height:42px}
+  .metric-card{min-height:112px}
+  .panel{padding:15px}
+  .orders-panel{padding-left:0;padding-right:0}
+  .portal-mobile-dock{box-shadow:0 16px 42px rgba(25,7,14,.34),inset 0 1px rgba(255,255,255,.12)}
+}
+@media(max-width:390px){
+  .content-wrap{padding-left:12px;padding-right:12px}
+  .page-heading h1{font-size:23px}
+  .heading-actions button{padding-left:9px;padding-right:9px;font-size:9px}
+  .metric-card{padding:11px}
+  .portal-mobile-dock a{min-height:44px}
+}
+@media(prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  .hero-orb{animation:none!important}
+  .workspace-switch,.profile-row,.icon-btn,.secondary-btn,.primary-btn,.date-select,.subtle-select,
+  .panel,.metric-card,.hero-strip,.order-row,.nav-item,.portal-desktop-dock a,.portal-mobile-dock a{transition:none!important}
+}
