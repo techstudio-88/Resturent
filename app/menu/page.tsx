@@ -308,7 +308,7 @@ export default function MenuManagementPage() {
         <div className="category-tabs"><button className={activeCategory === "all" ? "selected" : ""} onClick={() => setActiveCategory("all")}>All items <span>{items.length}</span></button>{categories.map(category => <button key={category.id} className={activeCategory === category.id ? "selected" : ""} onClick={() => setActiveCategory(category.id)}>{category.name}<span>{items.filter(item => item.category_id === category.id).length}</span></button>)}</div>
         {notice && <div className="menu-notice">{notice}</div>}
         {error && <div className="menu-error">{error}</div>}
-        {loading ? <div className="menu-empty"><LoaderCircle className="menu-spin" size={22}/> Loading your menu…</div> :
+        {loading ? <div className="menu-item-list menu-skeleton-grid" aria-label="Loading menu items" aria-busy="true">{Array.from({length:4},(_,index)=><article className="menu-item-card menu-item-skeleton" key={index}><div className="menu-skeleton-art"/><div className="menu-skeleton-copy"><i/><i/><i/></div><div className="menu-skeleton-price"/><div className="menu-skeleton-controls"><i/><i/><i/></div></article>)}</div> :
           visibleItems.length === 0 ? <div className="menu-empty"><Utensils size={24}/><strong>No menu items found</strong><span>Add your first item or change the search filter.</span></div> :
           <div className="menu-item-list">{visibleItems.map(item => {
             const category = categories.find(row => row.id === item.category_id);
@@ -316,11 +316,13 @@ export default function MenuManagementPage() {
               <div className="menu-item-art">{item.image_url ? <img src={item.image_url} alt="" /> : <Utensils size={22}/>}</div>
               <div className="menu-item-copy"><div className="menu-item-category">{category?.name ?? "Uncategorised"} {item.featured && <span>FEATURED</span>}</div><h3>{item.name}</h3><p>{item.description || "No description added yet."}</p><div className="menu-item-meta"><span>{item.prep_minutes} min prep</span><span>·</span><span>{item.available ? "Visible on menu" : "Hidden from guests"}</span></div></div>
               <div className="menu-item-price">{inr(item.base_price_paise)}</div>
-              {canManage&&<button type="button" className={item.featured ? "menu-featured-button active" : "menu-featured-button"} disabled={busyItemIds.includes(item.id)} onClick={() => void toggleFeatured(item)} aria-label={item.featured ? `Remove featured status from ${item.name}` : `Feature ${item.name}`}>{item.featured ? "★ Featured" : "☆ Feature"}</button>}
-              {canManage&&<button type="button" className="menu-edit-button" onClick={() => openEdit(item)} aria-label={`Edit ${item.name}`}><Pencil size={13}/> Edit</button>}
-              {canManage&&<button type="button" className="menu-recipe-button" onClick={() => openRecipe(item)}><ChefHat size={13}/> Recipe {recipes.some(row => row.menu_item_id === item.id) ? `· ${inr(recipeCost(item.id))} · ${item.base_price_paise > 0 ? Math.round(recipeCost(item.id) / item.base_price_paise * 100) : 0}%` : "· Not set"}</button>}
-              {canManage&&<><select className="menu-station-select" aria-label={`Kitchen station for ${item.name}`} disabled={busyItemIds.includes(item.id)} value={item.station_id ?? ""} onChange={event => void assignStation(item,event.target.value)}><option value="">No station</option>{stations.map(station=><option key={station.id} value={station.id}>{station.name}</option>)}</select>
-              <button disabled={busyItemIds.includes(item.id)} className={item.available ? "availability-toggle on" : "availability-toggle"} onClick={() => void toggleAvailability(item)} aria-label={item.available ? "Mark unavailable" : "Mark available"}><span/>{item.available ? "Available" : "Unavailable"}</button></>}
+              {canManage&&<div className="menu-item-controls">
+                <button type="button" className={item.featured ? "menu-featured-button active" : "menu-featured-button"} disabled={busyItemIds.includes(item.id)} onClick={() => void toggleFeatured(item)} aria-label={item.featured ? `Remove featured status from ${item.name}` : `Feature ${item.name}`}>{item.featured ? "★ Featured" : "☆ Feature"}</button>
+                <button type="button" className="menu-edit-button" onClick={() => openEdit(item)} aria-label={`Edit ${item.name}`}><Pencil size={13}/> Edit</button>
+                <button type="button" className="menu-recipe-button" onClick={() => openRecipe(item)}><ChefHat size={13}/> Recipe {recipes.some(row => row.menu_item_id === item.id) ? `· ${inr(recipeCost(item.id))} · ${item.base_price_paise > 0 ? Math.round(recipeCost(item.id) / item.base_price_paise * 100) : 0}%` : "· Not set"}</button>
+                <select className="menu-station-select" aria-label={`Kitchen station for ${item.name}`} disabled={busyItemIds.includes(item.id)} value={item.station_id ?? ""} onChange={event => void assignStation(item,event.target.value)}><option value="">No station</option>{stations.map(station=><option key={station.id} value={station.id}>{station.name}</option>)}</select>
+                <button disabled={busyItemIds.includes(item.id)} className={item.available ? "availability-toggle on" : "availability-toggle"} onClick={() => void toggleAvailability(item)} aria-label={item.available ? "Mark unavailable" : "Mark available"}><span/>{item.available ? "Available" : "Unavailable"}</button>
+              </div>}
             </article>;
           })}</div>
         }
