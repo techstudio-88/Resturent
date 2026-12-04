@@ -12,6 +12,19 @@ const nav = [
   { label: "Manage", items: [{ name: "Menu & catalog", icon: UtensilsCrossed }, { name: "Customers", icon: Users }, { name: "Inventory", icon: Package }, { name: "Subscription & billing", icon: WalletCards }] },
   { label: "Business", items: [{ name: "Analytics", icon: Activity }, { name: "Team & access", icon: ShieldCheck }, { name: "Settings", icon: Settings2 }] },
 ];
+const quickLinks = [
+  { label: "Workspace overview", path: "/workspace", hint: "Dashboard and daily briefing" },
+  { label: "Live orders", path: "/orders", hint: "Track and manage incoming orders" },
+  { label: "Menu & catalog", path: "/menu", hint: "Items, categories and availability" },
+  { label: "Floor & tables", path: "/tables", hint: "Tables and QR codes" },
+  { label: "Kitchen display", path: "/kitchen", hint: "Preparation queue" },
+  { label: "Analytics", path: "/analytics", hint: "Revenue and performance" },
+  { label: "Customers", path: "/customers", hint: "Guest directory" },
+  { label: "Inventory", path: "/inventory", hint: "Stock and low-stock alerts" },
+  { label: "Team & access", path: "/team", hint: "Staff and permissions" },
+  { label: "Billing", path: "/billing", hint: "Plan and payment status" },
+  { label: "Settings", path: "/settings", hint: "Restaurant preferences" },
+];
 type LiveOrder = { id: string; orderNo: number; table: string; items: string; amount: number; createdAt: string; status: string; paymentStatus: string; tableOrder: boolean };
 type LowStockItem = { id:string; name:string; stock:number; low_stock_at:number; unit:string };
 type BranchOption = { id:string; name:string };
@@ -239,6 +252,18 @@ export default function DashboardPage() {
   const [active, setActive] = useState("Overview");
   const [mobileOpen, setMobileOpen] = useState(false);
   const [notice, setNotice] = useState(false);
+  const [workspaceMenuOpen, setWorkspaceMenuOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  useEffect(() => {
+    const onShortcut = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") { event.preventDefault(); setSearchOpen(true); }
+      if (event.key === "Escape") { setSearchOpen(false); setWorkspaceMenuOpen(false); }
+    };
+    window.addEventListener("keydown", onShortcut);
+    return () => window.removeEventListener("keydown", onShortcut);
+  }, []);
+  const filteredQuickLinks = quickLinks.filter(item => `${item.label} ${item.hint}`.toLowerCase().includes(searchQuery.trim().toLowerCase()));
   function exportDailyReport() {
     const safe = (value: string | number) => {
       const raw = String(value).replace(/[\r\n]+/g, " ");
@@ -264,14 +289,34 @@ export default function DashboardPage() {
   return <main className="app-shell">
     <aside className={`sidebar ${mobileOpen ? "sidebar-open" : ""}`}>
       <div className="brand-row"><div className="brand-mark"><UtensilsCrossed size={19}/></div><div><div className="brand-name">tapmenu<span>.</span></div><div className="brand-caption">RESTAURANT OS</div></div><button className="icon-btn mobile-close" onClick={()=>setMobileOpen(false)} aria-label="Close menu"><X size={18}/></button></div>
-      <button className="workspace-switch"><div className="restaurant-avatar">S</div><div className="workspace-copy"><strong>{restaurant?.name ?? "TapMenu workspace"}</strong><span>{restaurant?.role ? restaurant.role.replaceAll("_", " ") : "Select a workspace"}</span></div><ChevronDown size={15}/></button>
+      <div className="workspace-switch-wrap">
+        <button className="workspace-switch" type="button" onClick={()=>setWorkspaceMenuOpen(value=>!value)} aria-expanded={workspaceMenuOpen} aria-haspopup="menu">
+          <div className="restaurant-avatar">{(restaurant?.name ?? "T").slice(0,1).toUpperCase()}</div>
+          <div className="workspace-copy"><strong>{restaurant?.name ?? "TapMenu workspace"}</strong><span>{branchFilter==="all"?"All branches":branches.find(branch=>branch.id===branchFilter)?.name ?? "Selected branch"}</span></div>
+          <ChevronDown size={15}/>
+        </button>
+        {workspaceMenuOpen&&<div className="workspace-switch-menu" role="menu" aria-label="Choose branch">
+          <button type="button" role="menuitem" className={branchFilter==="all"?"selected":""} onClick={()=>{setBranchFilter("all");setWorkspaceMenuOpen(false)}}><span>All branches</span>{branchFilter==="all"&&<Check size={14}/>}</button>
+          {branches.map(branch=><button type="button" role="menuitem" key={branch.id} className={branchFilter===branch.id?"selected":""} onClick={()=>{setBranchFilter(branch.id);setWorkspaceMenuOpen(false)}}><span>{branch.name}</span>{branchFilter===branch.id&&<Check size={14}/>}</button>)}
+          {branches.length===0&&<p>No additional branches available</p>}
+        </div>}
+      </div>
       <div className="nav-scroll">{nav.map((group)=><section className="nav-group" key={group.label}><p className="nav-label">{group.label}</p>{group.items.map((item)=>{const Icon=item.icon;return <button key={item.name} onClick={()=>{if(item.name==="Menu & catalog"){router.push("/menu");}else if(item.name==="Live orders"){router.push("/orders");}else if(item.name==="Kitchen display"){router.push("/kitchen");}else if(item.name==="Floor & tables"){router.push("/tables");}else if(item.name==="Subscription & billing"){router.push("/billing");}else if(item.name==="Settings"){router.push("/settings");}else if(item.name==="Analytics"){router.push("/analytics");}else if(item.name==="Inventory"){router.push("/inventory");}else if(item.name==="Team & access"){router.push("/team");}else if(item.name==="Customers"){router.push("/customers");}else{setActive(item.name);}setMobileOpen(false)}} className={`nav-item ${active===item.name?"active":""}`}><Icon size={17} strokeWidth={1.8}/><span>{item.name}</span></button>})}</section>)}</div>
-      <div className="sidebar-bottom"><div className="plan-card"><div className="plan-icon"><Sparkles size={15}/></div><div><strong>Restaurant workspace</strong><span>Manage your daily operations</span></div><button aria-label="Plan details"><ChevronRight size={15}/></button></div><button className="profile-row"><div className="profile-avatar">{profileName.slice(0,2).toUpperCase()}</div><div className="profile-copy"><strong>{profileName}</strong><span>{restaurant?.role ?? "Workspace member"}</span></div><MoreHorizontal size={18}/></button></div>
+      <div className="sidebar-bottom"><div className="plan-card"><div className="plan-icon"><Sparkles size={15}/></div><div><strong>Restaurant workspace</strong><span>Manage your daily operations</span></div><span className="plan-card-status">LIVE</span></div><div className="profile-row"><div className="profile-avatar">{profileName.slice(0,2).toUpperCase()}</div><div className="profile-copy"><strong>{profileName}</strong><span>{restaurant?.role ?? "Workspace member"}</span></div></div></div>
     </aside>
     {mobileOpen&&<button className="mobile-scrim" onClick={()=>setMobileOpen(false)} aria-label="Close navigation"/>}
     <section className="main-area">
-      <header className="topbar"><div className="topbar-left"><button className="icon-btn mobile-menu" onClick={()=>setMobileOpen(true)} aria-label="Open menu"><Menu size={19}/></button><div className="breadcrumb">Workspace <ChevronRight size={14}/> <strong>{active}</strong></div></div><div className="topbar-actions"><div className="search-box"><Search size={16}/><span>Search anything...</span><kbd>⌘ K</kbd></div><button className="icon-btn notification-btn" onClick={()=>setNotice(!notice)} aria-label="Notifications"><Bell size={18}/><i/></button><div className="top-divider"/><button className="top-avatar" title="Sign out" onClick={async()=>{const supabase=getSupabaseBrowserClient();await supabase?.auth.signOut();router.replace("/login");}}>{profileName.slice(0,2).toUpperCase()}</button></div></header>
+      <header className="topbar"><div className="topbar-left"><button className="icon-btn mobile-menu" onClick={()=>setMobileOpen(true)} aria-label="Open menu"><Menu size={19}/></button><div className="breadcrumb">Workspace <ChevronRight size={14}/> <strong>{active}</strong></div></div><div className="topbar-actions"><button className="search-box" type="button" onClick={()=>setSearchOpen(true)} aria-label="Search workspace (Control or Command K)"><Search size={16}/><span>Search anything...</span><kbd>⌘ K</kbd></button><button className="icon-btn notification-btn" onClick={()=>setNotice(!notice)} aria-label="Notifications"><Bell size={18}/><i/></button><div className="top-divider"/><button className="top-avatar" title="Sign out" onClick={async()=>{const supabase=getSupabaseBrowserClient();await supabase?.auth.signOut();router.replace("/login");}}>{profileName.slice(0,2).toUpperCase()}</button></div></header>
       {notice&&<div className="notice-pop"><strong>You’re all caught up</strong><span>New order alerts will appear here.</span></div>}
+      {searchOpen&&<div className="workspace-search-backdrop" onMouseDown={event=>{if(event.target===event.currentTarget)setSearchOpen(false)}} role="presentation">
+        <section className="workspace-search-dialog" role="dialog" aria-modal="true" aria-label="Search workspace">
+          <div className="workspace-search-input"><Search size={18}/><input autoFocus value={searchQuery} onChange={event=>setSearchQuery(event.target.value)} onKeyDown={event=>{if(event.key==="Enter"&&filteredQuickLinks[0]){router.push(filteredQuickLinks[0].path);setSearchOpen(false);setSearchQuery("");}}} placeholder="Search orders, menu, tables, reports…" /><kbd>ESC</kbd><button type="button" onClick={()=>setSearchOpen(false)} aria-label="Close search"><X size={17}/></button></div>
+          <p className="workspace-search-label">QUICK NAVIGATION</p>
+          <div className="workspace-search-results">{filteredQuickLinks.map(item=><button type="button" key={item.path} onClick={()=>{router.push(item.path);setSearchOpen(false);setSearchQuery("");}}><span><strong>{item.label}</strong><small>{item.hint}</small></span><ChevronRight size={16}/></button>)}
+          {filteredQuickLinks.length===0&&<p className="workspace-search-empty">No matching workspace pages found.</p>}</div>
+          <footer><span><kbd>↵</kbd> Open first result</span><span><kbd>⌘ K</kbd> Toggle search</span></footer>
+        </section>
+      </div>}
       <div className="content-wrap"><div className="page-heading"><div><div className="eyebrow"><span className="live-dot"/> LIVE WORKSPACE <span className="eyebrow-sep">/</span> {greeting}</div><h1>Good evening<span>,</span> let’s grow.</h1><p>{restaurant ? `Here’s what’s happening at ${restaurant.name} today.` : "Your restaurant workspace overview."}</p></div><div className="heading-actions"><label className="dashboard-branch-filter">Branch<select value={branchFilter} onChange={event=>setBranchFilter(event.target.value)}><option value="all">All branches</option>{branches.map(branch=><option key={branch.id} value={branch.id}>{branch.name}</option>)}<option value="unassigned">Unassigned</option></select></label><button className="secondary-btn" onClick={exportDailyReport} disabled={dashboardLoading||todayReportRows.length===0}><Download size={15}/> Export report</button><button className="primary-btn" onClick={()=>router.push("/tables")}><Plus size={17}/> Manage QR tables</button></div></div>
       <div className="hero-strip"><div className="hero-copy"><div className="hero-kicker"><Sparkles size={13}/> YOUR DAILY BRIEFING</div><h2>Your workspace, <em>in sync.</em></h2><p>{dashboardLoading ? "Syncing your restaurant data…" : `${todayOrders} orders recorded today. Figures below are loaded from your workspace database.`}</p></div><div className="hero-stats"><div><span>Service health</span><strong><i className="health-dot"/> {dashboardLoading ? "Syncing" : dashboardError ? "Needs attention" : "Connected"}</strong></div><div><span>Avg. prep time</span><strong>{averagePrepMinutes===null?"—":averagePrepMinutes} <small>min</small></strong></div><div><span>Guest satisfaction</span><strong>{guestRating===null?"—":guestRating.toFixed(1)+" / 5"} <small>{guestFeedbackCount?`${guestFeedbackCount} reviews`:"no reviews"}</small></strong></div></div><div className="hero-orb orb-one"/><div className="hero-orb orb-two"/></div>
       <div className="section-row"><div><h3>Today at a glance</h3><p>Your restaurant’s key performance indicators</p></div><div className="date-select"><CalendarDays size={15}/>Today · restaurant local time</div></div>
