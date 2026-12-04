@@ -2,7 +2,7 @@
 
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Check, ChefHat, CirclePlus, LoaderCircle, Plus, Search, SlidersHorizontal, Utensils, X } from "lucide-react";
+import { ArrowLeft, Check, ChefHat, CirclePlus, LoaderCircle, Pencil, Plus, Search, SlidersHorizontal, Utensils, X } from "lucide-react";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import type { Tables } from "@/types/database";
 
@@ -33,12 +33,14 @@ export default function MenuManagementPage() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const [modal, setModal] = useState<"item" | "category" | null>(null);
+  const [modal, setModal] = useState<"item" | "category" | "edit" | null>(null);
   const [itemName, setItemName] = useState("");
   const [itemDescription, setItemDescription] = useState("");
   const [itemPrice, setItemPrice] = useState("");
   const [itemCategory, setItemCategory] = useState("");
   const [categoryName, setCategoryName] = useState("");
+  const [editingItem, setEditingItem] = useState<MenuItem | null>(null);
+  const [prepMinutes, setPrepMinutes] = useState("10");
 
   const loadMenu = useCallback(async () => {
     const supabase = getSupabaseBrowserClient();
@@ -163,24 +165,38 @@ export default function MenuManagementPage() {
     setNotice("Recipe and ingredient quantities saved.");
   }
 
+  function openEdit(item: MenuItem) {
+    setEditingItem(item);
+    setItemName(item.name);
+    setItemDescription(item.description ?? "");
+    setItemPrice((item.base_price_paise / 100).toFixed(2));
+    setItemCategory(item.category_id);
+    setPrepMinutes(String(item.prep_minutes ?? 10));
+    setModal("edit");
+    setNotice("");
+  }
+
   async function createItem(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const supabase = getSupabaseBrowserClient();
     if (!supabase || !restaurant) return;
-    if (!itemCategory) { setNotice("Create a category before adding a menu item."); return; }
+    const price = Number(itemPrice);
+    const prep = Number(prepMinutes);
+    if (!itemCategory) { setNotice("Choose a category before saving the menu item."); return; }
+    if (!Number.isFinite(price) || price < 0 || price > 1000000 || !Number.isInteger(prep) || prep < 0 || prep > 1440) {
+      setNotice("Enter a valid price and preparation time."); return;
+    }
     setSaving(true); setNotice("");
-    const { error: insertError } = await supabase.from("menu_items").insert({
-      restaurant_id: restaurant.restaurant_id,
-      category_id: itemCategory,
-      name: itemName.trim(),
-      description: itemDescription.trim(),
-      base_price_paise: Math.round(Number(itemPrice) * 100),
-      available: true,
-    });
+    const payload = { category_id:itemCategory, name:itemName.trim(), description:itemDescription.trim(), base_price_paise:Math.round(price*100), prep_minutes:prep };
+    const result = editingItem
+      ? await supabase.from("menu_items").update(payload).eq("id",editingItem.id).eq("restaurant_id",restaurant.restaurant_id).select("id").maybeSingle()
+      : await supabase.from("menu_items").insert({...payload,restaurant_id:restaurant.restaurant_id,available:true}).select("id").single();
     setSaving(false);
-    if (insertError) { setNotice(insertError.message); return; }
-    setItemName(""); setItemDescription(""); setItemPrice(""); setModal(null);
-    setNotice("Menu item added.");
+    if (result.error) { setNotice(result.error.message); return; }
+    if (!result.data) { setNotice("This account cannot edit that menu item."); return; }
+    const wasEditing = Boolean(editingItem);
+    setItemName(""); setItemDescription(""); setItemPrice(""); setEditingItem(null); setPrepMinutes("10"); setModal(null);
+    setNotice(wasEditing ? "Menu item updated." : "Menu item added.");
     await loadMenu();
   }
 
@@ -232,6 +248,7 @@ export default function MenuManagementPage() {
               <div className="menu-item-art">{item.image_url ? <img src={item.image_url} alt="" /> : <Utensils size={22}/>}</div>
               <div className="menu-item-copy"><div className="menu-item-category">{category?.name ?? "Uncategorised"} {item.featured && <span>FEATURED</span>}</div><h3>{item.name}</h3><p>{item.description || "No description added yet."}</p><div className="menu-item-meta"><span>{item.prep_minutes} min prep</span><span>·</span><span>{item.available ? "Visible on menu" : "Hidden from guests"}</span></div></div>
               <div className="menu-item-price">{inr(item.base_price_paise)}</div>
+              <button type="button" className="menu-edit-button" onClick={() => openEdit(item)} aria-label={`Edit ${item.name}`}><Pencil size={13}/> Edit</button>
               <button type="button" className="menu-recipe-button" onClick={() => openRecipe(item)}><ChefHat size={13}/> Recipe {recipes.some(row => row.menu_item_id === item.id) ? `· ${inr(recipeCost(item.id))} cost` : ""}</button>
               <select className="menu-station-select" aria-label={`Kitchen station for ${item.name}`} value={item.station_id ?? ""} onChange={event => void assignStation(item,event.target.value)}><option value="">No station</option>{stations.map(station=><option key={station.id} value={station.id}>{station.name}</option>)}</select>
               <button className={item.available ? "availability-toggle on" : "availability-toggle"} onClick={() => void toggleAvailability(item)} aria-label={item.available ? "Mark unavailable" : "Mark available"}><span/>{item.available ? "Available" : "Unavailable"}</button>
@@ -263,17 +280,17 @@ export default function MenuManagementPage() {
     </section></div>}
     {modal && <div className="menu-modal-backdrop" onClick={() => setModal(null)}><section className="menu-modal" onClick={event => event.stopPropagation()}>
       <button className="menu-modal-close" onClick={() => setModal(null)} aria-label="Close"><X size={18}/></button>
-      <div className="menu-modal-eyebrow">{modal === "item" ? "ADD TO YOUR MENU" : "ORGANISE YOUR MENU"}</div>
-      <h2>{modal === "item" ? "Create a menu item" : "Create a category"}</h2>
-      <p>{modal === "item" ? "Add the details guests will see on your digital menu." : "Group related dishes so guests can browse easily."}</p>
-      <form onSubmit={modal === "item" ? createItem : createCategory}>
-        {modal === "item" ? <>
+      <div className="menu-modal-eyebrow">{modal === "category" ? "ORGANISE YOUR MENU" : editingItem ? "UPDATE YOUR MENU" : "ADD TO YOUR MENU"}</div>
+      <h2>{modal === "category" ? "Create a category" : editingItem ? "Edit menu item" : "Create a menu item"}</h2>
+      <p>{modal === "category" ? "Group related dishes so guests can browse easily." : "Keep the guest-facing description, price and prep time up to date."}</p>
+      <form onSubmit={modal === "category" ? createCategory : createItem}>
+        {modal !== "category" ? <>
           <label>Item name<input required maxLength={100} value={itemName} onChange={event => setItemName(event.target.value)} placeholder="e.g. Paneer Tikka"/></label>
           <label>Description<textarea maxLength={500} value={itemDescription} onChange={event => setItemDescription(event.target.value)} placeholder="A short description of the dish"/></label>
-          <div className="menu-form-grid"><label>Price (₹)<input required type="number" min="1" step="1" value={itemPrice} onChange={event => setItemPrice(event.target.value)} placeholder="249"/></label><label>Category<select required value={itemCategory} onChange={event => setItemCategory(event.target.value)}><option value="">Choose category</option>{categories.map(category => <option key={category.id} value={category.id}>{category.name}</option>)}</select></label></div>
+          <div className="menu-form-grid"><label>Price (₹)<input required type="number" min="0" step="0.01" value={itemPrice} onChange={event => setItemPrice(event.target.value)} placeholder="249"/></label><label>Category<select required value={itemCategory} onChange={event => setItemCategory(event.target.value)}><option value="">Choose category</option>{categories.map(category => <option key={category.id} value={category.id}>{category.name}</option>)}</select></label><label>Prep time (minutes)<input required type="number" min="0" max="1440" step="1" value={prepMinutes} onChange={event => setPrepMinutes(event.target.value)}/></label></div>
         </> : <label>Category name<input required maxLength={80} value={categoryName} onChange={event => setCategoryName(event.target.value)} placeholder="e.g. Starters"/></label>}
         {notice && <div className="menu-notice">{notice}</div>}
-        <button className="menu-primary menu-form-submit" disabled={saving}>{saving ? "Saving…" : modal === "item" ? "Save menu item" : "Create category"} <Check size={16}/></button>
+        <button className="menu-primary menu-form-submit" disabled={saving}>{saving ? "Saving…" : modal === "category" ? "Create category" : editingItem ? "Save changes" : "Save menu item"} <Check size={16}/></button>
       </form>
     </section></div>}
   </main>;
