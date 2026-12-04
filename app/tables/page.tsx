@@ -2,7 +2,7 @@
 
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Armchair, Check, CirclePlus, Clock3, LoaderCircle, MapPin, Plus, RefreshCw, Users, Utensils, Copy, ExternalLink } from "lucide-react";
+import { ArrowLeft, Armchair, Check, CirclePlus, Clock3, LoaderCircle, MapPin, Plus, RefreshCw, Users, Utensils, Copy, ExternalLink, QrCode } from "lucide-react";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { QRCodeSVG } from "qrcode.react";
 import type { Tables } from "@/types/database";
