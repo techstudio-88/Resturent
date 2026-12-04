@@ -411,3 +411,6 @@
 
 /* Order history pagination */
 .orders-load-more{display:flex;justify-content:center;padding:18px 8px 4px}.orders-load-more button{min-width:190px;justify-content:center}.orders-load-more button:disabled{opacity:.55;cursor:wait}
+
+/* Kitchen queue search and priority filters */
+.kds-queue-tools{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap}.kds-search{display:flex;align-items:center;gap:7px;min-width:190px;border:1px solid #e9dfe3;border-radius:9px;background:#fff;padding:8px 10px;color:#8b7780}.kds-search input{width:100%;min-width:0;border:0;outline:0;background:transparent;color:#3d2a34;font:500 10px 'DM Sans'}.kds-priority-filter{border:1px solid #eadfe3;border-radius:8px;background:#fff;color:#8a5261;padding:8px 10px;font-size:9px;font-weight:800;white-space:nowrap}.kds-priority-filter.active{background:#fff0e7;border-color:#e7b68f;color:#9a4d22}@media(max-width:700px){.kds-queue-tools{justify-content:flex-start;width:100%}.kds-search{flex:1;min-width:150px}.kds-tabs{width:100%;overflow:auto}}
