@@ -154,7 +154,11 @@ export default function DashboardPage() {
       setActiveQueueRows((queueRows??[]).filter(row=>branchFilter==="all"||(branchFilter==="unassigned"?!row.branch_id:row.branch_id===branchFilter)).map(row=>({status:row.status,created_at:row.created_at,payment_status:row.payment_status,total_paise:Number(row.total_paise||0)})));
       const {data:feedbackRows}=await supabase.from("customer_feedback").select("rating,order_id").eq("restaurant_id",selected.restaurant_id).gte("created_at",start).lt("created_at",end);
       if(cancelled)return;
-      const scopedFeedback=(feedbackRows??[]).filter(row=>branchFilter==="all"||(!!row.order_id&&allOrders.some(order=>order.id===row.order_id)));
+      const feedbackOrderIds=[...new Set((feedbackRows??[]).map(row=>row.order_id).filter((id):id is string=>Boolean(id)))];
+      const {data:feedbackOrders}=branchFilter==="all"||feedbackOrderIds.length===0?{data:[]} : await supabase.from("orders").select("id,branch_id").eq("restaurant_id",selected.restaurant_id).in("id",feedbackOrderIds);
+      if(cancelled)return;
+      const feedbackBranchByOrder=new Map((feedbackOrders??[]).map(order=>[order.id,order.branch_id]));
+      const scopedFeedback=(feedbackRows??[]).filter(row=>branchFilter==="all"||(!!row.order_id&&(branchFilter==="unassigned"?feedbackBranchByOrder.get(row.order_id)===null:feedbackBranchByOrder.get(row.order_id)===branchFilter)));
       setGuestFeedbackCount(scopedFeedback.length);
       setGuestRating(scopedFeedback.length?scopedFeedback.reduce((sum,row)=>sum+Number(row.rating||0),0)/scopedFeedback.length:null);
       setAveragePrepMinutes(null);
