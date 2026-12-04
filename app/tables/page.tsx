@@ -2,7 +2,7 @@
 
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Armchair, Check, CirclePlus, Clock3, LoaderCircle, MapPin, Plus, RefreshCw, Users, Utensils, Copy, ExternalLink, QrCode, Pencil, X } from "lucide-react";
+import { ArrowLeft, Armchair, Check, CirclePlus, Clock3, LoaderCircle, MapPin, Plus, RefreshCw, Search, Users, Utensils, Copy, ExternalLink, QrCode, Pencil, X } from "lucide-react";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { QRCodeSVG } from "qrcode.react";
 import type { Tables } from "@/types/database";
@@ -35,16 +35,17 @@ export default function TablesPage() {
   const [tableLabel, setTableLabel] = useState("");
   const [seats, setSeats] = useState("4");
   const [filter, setFilter] = useState("all");
+  const [tableSearch, setTableSearch] = useState("");
   const [copiedTable, setCopiedTable] = useState("");
   const [qrTable, setQrTable] = useState<DiningTable | null>(null);
   const [showQrSheet, setShowQrSheet] = useState(false);
   const [realtimeStatus, setRealtimeStatus] = useState<"connecting" | "live" | "offline">("connecting");
 
   const canManage = ["owner", "manager"].includes(restaurant?.role ?? "");
-  const loadFloor = useCallback(async () => {
+  const loadFloor = useCallback(async (silent = false) => {
     const supabase = getSupabaseBrowserClient();
     if (!supabase) { router.replace("/login"); return; }
-    setLoading(true); setError("");
+    if (!silent) setLoading(true); setError("");
     const { data: context, error: contextError } = await supabase.rpc("get_my_tapmenu_context");
     if (contextError) { setError(contextError.message); setLoading(false); return; }
     const ctx = (context ?? {}) as { disabled?: boolean; memberships?: Membership[] };
@@ -89,7 +90,7 @@ export default function TablesPage() {
     let refreshTimer: ReturnType<typeof setTimeout> | undefined;
     const scheduleRefresh = () => {
       if (refreshTimer) clearTimeout(refreshTimer);
-      refreshTimer = setTimeout(() => { void loadFloor(); }, 180);
+      refreshTimer = setTimeout(() => { void loadFloor(true); }, 180);
     };
     const channel = supabase.channel(`floor-live-${restaurantId}`)
       .on("postgres_changes", { event: "*", schema: "public", table: "orders", filter: `restaurant_id=eq.${restaurantId}` }, scheduleRefresh)
@@ -107,8 +108,9 @@ export default function TablesPage() {
   const occupiedIds = useMemo(() => new Set(activeOrders.map(order => order.table_id).filter(Boolean)), [activeOrders]);
   const visibleTables = useMemo(() => tables.filter(table =>
     (branchId === "" || table.branch_id === branchId) &&
-    (filter === "all" || (filter === "occupied" ? occupiedIds.has(table.id) : !occupiedIds.has(table.id)))
-  ), [tables, branchId, filter]);
+    (filter === "all" || (filter === "occupied" ? table.active && occupiedIds.has(table.id) : filter === "available" ? table.active && !occupiedIds.has(table.id) : !table.active)) &&
+    ((table.code+" "+(table.label??"")).toLowerCase().includes(tableSearch.trim().toLowerCase()))
+  ), [tables, branchId, filter, tableSearch, occupiedIds]);
   const branchTables = tables.filter(table => branchId === "" || table.branch_id === branchId);
   const occupiedCount = branchTables.filter(table => occupiedIds.has(table.id)).length;
   const totalSeats = branchTables.filter(table => table.active).reduce((sum, table) => sum + table.seats, 0);
@@ -201,7 +203,7 @@ export default function TablesPage() {
         {branches.length>0 && <div className="floor-branch-tabs">{branches.map(branch=><button key={branch.id} className={branchId===branch.id?"selected":""} onClick={()=>setBranchId(branch.id)}><MapPin size={14}/>{branch.name}</button>)}{canManage && branches.find(branch=>branch.id===branchId) && <button type="button" onClick={()=>{const branch=branches.find(row=>row.id===branchId)!;setEditingBranch(branch);setBranchName(branch.name);setBranchAddress(branch.address);setBranchPhone(branch.phone);setShowBranchForm(true);}}><Pencil size={13}/> Edit selected branch</button>}</div>}
         {showTableForm && branches.length>0 && <form className="floor-form table-form" onSubmit={createTable}><label>{editingTable?"Edit table code":"Table code"}<input required value={tableCode} onChange={e=>setTableCode(e.target.value)} placeholder="e.g. T01" maxLength={16} autoCapitalize="characters"/></label><label>Display name<input value={tableLabel} onChange={e=>setTableLabel(e.target.value)} placeholder="Window seat"/></label><label>Seats<input type="number" min="1" max="30" value={seats} onChange={e=>setSeats(e.target.value)}/></label><button disabled={saving}>{saving ? "Saving…" : editingTable ? "Save table" : "Add dining table"}</button>{editingTable && <button type="button" className="floor-secondary" onClick={()=>{setEditingTable(null);setShowTableForm(false);setTableCode("");setTableLabel("");setSeats("4");}}><X size={14}/> Cancel</button>}</form>}
         {branches.length===0 && !loading ? <div className="floor-empty"><div><MapPin size={25}/></div><strong>Start with your first branch</strong><span>Your tables need a branch to belong to. Create your restaurant’s first location to set up the floor.</span>{canManage ? <button onClick={()=>setShowBranchForm(true)}><Plus size={15}/> Create first branch</button> : <small>Ask an owner or manager to create the first branch.</small>}</div> :
-        <><div className="floor-toolbar"><div className="floor-filters">{[["all","All tables"],["occupied","Occupied"],["available","Available"]].map(([value,label])=><button key={value} className={filter===value?"active":""} onClick={()=>setFilter(value)}>{label}</button>)}</div><span>{visibleTables.length} tables</span></div>
+        <><div className="floor-toolbar"><div className="floor-filters">{[["all","All tables"],["occupied","Occupied"],["available","Available"],["paused","Paused"]].map(([value,label])=><button key={value} className={filter===value?"active":""} onClick={()=>setFilter(value)}>{label}</button>)}</div><label className="floor-table-search"><Search size={14}/><input value={tableSearch} onChange={e=>setTableSearch(e.target.value)} placeholder="Search table code or name…"/></label><span>{visibleTables.length} tables</span></div>
         {loading ? <div className="floor-loading"><LoaderCircle size={20}/> Loading floor plan…</div> : visibleTables.length===0 ? <div className="floor-empty compact"><div><Armchair size={24}/></div><strong>No tables in this view</strong><span>Add a table to begin managing this floor.</span>{canManage && <button onClick={()=>setShowTableForm(true)}><Plus size={15}/> Add first table</button>}</div> :
         <div className="floor-table-grid">{visibleTables.map(table=>{const occupied=occupiedIds.has(table.id);const order=activeOrders.find(row=>row.table_id===table.id);return <article key={table.id} className={`floor-table-card ${occupied?"occupied":""} ${!table.active?"paused":""}`}><div className="floor-table-top"><span className="floor-table-icon"><Armchair size={19}/></span><span className={`floor-state ${!table.active?"paused":occupied?"busy":"free"}`}>{!table.active?"Paused":occupied?"Occupied":"Available"}</span></div><h3>{table.label || `Table ${table.code}`}</h3><div className="floor-table-code">TABLE {table.code}</div><div className="floor-table-meta"><span><Users size={14}/>{table.seats} seats</span>{order ? <span><Clock3 size={13}/>Order #{order.order_no}</span> : <span><Check size={13}/>{table.active?"Ready":"Offline"}</span>}</div><button className="floor-toggle" disabled={saving || occupied} onClick={()=>{setEditingTable(table);setTableCode(table.code);setTableLabel(table.label);setSeats(String(table.seats));setShowTableForm(true);}}><Pencil size={13}/> Edit table</button><button className="floor-toggle" disabled={!restaurant?.slug} onClick={()=>setQrTable(table)}><QrCode size={13}/> Show / print QR</button><a className="floor-toggle" href={restaurant?.slug?"/order/"+restaurant.slug+"?table="+encodeURIComponent(table.code):undefined} target="_blank" rel="noreferrer" style={{display:"inline-flex",alignItems:"center",justifyContent:"center",gap:6,textDecoration:"none"}}><ExternalLink size={13}/> Open guest menu</a><button className="floor-toggle" disabled={!restaurant?.slug} onClick={()=>{const link=window.location.origin+"/order/"+restaurant?.slug+"?table="+encodeURIComponent(table.code);void navigator.clipboard.writeText(link).then(()=>{setCopiedTable(table.id);setNotice("Guest menu link copied for "+table.label+".");}).catch(()=>setError("Could not copy the link on this device."));}}><Copy size={13}/> {copiedTable===table.id?"Copied":"Copy menu link"}</button>{canManage && <button className="floor-toggle" disabled={saving || occupied} onClick={()=>void toggleTable(table)}>{table.active?"Pause table":"Activate table"}</button>}</article>})}</div>}</>}
       </section>
