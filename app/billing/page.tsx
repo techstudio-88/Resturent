@@ -54,6 +54,12 @@ export default function BillingPage(){
   setBusy(false);if(e2){if(uploadedProofPath)await s.storage.from("tapmenu-payment-proofs").remove([uploadedProofPath]);setError(e2.message);return;}setNotice("Payment details submitted. Your subscription will activate only after TapMenu verifies your payment.");setSelectedPlan(null);setUtr("");setProofUrl("");setProofFile(null);setCustomerNote("");await load();
  }
  const isActive=Boolean(subscription&&(subscription.status==="active"||subscription.status==="trialing")&&(!subscription.current_period_end||new Date(subscription.current_period_end)>new Date()));
+ const recentPending=payments.filter(p=>p.status==="pending");
+ const recentApproved=payments.filter(p=>p.status==="approved");
+ const recentRejected=payments.filter(p=>p.status==="rejected");
+ const pendingAmount=recentPending.reduce((sum,p)=>sum+(p.amount_paise||0),0);
+ const daysRemaining=subscription?.current_period_end?Math.ceil((new Date(subscription.current_period_end).getTime()-Date.now())/86400000):null;
+
  const whatsapp=settings?.whatsapp_number?.replace(/[^0-9]/g,"")??"";
  if(loading)return <main className="auth-loading"><div className="auth-loading-mark">t.</div><span>Loading subscription…</span></main>;
  return <main className="saas-page"><header className="saas-topbar"><button onClick={()=>router.push("/")} style={{background:"transparent",border:0,color:"#f2e6e9",display:"flex",alignItems:"center",gap:8,fontSize:11}}><ArrowLeft size={15}/> Workspace</button><div className="saas-brand">tapmenu<span className="period">.</span></div><button onClick={()=>void load()} style={{background:"transparent",border:0,color:"#f2e6e9"}}><RefreshCw size={15}/></button></header>
@@ -64,6 +70,13 @@ export default function BillingPage(){
  {!isActive&&<div className="saas-alert error" style={{marginTop:15}}>Your subscription is inactive or expired. New guest orders may be blocked until access is renewed.</div>}
  {subscription?.status==="trialing"&&<div className="saas-alert success" style={{marginTop:15}}><Clock3 size={14} style={{verticalAlign:"-3px",marginRight:6}}/>You are on a 14-day evaluation period. Request a paid plan before your trial ends.</div>}
  </section>
+ <section aria-label="Billing overview" style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(145px,1fr))",gap:10,marginTop:14}}>
+  <article className="platform-panel" style={{padding:15}}><span className="saas-eyebrow">PLAN VALIDITY</span><div style={{font:"800 20px Manrope",marginTop:8}}>{daysRemaining===null?"—":daysRemaining<0?"Expired":daysRemaining+" days"}</div><small style={{color:"#95898e",fontSize:10}}>{subscription?.current_period_end?daysRemaining!==null&&daysRemaining<0?"Renewal required":"Until "+date(subscription.current_period_end):"No end date set"}</small></article>
+  <article className="platform-panel" style={{padding:15}}><span className="saas-eyebrow">PENDING REVIEW</span><div style={{font:"800 20px Manrope",marginTop:8}}>{recentPending.length}</div><small style={{color:"#95898e",fontSize:10}}>{money(pendingAmount)} awaiting verification</small></article>
+  <article className="platform-panel" style={{padding:15}}><span className="saas-eyebrow">APPROVED · RECENT 10</span><div style={{font:"800 20px Manrope",marginTop:8}}>{recentApproved.length}</div><small style={{color:"#95898e",fontSize:10}}>Verified submissions</small></article>
+  <article className="platform-panel" style={{padding:15}}><span className="saas-eyebrow">NEEDS ATTENTION</span><div style={{font:"800 20px Manrope",marginTop:8}}>{recentRejected.length}</div><small style={{color:"#95898e",fontSize:10}}>Rejected in recent submissions</small></article>
+ </section>
+ {recentPending.length>0&&<div className="saas-alert" style={{marginTop:12,border:"1px solid #ead9b6",background:"#fffaf0",color:"#8a6425"}}><Clock3 size={14} style={{verticalAlign:"-3px",marginRight:6}}/>{recentPending.length} payment submission(s) are awaiting manual verification. Your current plan will remain unchanged until an administrator approves a submission.</div>}
  <section className="platform-panel" style={{marginTop:16}}><div className="platform-panel-head"><div><h2><Wallet size={16} style={{verticalAlign:"-3px",marginRight:7}}/>Pay by QR / UPI</h2><p>Scan the TapMenu QR and send payment confirmation</p></div><span className="saas-pill">Manual verification</span></div>
  <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(180px,1fr))",gap:20,alignItems:"center"}}>
   <div style={{background:"#fbf8f7",border:"1px dashed #e7dce0",borderRadius:13,minHeight:180,display:"grid",placeItems:"center",padding:12}}>{settings?.qr_image_url?<img src={settings.qr_image_url} alt="TapMenu payment QR code" style={{width:"100%",maxWidth:230,aspectRatio:"1",objectFit:"contain",borderRadius:8}}/>:<div style={{textAlign:"center",color:"#998b91",fontSize:10}}><CreditCard size={28}/><p>Payment QR will appear here once configured by TapMenu.</p></div>}</div>
