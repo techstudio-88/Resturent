@@ -317,9 +317,6 @@ export default function OrdersPage() {
   const pendingPaymentOrders=branchOrders.filter(order=>order.payment_status!=="paid"&&!["cancelled","rejected"].includes(order.status));
   const pendingPaymentValue=pendingPaymentOrders.reduce((sum,order)=>sum+order.total_paise,0);
   const pendingPaymentByMethod=Object.entries(pendingPaymentOrders.reduce((map,order)=>{const method=(order.payment_method||"Not recorded").replaceAll("_"," ");map[method]=(map[method]||0)+order.total_paise;return map;},{} as Record<string,number>)).sort((a,b)=>b[1]-a[1]);
-  function exportPendingPayments(){const safe=(value:string|number)=>{const raw=String(value).replace(/[\r
-]+/g," ");const protectedValue=/^[=+@\-]/.test(raw)?"'"+raw:raw;return '"'+protectedValue.replace(/"/g,'""')+'"';};const rows=[["Order #","Branch","Table","Order status","Payment method","Outstanding INR","Created at"],...pendingPaymentOrders.map(order=>[order.order_no,order.branch_id?(branches.find(branch=>branch.id===order.branch_id)?.name||"Other branch"):"Unassigned",order.table_code||"Takeaway",order.status,order.payment_method||"Not recorded",(order.total_paise/100).toFixed(2),new Date(order.created_at).toISOString()])];const csv=rows.map(row=>row.map(safe).join(",")).join("\r
-");const url=URL.createObjectURL(new Blob(["\uFEFF",csv],{type:"text/csv;charset=utf-8"}));const link=document.createElement("a");link.href=url;link.download="tapmenu-pending-payments-"+new Date().toISOString().slice(0,10)+".csv";link.click();window.setTimeout(()=>URL.revokeObjectURL(url),1000);}
   const overdueCount=branchOrders.filter(order=>!["completed","cancelled","rejected"].includes(order.status)&&Date.parse(order.created_at)<=clockNow-20*60*1000).length;
   const selectedOrder = orders.find(order => order.id === selectedOrderId) ?? null;
   const selectedOrderItems = selectedOrder ? items.filter(item => item.order_id === selectedOrder.id) : [];
