@@ -1,7 +1,7 @@
 "use client";
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Activity, ArrowDownToLine, Building2, Check, ChevronRight, CircleDollarSign, CreditCard, LoaderCircle, LogOut, Plus, RefreshCw, ShieldCheck, Store, Users, X, MessageCircle, QrCode } from "lucide-react";
+import { Activity, ArrowDownToLine, Building2, Check, CreditCard, LoaderCircle, LogOut, Plus, RefreshCw, ShieldCheck, Store, Users, X, MessageCircle, QrCode } from "lucide-react";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { PortalMobileNav } from "@/components/portal-navigation";
 
