@@ -11,7 +11,8 @@ import { PortalMobileNav } from "@/components/portal-navigation";
 type Membership = { restaurant_id: string; name: string; role: string; slug?: string };
 type Branch = Tables<"branches">;
 type DiningTable = Tables<"tables">;
-type ActiveOrder = { table_id: string | null; status: string; created_at: string; order_no: number };\ntype NfcCard = Tables<"nfc_cards">;
+type ActiveOrder = { table_id: string | null; status: string; created_at: string; order_no: number };
+type NfcCard = Tables<"nfc_cards">;
 const terminal = ["completed", "cancelled", "rejected"];
 
 export default function TablesPage() {
@@ -19,7 +20,8 @@ export default function TablesPage() {
   const [restaurant, setRestaurant] = useState<Membership | null>(null);
   const [branches, setBranches] = useState<Branch[]>([]);
   const [tables, setTables] = useState<DiningTable[]>([]);
-  const [orders, setOrders] = useState<ActiveOrder[]>([]);\n  const [nfcCards, setNfcCards] = useState<NfcCard[]>([]);
+  const [orders, setOrders] = useState<ActiveOrder[]>([]);
+  const [nfcCards, setNfcCards] = useState<NfcCard[]>([]);
   const [branchId, setBranchId] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -43,7 +45,8 @@ export default function TablesPage() {
   const [showQrSheet, setShowQrSheet] = useState(false);
   const [realtimeStatus, setRealtimeStatus] = useState<"connecting" | "live" | "offline">("connecting");
 
-  const canManage = ["owner", "manager"].includes(restaurant?.role ?? "");\n  function guestTableUrl(table: DiningTable) { const token = nfcCards.find(card => card.table_id === table.id)?.token; return "/order/" + restaurant?.slug + "?table=" + encodeURIComponent(table.code) + (token ? "&card=" + encodeURIComponent(token) : ""); }
+  const canManage = ["owner", "manager"].includes(restaurant?.role ?? "");
+  function guestTableUrl(table: DiningTable) { const token = nfcCards.find(card => card.table_id === table.id)?.token; return "/order/" + restaurant?.slug + "?table=" + encodeURIComponent(table.code) + (token ? "&card=" + encodeURIComponent(token) : ""); }
   const loadFloor = useCallback(async (silent = false) => {
     const supabase = getSupabaseBrowserClient();
     if (!supabase) { router.replace("/login"); return; }
@@ -58,13 +61,23 @@ export default function TablesPage() {
     const [branchResult, tableResult, orderResult, cardResult] = await Promise.all([
       supabase.from("branches").select("*").eq("restaurant_id", current.restaurant_id).eq("active", true).order("created_at"),
       supabase.from("tables").select("*").eq("restaurant_id", current.restaurant_id).order("code"),
-      supabase.from("orders").select("table_id,status,created_at,order_no").eq("restaurant_id", current.restaurant_id).not("table_id", "is", null).order("created_at", { ascending: false }).limit(250),\n      supabase.from("nfc_cards").select("*").eq("restaurant_id", current.restaurant_id).eq("active", true),
+      supabase.from("orders").select("table_id,status,created_at,order_no").eq("restaurant_id", current.restaurant_id).not("table_id", "is", null).order("created_at", { ascending: false }).limit(250),
+      supabase.from("nfc_cards").select("*").eq("restaurant_id", current.restaurant_id).eq("active", true),
     ]);
     if (branchResult.error || tableResult.error || orderResult.error || cardResult.error) {
       setError(branchResult.error?.message || tableResult.error?.message || orderResult.error?.message || cardResult.error?.message || "Unable to load floor data.");
       setLoading(false); return;
     }
-    const branchRows = (branchResult.data ?? []) as Branch[];\n    const tableRows = (tableResult.data ?? []) as DiningTable[];\n    let cardRows = (cardResult.data ?? []) as NfcCard[];\n    const missingCards = tableRows.filter(table => table.active && !cardRows.some(card => card.table_id === table.id));\n    if (missingCards.length && ["owner", "manager"].includes(current.role)) {\n      const { data: createdCards, error: cardCreateError } = await supabase.from("nfc_cards").insert(missingCards.map(table => ({ restaurant_id: current.restaurant_id, table_id: table.id, label: table.label || "Table " + table.code, token: crypto.randomUUID(), active: true }))).select("*");\n      if (cardCreateError) setNotice("Guest service QR tokens could not be provisioned: " + cardCreateError.message);\n      else cardRows = [...cardRows, ...((createdCards ?? []) as NfcCard[])];\n    }\n    setNfcCards(cardRows);
+    const branchRows = (branchResult.data ?? []) as Branch[];
+    const tableRows = (tableResult.data ?? []) as DiningTable[];
+    let cardRows = (cardResult.data ?? []) as NfcCard[];
+    const missingCards = tableRows.filter(table => table.active && !cardRows.some(card => card.table_id === table.id));
+    if (missingCards.length && ["owner", "manager"].includes(current.role)) {
+      const { data: createdCards, error: cardCreateError } = await supabase.from("nfc_cards").insert(missingCards.map(table => ({ restaurant_id: current.restaurant_id, table_id: table.id, label: table.label || "Table " + table.code, token: crypto.randomUUID(), active: true }))).select("*");
+      if (cardCreateError) setNotice("Guest service QR tokens could not be provisioned: " + cardCreateError.message);
+      else cardRows = [...cardRows, ...((createdCards ?? []) as NfcCard[])];
+    }
+    setNfcCards(cardRows);
     setBranches(branchRows);
     setTables(tableRows);
     setOrders((orderResult.data ?? []) as ActiveOrder[]);
