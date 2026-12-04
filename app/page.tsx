@@ -19,7 +19,7 @@ const startOfTodayInZone = (timeZone: string, now: Date) => {
   const date = new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
   const noonUtc = new Date(`${date}T12:00:00Z`);
   const offset = new Intl.DateTimeFormat("en-US", { timeZone, timeZoneName: "longOffset" }).formatToParts(noonUtc).find(part => part.type === "timeZoneName")?.value ?? "GMT+00:00";
-  const match = offset.match(/GMT([+-])(\\d{2}):(\\d{2})/);
+  const match = offset.match(/GMT([+-])(\d{2}):(\d{2})/);
   const minutes = match ? (match[1] === "+" ? 1 : -1) * (Number(match[2]) * 60 + Number(match[3])) : 0;
   return new Date(Date.parse(`${date}T00:00:00Z`) - minutes * 60000).toISOString();
 };
@@ -166,14 +166,14 @@ export default function DashboardPage() {
   const [notice, setNotice] = useState(false);
   function exportDailyReport() {
     const safe = (value: string | number) => {
-      const raw = String(value).replace(/[\\r\\n]+/g, " ");
-      const protectedValue = /^[=+@\\-]/.test(raw) ? `'${raw}` : raw;
+      const raw = String(value).replace(/[\r\n]+/g, " ");
+      const protectedValue = /^[=+@\-]/.test(raw) ? `'${raw}` : raw;
       return `"${protectedValue.replace(/"/g, '""')}"`;
     };
     const rows = [["Order #", "Table", "Status", "Payment", "Total INR", "Created at"],
       ...todayReportRows.map(row => [row.order_no, row.table_code || "Takeaway", row.status, row.payment_status, (row.total_paise / 100).toFixed(2), new Date(row.created_at).toISOString()])];
-    const csv = rows.map(row => row.map(safe).join(",")).join("\\r\\n");
-    const url = URL.createObjectURL(new Blob(["\\uFEFF", csv], { type: "text/csv;charset=utf-8" }));
+    const csv = rows.map(row => row.map(safe).join(",")).join("\r\n");
+    const url = URL.createObjectURL(new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" }));
     const link = document.createElement("a");
     link.href = url; link.download = `tapmenu-daily-report-${new Date().toISOString().slice(0, 10)}.csv`; link.click();
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
