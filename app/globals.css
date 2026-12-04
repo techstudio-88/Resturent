@@ -1454,3 +1454,18 @@ button,a,[role="button"]{-webkit-tap-highlight-color:transparent}
   .heading-actions .secondary-btn, .heading-actions .primary-btn { font-size: 10px; }
   .orders-payment-filters button { font-size: 10px; padding: 8px 10px; }
 }
+
+
+/* Dish customization editor: compact, readable and mobile-safe */
+.menu-custom-modal{width:min(680px,100%)}
+.menu-custom-modal h3{margin:12px 0 2px;font-size:14px;color:#401522}
+.menu-custom-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(110px,.65fr) 34px;align-items:end;gap:9px;padding:10px;border:1px solid #eee4e6;border-radius:12px;background:#fffdfc}
+.menu-custom-row label{min-width:0}
+.menu-custom-row input{width:100%;min-width:0}
+.menu-custom-divider{height:1px;background:#eee4e6;margin:12px 0}
+@media(max-width:520px){
+  .menu-custom-modal{max-height:88dvh;overflow-y:auto}
+  .menu-custom-row{grid-template-columns:minmax(0,1fr) minmax(100px,.7fr) 30px;gap:6px;padding:8px}
+  .menu-custom-row label{font-size:10px}
+  .menu-custom-row input{padding:10px 8px;font-size:14px}
+}
