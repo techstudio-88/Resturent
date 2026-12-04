@@ -100,7 +100,36 @@ select
     limit 1
   ) as trigger_definition;
 
--- 5) Platform administrator table presence and count from catalogs (no email/PII returned).
+
+-- 5) Operational tenant-write guards. Every listed table should show an enabled trigger
+-- when that table exists and carries restaurant_id. Missing table triggers need review.
+with expected(table_name) as (
+  values
+    ('orders'),('order_items'),('kitchen_order_items'),('kitchen_stations'),
+    ('tables'),('menu_categories'),('menu_items'),('menu_item_recipes'),
+    ('inventory_items'),('restaurant_settings'),('restaurant_members')
+)
+select
+  e.table_name,
+  to_regclass('public.' || e.table_name) is not null as table_exists,
+  exists (
+    select 1
+    from information_schema.columns col
+    where col.table_schema='public'
+      and col.table_name=e.table_name
+      and col.column_name='restaurant_id'
+  ) as has_restaurant_id,
+  t.tgname,
+  t.tgenabled,
+  case when t.oid is not null then pg_get_triggerdef(t.oid) end as trigger_definition
+from expected e
+left join pg_class c on c.oid=to_regclass('public.' || e.table_name)
+left join pg_trigger t on t.tgrelid=c.oid
+  and not t.tgisinternal
+  and t.tgname='tenant_active_write_guard'
+order by e.table_name;
+
+-- 6) Platform administrator table presence and count from catalogs (no email/PII returned).
 select
   to_regclass('tapmenu_private.platform_admins') as platform_admins_table,
   (select count(*) from pg_class c
@@ -108,14 +137,14 @@ select
    where n.nspname='tapmenu_private' and c.relname='platform_admins'
      and c.relkind in ('r','p')) as platform_admins_relation_count;
 
--- 6) Restaurant status constraints. Confirm the definition explicitly allows 'suspended'.
+-- 7) Restaurant status constraints. Confirm the definition explicitly allows 'suspended'.
 select conname,pg_get_constraintdef(oid) as definition
 from pg_constraint
 where conrelid=to_regclass('public.restaurants')
   and contype='c'
   and pg_get_constraintdef(oid) ilike '%status%';
 
--- 7) Payment-proof bucket presence/privacy and storage object policies.
+-- 8) Payment-proof bucket presence/privacy and storage object policies.
 select
   exists(select 1 from storage.buckets where id='tapmenu-payment-proofs') as bucket_exists,
   (select public from storage.buckets where id='tapmenu-payment-proofs') as bucket_is_public,
@@ -127,7 +156,7 @@ from pg_policies
 where schemaname='storage' and tablename='objects'
 order by policyname;
 
--- 8) Important uniqueness and lookup indexes.
+-- 9) Important uniqueness and lookup indexes.
 select schemaname,tablename,indexname,indexdef
 from pg_indexes
 where schemaname='public'
