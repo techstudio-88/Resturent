@@ -1209,3 +1209,121 @@ button,a,[role="button"]{-webkit-tap-highlight-color:transparent}
 .guest-service-feedback{grid-column:1/-1;padding:9px 11px;border-radius:9px;background:#f2f8f3;color:#2c7044!important;overflow-wrap:anywhere}
 @media(max-width:700px){.guest-service-card{grid-template-columns:1fr;padding:15px}.guest-service-controls{grid-template-columns:1fr 1fr}.guest-service-controls button{grid-column:1/-1}}
 @media(max-width:390px){.guest-service-controls{grid-template-columns:1fr}.guest-service-controls button{grid-column:auto}}
+
+
+/* TapMenu responsive alignment pass — shared owner portal */
+@media(max-width:760px){
+  .portal-mobile-dock{
+    grid-template-columns:repeat(6,minmax(0,1fr))!important;
+    align-items:stretch;
+    gap:3px;
+    left:8px;right:8px;
+    padding:6px;
+  }
+  .portal-mobile-dock a{
+    min-width:0;
+    min-height:54px;
+    padding:7px 1px;
+    gap:4px;
+    font-size:clamp(7px,2.05vw,9px);
+    line-height:1.1;
+    white-space:nowrap;
+  }
+  .portal-mobile-dock a svg{width:18px;height:18px;flex:none}
+  .portal-mobile-dock a span{max-width:100%;overflow:hidden;text-overflow:ellipsis}
+  .app-shell .main-area,.app-shell .content-wrap{min-width:0;width:100%}
+  .app-shell .content-wrap{padding-left:14px;padding-right:14px}
+  .app-shell .dashboard-ops-grid{
+    display:grid!important;
+    grid-template-columns:repeat(3,minmax(0,1fr));
+    gap:10px;
+    margin-top:16px;
+  }
+  .app-shell .dashboard-ops-grid>article{
+    min-width:0;
+    display:flex;
+    flex-direction:column;
+    align-items:flex-start;
+    gap:7px;
+    padding:13px 11px;
+    border:1px solid #f0e7e9;
+    border-radius:12px;
+    background:#fffdfc;
+  }
+  .app-shell .dashboard-ops-grid>article>span{
+    font-size:8px;line-height:1.35;letter-spacing:.65px;
+    color:#94858b;font-weight:800;overflow-wrap:anywhere
+  }
+  .app-shell .dashboard-ops-grid>article>strong{
+    display:block;font:800 22px Manrope;line-height:1.1;color:#2c2026
+  }
+  .app-shell .dashboard-ops-grid>article>small{
+    display:block;font-size:9px;line-height:1.4;color:#988a90;
+    white-space:normal;overflow-wrap:anywhere
+  }
+  .menu-modal-backdrop{
+    z-index:80!important;
+    align-items:center;
+    padding:calc(12px + env(safe-area-inset-top)) 12px calc(12px + env(safe-area-inset-bottom));
+  }
+  .menu-modal{
+    width:min(100%,520px);
+    max-height:calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    overflow-y:auto;
+    overscroll-behavior:contain;
+    padding:24px 20px calc(22px + env(safe-area-inset-bottom));
+  }
+  .menu-modal form{gap:11px}
+  .menu-modal label{font-size:10px;line-height:1.35}
+  .menu-modal input,.menu-modal textarea,.menu-modal select{min-width:0;font-size:13px;padding:12px}
+  .menu-modal textarea{min-height:82px}
+  .orders-heading{gap:14px;flex-wrap:wrap}
+  .orders-heading-actions{display:flex;flex-wrap:wrap;gap:8px;width:100%}
+  .orders-heading-actions button{flex:1 1 105px;min-width:0;justify-content:center}
+  .orders-summary{gap:10px}
+  .orders-summary>*{min-width:0}
+  .orders-board,.orders-list,.orders-panel,.orders-content{min-width:0;max-width:100%}
+  .orders-filters{max-width:100%;overscroll-behavior-x:contain}
+  .floor-map-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .floor-map-card{min-width:0}
+  .floor-map-actions,.floor-map-more{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .floor-map-more{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .floor-map-card .floor-toggle{min-width:0;font-size:clamp(7px,1.9vw,9px);padding-inline:3px}
+}
+@media(max-width:420px){
+  .app-shell .dashboard-ops-grid{grid-template-columns:1fr;gap:8px}
+  .app-shell .dashboard-ops-grid>article{
+    display:grid;grid-template-columns:minmax(0,1fr) auto;
+    align-items:center;column-gap:10px;row-gap:3px;padding:11px 12px
+  }
+  .app-shell .dashboard-ops-grid>article>span{grid-column:1;grid-row:1}
+  .app-shell .dashboard-ops-grid>article>strong{grid-column:2;grid-row:1 / span 2;font-size:21px}
+  .app-shell .dashboard-ops-grid>article>small{grid-column:1;grid-row:2}
+  .portal-mobile-dock{left:5px;right:5px;gap:2px;padding:5px}
+  .portal-mobile-dock a{font-size:7px;padding:7px 0;min-height:51px}
+  .portal-mobile-dock a svg{width:16px;height:16px}
+  .app-shell .content-wrap{padding-left:12px;padding-right:12px}
+  .floor-map-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .floor-map-card{padding:10px 8px}
+  .floor-table-stage{height:112px}
+  .floor-table-surface.rect{width:min(100px,75%);height:48px}
+  .floor-map-actions{grid-template-columns:repeat(3,minmax(0,1fr));gap:3px}
+  .floor-map-card .floor-toggle{font-size:7px;gap:2px}
+}
+@media(max-width:360px){
+  .portal-mobile-dock a{font-size:6.5px}
+  .portal-mobile-dock a svg{width:15px;height:15px}
+  .floor-map-grid{grid-template-columns:1fr}
+}
+@media(min-width:761px){
+  .app-shell .dashboard-ops-grid{
+    display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:16px
+  }
+  .app-shell .dashboard-ops-grid>article{
+    min-width:0;display:flex;flex-direction:column;gap:7px;
+    padding:15px;border:1px solid #f0e7e9;border-radius:12px;background:#fffdfc
+  }
+  .app-shell .dashboard-ops-grid>article>span{font-size:9px;letter-spacing:.8px;color:#94858b;font-weight:800}
+  .app-shell .dashboard-ops-grid>article>strong{font:800 24px Manrope;line-height:1.1}
+  .app-shell .dashboard-ops-grid>article>small{font-size:10px;line-height:1.45;color:#988a90}
+}
