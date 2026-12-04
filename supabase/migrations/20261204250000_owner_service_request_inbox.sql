@@ -68,3 +68,51 @@ begin
   end if;
 end $$;
 alter table public.assistance_requests replica identity full;
+
+-- Active NFC card tokens are provisioned by authorized workspace managers and
+-- embedded only in the printed guest QR URL. Guest writes still go through the
+-- SECURITY DEFINER RPC, never direct table access.
+alter table public.nfc_cards enable row level security;
+revoke all on public.nfc_cards from anon, authenticated;
+grant select, insert, update on public.nfc_cards to authenticated;
+drop policy if exists nfc_cards_staff_read on public.nfc_cards;
+create policy nfc_cards_staff_read on public.nfc_cards
+for select to authenticated using (exists (
+  select 1 from public.restaurant_members rm
+  where rm.restaurant_id = nfc_cards.restaurant_id
+    and rm.user_id = (select auth.uid())
+    and rm.is_active = true
+    and rm.role in ('owner','manager')
+));
+drop policy if exists nfc_cards_manager_insert on public.nfc_cards;
+create policy nfc_cards_manager_insert on public.nfc_cards
+for insert to authenticated with check (exists (
+  select 1 from public.restaurant_members rm
+  where rm.restaurant_id = nfc_cards.restaurant_id
+    and rm.user_id = (select auth.uid())
+    and rm.is_active = true
+    and rm.role in ('owner','manager')
+));
+drop policy if exists nfc_cards_manager_update on public.nfc_cards;
+create policy nfc_cards_manager_update on public.nfc_cards
+for update to authenticated using (exists (
+  select 1 from public.restaurant_members rm
+  where rm.restaurant_id = nfc_cards.restaurant_id
+    and rm.user_id = (select auth.uid())
+    and rm.is_active = true
+    and rm.role in ('owner','manager')
+)) with check (exists (
+  select 1 from public.restaurant_members rm
+  where rm.restaurant_id = nfc_cards.restaurant_id
+    and rm.user_id = (select auth.uid())
+    and rm.is_active = true
+    and rm.role in ('owner','manager')
+));
+
+do $$
+begin
+  if to_regprocedure('public.create_public_assistance(text,text,text,text,text)') is not null then
+    execute 'revoke all on function public.create_public_assistance(text,text,text,text,text) from public';
+    execute 'grant execute on function public.create_public_assistance(text,text,text,text,text) to anon, authenticated';
+  end if;
+end $$;
