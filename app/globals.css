@@ -349,3 +349,7 @@
 
 /* Order payment filters */
 .orders-payment-filters{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:0 0 14px;margin-top:-4px}.orders-payment-filters>span{font-size:8px;font-weight:900;letter-spacing:1px;color:#9b8991;margin-right:3px}.orders-payment-filters button{border:1px solid #eee5e8;border-radius:7px;background:#fff;color:#887780;padding:7px 10px;font-size:9px;font-weight:800}.orders-payment-filters button.active{background:#f3e9ed;border-color:#d9c0ca;color:#71364d}
+
+
+/* Orders heading actions and exports */
+.orders-heading-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.orders-export{display:inline-flex;align-items:center;justify-content:center;gap:7px;border:1px solid #e8dce1;border-radius:9px;background:#fff;color:#71364d;padding:10px 13px;font-size:10px;font-weight:800}.orders-export:disabled{opacity:.4;cursor:not-allowed}@media(max-width:520px){.orders-heading-actions{width:100%}.orders-heading-actions button{flex:1}}
