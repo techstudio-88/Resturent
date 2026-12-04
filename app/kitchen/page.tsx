@@ -2,7 +2,7 @@
 
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, ChefHat, Check, Clock3, Flame, LoaderCircle, Plus, Printer, RefreshCw, Search, Utensils } from "lucide-react";
+import { ArrowLeft, ChefHat, Check, Clock3, Flame, LoaderCircle, Plus, Printer, RefreshCw, Search } from "lucide-react";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { PortalMobileNav } from "@/components/portal-navigation";
 
@@ -131,7 +131,6 @@ export default function KitchenDisplayPage() {
     };
   }, [restaurant?.restaurant_id, loadKitchen]);
 
-  const statusFor = (item: KitchenItem) => kitchenStatuses.find(row => row.order_item_id === item.id && (!item.station_id || row.station_id === item.station_id))?.status ?? "accepted";
   const visibleOrders = useMemo(() => orders.filter(order => {
     const orderItems = items.filter(item => item.order_id === order.id);
     const term = kitchenSearch.trim().toLowerCase();
