@@ -113,6 +113,25 @@ export default function PlatformPage(){
   const csv=String.fromCharCode(65279)+[headers,...rows].map(row=>row.map(cell).join(",")).join(String.fromCharCode(13,10));
   const url=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8;"}));const a=document.createElement("a");a.href=url;a.download="tapmenu-payment-verification.csv";a.click();URL.revokeObjectURL(url);
  }
+ async function setTenantStatus(restaurant:Restaurant){
+  const supabase=getSupabaseBrowserClient();if(!supabase||!admin||saving)return;
+  const nextStatus=restaurant.status==="suspended"?"active":"suspended";
+  const reason=window.prompt(nextStatus==="suspended"?"Reason for suspending "+restaurant.name+" (required):":"Reason for restoring "+restaurant.name+" (required):");
+  if(reason===null)return;
+  const cleanReason=reason.trim();
+  if(cleanReason.length<5){setError("Enter an audit reason of at least 5 characters.");return;}
+  if(cleanReason.length>500){setError("Keep the audit reason under 500 characters.");return;}
+  if(!window.confirm(nextStatus==="suspended"?"Suspend "+restaurant.name+"? This may interrupt guest ordering and workspace operations.":"Restore "+restaurant.name+" to active status?"))return;
+  setSaving(true);setError("");setNotice("");
+  const {data,error:e}=await supabase.rpc("platform_set_restaurant_status",{p_restaurant_id:restaurant.id,p_status:nextStatus,p_admin_note:cleanReason});
+  setSaving(false);
+  if(e){setError(e.message);return;}
+  const result=(data??{}) as {ok?:boolean;status?:string};
+  if(!result.ok){setError("The restaurant status was not changed. Refresh and try again.");return;}
+  setRestaurants(rows=>rows.map(row=>row.id===restaurant.id?{...row,status:result.status??nextStatus}:row));
+  setNotice(restaurant.name+" is now "+nextStatus+". The action was recorded in the platform audit trail.");
+  await load();
+ }
  async function updateRequest(request:BillingRequest,status:string){const supabase=getSupabaseBrowserClient();if(!supabase)return;setRequestBusy(request.id);setError("");const reply=replyDrafts[request.id]??request.reply??"";const {error:e}=await supabase.from("support_requests").update({status,reply}).eq("id",request.id);setRequestBusy("");if(e){setError(e.message);return;}setRequests(current=>current.map(row=>row.id===request.id?{...row,status,reply}:row));setNotice("Billing request updated.");}
  if(loading)return <main className="auth-loading"><div className="auth-loading-mark">t.</div><span>Opening TapMenu Control Centre…</span></main>;
  return <main className="saas-page"><header className="saas-topbar"><div className="saas-brand"><span className="saas-brand-mark">t.</span>tapmenu<span className="period">.</span><span style={{fontSize:8,letterSpacing:1.2,color:"#d9b5c0",marginLeft:5}}>CONTROL CENTRE</span></div><div className="saas-top-actions"><button onClick={()=>void load()}><RefreshCw size={13}/> Refresh</button><button onClick={async()=>{await getSupabaseBrowserClient()?.auth.signOut();router.replace("/login");}}><LogOut size={13}/> Sign out</button></div></header>
@@ -134,7 +153,7 @@ export default function PlatformPage(){
     <select aria-label="Filter restaurant status" value={tenantStatusFilter} onChange={e=>setTenantStatusFilter(e.target.value)} style={{height:36,border:"1px solid #eee5e8",borderRadius:8,padding:"0 8px",fontSize:10,background:"#fff"}}><option value="all">All statuses</option><option value="active">Active</option><option value="inactive">Inactive</option><option value="suspended">Suspended</option></select>
     <button className="saas-button secondary" onClick={exportTenants} disabled={!filtered.length}><ArrowDownToLine size={13}/> Export</button>
    </div>
-   <div className="platform-table-wrap"><table className="platform-table"><thead><tr><th>RESTAURANT</th><th>STATUS</th><th>JOINED</th><th>SUBSCRIPTION</th></tr></thead><tbody>{filtered.map(r=>{const s=subscriptions.find(x=>x.restaurant_id===r.id);return <tr key={r.id}><td><strong>{r.name}</strong><small>/{r.slug}</small></td><td><span className={"saas-pill "+(r.status==="active"?"active":"")}>{r.status}</span></td><td>{date(r.created_at)}</td><td>{s?<><strong>{s.subscription_plans?.name??"Plan"}</strong><small>{s.status} · until {date(s.current_period_end)}</small></>:"—"}</td></tr>})}</tbody></table>{filtered.length===0&&<div className="saas-empty">No restaurant tenants yet. New customers will appear here after signup.</div>}</div>
+   <div className="platform-table-wrap"><table className="platform-table"><thead><tr><th>RESTAURANT</th><th>STATUS</th><th>JOINED</th><th>SUBSCRIPTION</th><th>ACCESS CONTROL</th></tr></thead><tbody>{filtered.map(r=>{const s=subscriptions.find(x=>x.restaurant_id===r.id);const isSuspended=r.status==="suspended";return <tr key={r.id}><td><strong>{r.name}</strong><small>/{r.slug}</small></td><td><span className={"saas-pill "+(r.status==="active"?"active":isSuspended?"expired":"")}>{r.status}</span></td><td>{date(r.created_at)}</td><td>{s?<><strong>{s.subscription_plans?.name??"Plan"}</strong><small>{s.status} · until {date(s.current_period_end)}</small></>:"—"}</td><td><button className={"saas-button "+(isSuspended?"":"secondary")} disabled={saving||(!isSuspended&&r.status!=="active")} onClick={()=>void setTenantStatus(r)}>{saving?"Saving…":isSuspended?"Restore":"Suspend"}</button></td></tr>})}</tbody></table>{filtered.length===0&&<div className="saas-empty">No restaurant tenants yet. New customers will appear here after signup.</div>}</div>
   </section>
   <section className="platform-panel"><div className="platform-panel-head"><div><h2><CreditCard size={16} style={{verticalAlign:"-3px",marginRight:7}}/>Subscription catalogue</h2><p>Control monthly and yearly pricing and product limits</p></div><div style={{display:"flex",gap:7,flexWrap:"wrap"}}><button className="saas-button secondary" onClick={exportPlans} disabled={!filteredPlans.length}><ArrowDownToLine size={13}/> Export</button><button className="saas-button" onClick={()=>editPlan()}><Plus size={14}/> New plan</button></div></div>
    <div style={{display:"grid",gridTemplateColumns:"minmax(140px,1fr) minmax(120px,150px)",gap:8,marginBottom:10}}><input aria-label="Search plans" placeholder="Search plan name or code…" value={planQuery} onChange={e=>setPlanQuery(e.target.value)} style={{height:35,border:"1px solid #eee5e8",borderRadius:8,padding:"0 9px",fontSize:10}}/><select aria-label="Filter plan visibility" value={planFilter} onChange={e=>setPlanFilter(e.target.value)} style={{height:35,border:"1px solid #eee5e8",borderRadius:8,padding:"0 8px",fontSize:10,background:"#fff"}}><option value="all">All plans</option><option value="active">Active</option><option value="inactive">Hidden</option></select></div>
