@@ -9,7 +9,7 @@ type Restaurant={id:string;name:string;slug:string;status:string;created_at:stri
 type Subscription={id:string;restaurant_id:string;status:string;starts_at:string;current_period_end:string|null;plan_id:string;subscription_plans?:{name:string;price_paise:number;billing_interval:string}|null};
 type Audit={id:number;action:string;target_type:string;target_id:string|null;created_at:string;metadata:Record<string,unknown>};
 type BillingRequest={id:string;restaurant_id:string;subject:string;message:string;status:string;reply:string;created_at:string;restaurants?:{name:string;slug:string}|null};
-type PaymentSubmission={id:string;restaurant_id:string;plan_id:string;amount_paise:number;utr_reference:string;proof_url:string;customer_note:string;status:string;admin_note:string;created_at:string;restaurants?:{name:string;slug:string}|null;subscription_plans?:{name:string;billing_interval:string}|null};
+type PaymentSubmission={id:string;restaurant_id:string;plan_id:string;amount_paise:number;utr_reference:string;proof_url:string;proof_view_url?:string;customer_note:string;status:string;admin_note:string;created_at:string;restaurants?:{name:string;slug:string}|null;subscription_plans?:{name:string;billing_interval:string}|null};
 type BillingSettings={whatsapp_number:string;qr_image_url:string;payment_instructions:string};
 const money=(paise:number)=>new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR",maximumFractionDigits:0}).format((paise||0)/100);
 const date=(value:string|null)=>value?new Date(value).toLocaleDateString("en-IN",{day:"2-digit",month:"short",year:"numeric"}):"—";
@@ -45,7 +45,13 @@ export default function PlatformPage(){
   if(failed){setError(failed.message);setLoading(false);return;}
   setPlans((planRes.data??[]) as unknown as Plan[]);setRestaurants((restaurantRes.data??[]) as Restaurant[]);
   setSubscriptions((subscriptionRes.data??[]) as unknown as Subscription[]);setAudit((auditRes.data??[]) as Audit[]);setRequests((requestRes.data??[]) as unknown as BillingRequest[]);
-  setPayments((paymentRes.data??[]) as unknown as PaymentSubmission[]);if(settingsRes.data)setBillingSettings(settingsRes.data as BillingSettings);
+  const paymentRows=(paymentRes.data??[]) as unknown as PaymentSubmission[];
+  const paymentRowsWithProof=await Promise.all(paymentRows.map(async payment=>{
+   if(!payment.proof_url||/^https:\/\//i.test(payment.proof_url))return payment;
+   const {data,error:proofError}=await supabase.storage.from("tapmenu-payment-proofs").createSignedUrl(payment.proof_url,600);
+   return {...payment,proof_view_url:proofError?"":data.signedUrl};
+  }));
+  setPayments(paymentRowsWithProof);if(settingsRes.data)setBillingSettings(settingsRes.data as BillingSettings);
   setLoading(false);
  },[router]);
  useEffect(()=>{void load();},[load]);
@@ -111,7 +117,7 @@ export default function PlatformPage(){
    <div style={{display:"flex",justifyContent:"space-between",gap:10,alignItems:"center",flexWrap:"wrap"}}><div><strong style={{fontSize:12}}>{p.restaurants?.name??p.restaurant_id}</strong><div style={{fontSize:9,color:"#94878d",marginTop:3}}>{p.subscription_plans?.name??"Plan"} · {p.subscription_plans?.billing_interval??""} · {date(p.created_at)}</div></div><span className={"saas-pill "+(p.status==="approved"?"active":p.status==="rejected"?"expired":"trialing")}>{p.status}</span></div>
    <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(130px,1fr))",gap:10,margin:"12px 0"}}><div><small className="saas-eyebrow">AMOUNT</small><strong style={{display:"block",marginTop:4}}>{money(p.amount_paise)}</strong></div><div><small className="saas-eyebrow">UTR / REFERENCE</small><strong style={{display:"block",marginTop:4,wordBreak:"break-all"}}>{p.utr_reference}</strong></div></div>
    {p.customer_note&&<p style={{fontSize:10,color:"#786970"}}>{p.customer_note}</p>}
-   {p.proof_url&&<a className="saas-link" href={p.proof_url} target="_blank" rel="noreferrer">Open payment proof link</a>}
+   {p.proof_url&&<a className="saas-link" href={p.proof_view_url||(/^https:\/\//i.test(p.proof_url)?p.proof_url:undefined)} target="_blank" rel="noreferrer">Open payment proof</a>}
    {p.status==="pending"&&<><label style={{display:"grid",gap:6,fontSize:9,color:"#87777e",marginTop:10}}>Admin note<textarea value={paymentNotes[p.id]??""} onChange={e=>setPaymentNotes(v=>({...v,[p.id]:e.target.value}))} placeholder="Optional verification note" style={{width:"100%",minHeight:48,border:"1px solid #eee5e8",borderRadius:8,padding:9,font:"10px 'DM Sans'"}}/></label><div style={{display:"flex",gap:8,flexWrap:"wrap",marginTop:10}}><button className="saas-button" disabled={paymentBusy===p.id} onClick={()=>void reviewPayment(p,"approve")}>{paymentBusy===p.id?"Processing…":"Verify & activate subscription"}</button><button className="saas-button secondary" disabled={paymentBusy===p.id} onClick={()=>void reviewPayment(p,"reject")}>Reject payment</button></div></>}
    {p.admin_note&&p.status!=="pending"&&<p className="saas-note" style={{marginTop:8}}>Admin note: {p.admin_note}</p>}
   </article>)}</div>}
