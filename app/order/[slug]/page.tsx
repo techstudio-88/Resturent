@@ -1,5 +1,5 @@
 "use client";
-import { useCallback,useEffect,useMemo,useState } from "react";
+import { Suspense,useCallback,useEffect,useMemo,useState } from "react";
 import { useParams,useSearchParams } from "next/navigation";
 import { Check,ChevronRight,Clock3,LoaderCircle,Minus,Plus,ShoppingBag,Utensils,X } from "lucide-react";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
@@ -14,7 +14,7 @@ type Line={key:string;item:Item;quantity:number;variantId:string|null;optionIds:
 type Order={order_no:number;public_token:string;total_paise:number;status:string};
 const money=(v:number)=>new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR",maximumFractionDigits:0}).format(v/100);
 const price=(o:Option,v:Variant|null)=>Number(o.price_by_size?.[v?.name.toLowerCase()??""]??o.price_paise??0);
-export default function GuestOrderPage(){
+function GuestOrderContent(){
  const params=useParams<{slug:string}>();const search=useSearchParams();const slug=String(params.slug??"");const table=(search.get("table")??"").trim().toUpperCase();
  const [menu,setMenu]=useState<Menu|null>(null);const [loading,setLoading]=useState(true);const [error,setError]=useState("");const [tableValid,setTableValid]=useState(false);const [category,setCategory]=useState("all");const [searchText,setSearchText]=useState("");
  const [cart,setCart]=useState<Line[]>([]);const [editing,setEditing]=useState<Item|null>(null);const [variantId,setVariantId]=useState("");const [options,setOptions]=useState<Record<string,string[]>>({});const [itemNote,setItemNote]=useState("");
@@ -51,4 +51,8 @@ export default function GuestOrderPage(){
  <label className="guest-label">Kitchen note<input value={itemNote} onChange={e=>setItemNote(e.target.value)} placeholder="e.g. Less spicy"/></label>{notice&&<div className="guest-error">{notice}</div>}<button className="guest-modal-add" onClick={addItem}>Add item to order <Plus size={15}/></button></section></div>}
  <footer className="guest-footer"><span>Powered by <b>tapmenu.</b></span><span>Fresh food. Seamless service.</span></footer>
  </main>;
+}
+
+export default function GuestOrderPage(){
+ return <Suspense fallback={<main className="guest-page"><div className="guest-loading">Loading TapMenu menu…</div></main>}><GuestOrderContent/></Suspense>;
 }
