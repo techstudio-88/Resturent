@@ -78,7 +78,25 @@ select
   case when to_regclass('tapmenu_private.platform_admins') is null then null
        else (select count(*) from tapmenu_private.platform_admins) end as platform_admin_count;
 
--- 6) Important uniqueness and lookup indexes.
+-- 6) Restaurant status constraints must permit the suspended state.
+select conname, pg_get_constraintdef(oid) as definition
+from pg_constraint
+where conrelid = 'public.restaurants'::regclass
+  and contype = 'c'
+  and pg_get_constraintdef(oid) ilike '%status%';
+
+-- 7) Payment-proof bucket must be private and its object policies must be tenant/admin scoped.
+select id, name, public, file_size_limit, allowed_mime_types
+from storage.buckets
+where id = 'tapmenu-payment-proofs';
+
+select schemaname, tablename, policyname, permissive, roles, cmd, qual, with_check
+from pg_policies
+where schemaname = 'storage'
+  and tablename = 'objects'
+order by policyname;
+
+-- 8) Important uniqueness and lookup indexes.
 select schemaname, tablename, indexname, indexdef
 from pg_indexes
 where schemaname = 'public'
