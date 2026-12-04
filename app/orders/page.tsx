@@ -113,7 +113,8 @@ export default function OrdersPage() {
     };
   }, [restaurant?.restaurant_id, loadOrders]);
 
-  const visibleOrders = useMemo(() => orders.filter(order => {
+  const visibleOrders = useMemo(() => {
+    const matches=orders.filter(order => {
     const term = search.trim().toLowerCase();
     const createdAt = Date.parse(order.created_at);
     const cutoff = ageFilter === "24h" ? clockNow - 24 * 60 * 60 * 1000 : ageFilter === "7d" ? clockNow - 7 * 24 * 60 * 60 * 1000 : 0;
@@ -124,7 +125,9 @@ export default function OrdersPage() {
     return (filter === "all" || order.status === filter) &&
       (paymentFilter === "all" || (paymentFilter === "paid" ? order.payment_status === "paid" : order.payment_status !== "paid")) &&
       (branchFilter === "all" || (branchFilter === "unassigned" ? !order.branch_id : order.branch_id === branchFilter)) && matchesAge && matchesText;
-  }), [orders, items, filter, paymentFilter, ageFilter, search, branchFilter, clockNow]);
+    });
+    return ageFilter==="overdue"?matches.sort((a,b)=>Date.parse(a.created_at)-Date.parse(b.created_at)):matches;
+  }, [orders, items, filter, paymentFilter, ageFilter, search, branchFilter, clockNow]);
 
 
   async function loadMoreOrders() {
@@ -295,7 +298,7 @@ export default function OrdersPage() {
          <div><span>WAITING 20M+</span><strong>{loading ? "—" : overdueCount}</strong><small>Active orders needing attention</small></div>
       </div>
       <section className="orders-board">
-        <div className="orders-board-head"><div><h2>Order queue</h2><p>{selectedBranchName} · Latest 100 orders · {visibleOrders.length} shown · {realtimeStatus === "live" ? "Live updates connected" : realtimeStatus === "offline" ? "Live updates unavailable · use refresh" : "Connecting live updates…"}</p></div><div className="orders-search"><Search size={15}/><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Search order, dish, note or payment"/></div></div>
+        <div className="orders-board-head"><div><h2>Order queue</h2><p>{selectedBranchName} · {ageFilter==="overdue"?"Oldest waiting first · ":"Latest 100 orders · "}{visibleOrders.length} shown · {realtimeStatus === "live" ? "Live updates connected" : realtimeStatus === "offline" ? "Live updates unavailable · use refresh" : "Connecting live updates…"}</p></div><div className="orders-search"><Search size={15}/><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Search order, dish, note or payment"/></div></div>
         <div className="orders-filters"><Filter size={14}/>{[["all","All orders"],["placed","New"],["accepted","Accepted"],["preparing","Preparing"],["ready","Ready"],["served","Served"],["completed","Completed"],["rejected","Rejected"],["cancelled","Cancelled"]].map(([value,label]) => <button key={value} className={filter===value?"active":""} onClick={() => setFilter(value)}>{label}</button>)}</div>
         <div className="orders-payment-filters"><span>PAYMENT</span>{[["all","All payments"],["unpaid","Pending / unpaid"],["paid","Paid"]].map(([value,label]) => <button key={value} className={paymentFilter===value?"active":""} onClick={() => setPaymentFilter(value)}>{label}</button>)}</div>
         <div className="orders-payment-filters"><span>BRANCH</span><button className={branchFilter==="all"?"active":""} aria-pressed={branchFilter==="all"} onClick={()=>setBranchFilter("all")}>All branches</button>{branches.map(branch=><button key={branch.id} className={branchFilter===branch.id?"active":""} aria-pressed={branchFilter===branch.id} onClick={()=>setBranchFilter(branch.id)}>{branch.name}</button>)}<button className={branchFilter==="unassigned"?"active":""} aria-pressed={branchFilter==="unassigned"} onClick={()=>setBranchFilter("unassigned")}>Unassigned</button></div>
