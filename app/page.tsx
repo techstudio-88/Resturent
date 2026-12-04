@@ -50,6 +50,7 @@ export default function DashboardPage() {
   const [todayOrders, setTodayOrders] = useState(0);
   const [todayRevenue, setTodayRevenue] = useState(0);
   const [paidOrderCount, setPaidOrderCount] = useState(0);
+  const [averagePrepMinutes, setAveragePrepMinutes] = useState<number | null>(null);
   const [todayReportRows, setTodayReportRows] = useState<Array<{order_no:number;status:string;payment_status:string;total_paise:number;table_code:string|null;created_at:string}>>([]);
   const [hourlyRevenue, setHourlyRevenue] = useState<number[]>(Array(24).fill(0));
   const [dineInOrders, setDineInOrders] = useState(0);
@@ -136,6 +137,29 @@ export default function DashboardPage() {
       if (cancelled) return;
       if (ordersError) { setDashboardError(ordersError.message); setDashboardLoading(false); return; }
       const allOrders = rows ?? [];
+      setAveragePrepMinutes(null);
+      if (allOrders.length) {
+        const { data: prepRows } = await supabase.from("kitchen_order_items")
+          .select("order_id,started_at,ready_at")
+          .eq("restaurant_id", selected.restaurant_id)
+          .in("order_id", allOrders.map(row => row.id))
+          .not("started_at", "is", null)
+          .not("ready_at", "is", null);
+        if (cancelled) return;
+        const ticketTimes = new Map<string, { start: number; end: number }>();
+        (prepRows ?? []).forEach(row => {
+          const startAt = Date.parse(row.started_at ?? "");
+          const readyAt = Date.parse(row.ready_at ?? "");
+          if (!Number.isFinite(startAt) || !Number.isFinite(readyAt) || readyAt <= startAt) return;
+          const current = ticketTimes.get(row.order_id);
+          ticketTimes.set(row.order_id, {
+            start: current ? Math.min(current.start, startAt) : startAt,
+            end: current ? Math.max(current.end, readyAt) : readyAt,
+          });
+        });
+        const durations = [...ticketTimes.values()].map(ticket => (ticket.end - ticket.start) / 60000).filter(minutes => minutes > 0 && minutes <= 24 * 60);
+        setAveragePrepMinutes(durations.length ? Math.round(durations.reduce((sum, minutes) => sum + minutes, 0) / durations.length) : null);
+      }
       setTodayOrders(allOrders.length);
       setTodayReportRows(allOrders.map(row => ({ order_no: Number(row.order_no), status: row.status, payment_status: row.payment_status, total_paise: row.total_paise || 0, table_code: row.table_code, created_at: row.created_at })));
       const paidOrders = allOrders.filter(row => row.payment_status === "paid" && !["cancelled", "rejected"].includes(row.status));
@@ -217,7 +241,7 @@ export default function DashboardPage() {
       <header className="topbar"><div className="topbar-left"><button className="icon-btn mobile-menu" onClick={()=>setMobileOpen(true)} aria-label="Open menu"><Menu size={19}/></button><div className="breadcrumb">Workspace <ChevronRight size={14}/> <strong>{active}</strong></div></div><div className="topbar-actions"><div className="search-box"><Search size={16}/><span>Search anything...</span><kbd>⌘ K</kbd></div><button className="icon-btn notification-btn" onClick={()=>setNotice(!notice)} aria-label="Notifications"><Bell size={18}/><i/></button><div className="top-divider"/><button className="top-avatar" title="Sign out" onClick={async()=>{const supabase=getSupabaseBrowserClient();await supabase?.auth.signOut();router.replace("/login");}}>{profileName.slice(0,2).toUpperCase()}</button></div></header>
       {notice&&<div className="notice-pop"><strong>You’re all caught up</strong><span>New order alerts will appear here.</span></div>}
       <div className="content-wrap"><div className="page-heading"><div><div className="eyebrow"><span className="live-dot"/> LIVE WORKSPACE <span className="eyebrow-sep">/</span> {greeting}</div><h1>Good evening<span>,</span> let’s grow.</h1><p>{restaurant ? `Here’s what’s happening at ${restaurant.name} today.` : "Your restaurant workspace overview."}</p></div><div className="heading-actions"><button className="secondary-btn" onClick={exportDailyReport} disabled={dashboardLoading||todayReportRows.length===0}><Download size={15}/> Export report</button><button className="primary-btn" onClick={()=>router.push("/tables")}><Plus size={17}/> Manage QR tables</button></div></div>
-      <div className="hero-strip"><div className="hero-copy"><div className="hero-kicker"><Sparkles size={13}/> YOUR DAILY BRIEFING</div><h2>Your workspace, <em>in sync.</em></h2><p>{dashboardLoading ? "Syncing your restaurant data…" : `${todayOrders} orders recorded today. Figures below are loaded from your workspace database.`}</p></div><div className="hero-stats"><div><span>Service health</span><strong><i className="health-dot"/> {dashboardLoading ? "Syncing" : dashboardError ? "Needs attention" : "Connected"}</strong></div><div><span>Avg. prep time</span><strong>— <small>min</small></strong></div><div><span>Guest satisfaction</span><strong>— <small>/ 5</small></strong></div></div><div className="hero-orb orb-one"/><div className="hero-orb orb-two"/></div>
+      <div className="hero-strip"><div className="hero-copy"><div className="hero-kicker"><Sparkles size={13}/> YOUR DAILY BRIEFING</div><h2>Your workspace, <em>in sync.</em></h2><p>{dashboardLoading ? "Syncing your restaurant data…" : `${todayOrders} orders recorded today. Figures below are loaded from your workspace database.`}</p></div><div className="hero-stats"><div><span>Service health</span><strong><i className="health-dot"/> {dashboardLoading ? "Syncing" : dashboardError ? "Needs attention" : "Connected"}</strong></div><div><span>Avg. prep time</span><strong>{averagePrepMinutes===null?"—":averagePrepMinutes} <small>min</small></strong></div><div><span>Guest satisfaction</span><strong>— <small>not collected</small></strong></div></div><div className="hero-orb orb-one"/><div className="hero-orb orb-two"/></div>
       <div className="section-row"><div><h3>Today at a glance</h3><p>Your restaurant’s key performance indicators</p></div><div className="date-select"><CalendarDays size={15}/>Today · restaurant local time</div></div>
       <div className="metric-grid">{[{label:"Paid revenue",value:dashboardLoading?"—":currency(todayRevenue),change:"Live",up:true,icon:WalletCards,foot:"paid today",color:"violet"},{label:"Total orders",value:dashboardLoading?"—":String(todayOrders),change:"Live",up:true,icon:ShoppingBag,foot:"today",color:"orange"},{label:"Avg. paid order",value:dashboardLoading?"—":currency(averageOrder),change:"Live",up:true,icon:CreditCard,foot:`${paidOrderCount} paid orders`,color:"blue"},{label:"Tables",value:dashboardLoading?"—":String(tableCount ?? "—"),change:"Live",up:true,icon:Users,foot:"configured",color:"green"}].map((m,i)=>{const Icon=m.icon;return <motion.article initial={{opacity:0,y:14}} animate={{opacity:1,y:0}} transition={{delay:i*.07,duration:.4}} className="metric-card" key={m.label}><div className="metric-top"><span>{m.label}</span><div className={`metric-icon ${m.color}`}><Icon size={17}/></div></div><div className="metric-value">{m.value}</div><div className="metric-bottom"><span className={`trend ${m.up?"positive":"negative"}`}>{m.up?<ArrowUpRight size={14}/>:<ArrowDownRight size={14}/>} {m.change}</span><span>{m.foot}</span></div><div className={`metric-spark ${m.color}`}><span style={{height:`${48+i*7}%`}}/><span style={{height:`${68-i*4}%`}}/><span style={{height:`${56+i*6}%`}}/><span style={{height:`${82-i*5}%`}}/><span style={{height:`${63+i*3}%`}}/><span style={{height:`${92-i*4}%`}}/></div></motion.article>})}</div>
       <div className="dashboard-grid"><section className="panel revenue-panel"><div className="panel-head"><div><h3>Revenue overview</h3><p>Confirmed payments only · restaurant local time</p></div><button className="subtle-select">Today <ChevronDown size={13}/></button></div><div className="chart-summary"><strong>{dashboardLoading ? "—" : currency(todayRevenue)}</strong><span className="trend positive"><Activity size={14}/> LIVE</span><small>paid orders today</small></div><div className="chart-area"><div className="chart-y"><span>₹10k</span><span>₹7.5k</span><span>₹5k</span><span>₹2.5k</span><span>₹0</span></div><div className="chart-main"><div className="chart-gridlines"><i/><i/><i/><i/><i/></div><svg viewBox="0 0 720 190" preserveAspectRatio="none" className="revenue-chart"><defs><linearGradient id="chartFill" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor="#a62d49" stopOpacity=".22"/><stop offset="100%" stopColor="#a62d49" stopOpacity="0"/></linearGradient></defs><path d={`M ${revenueChart.map((v,i)=>`${i*31.3},${180-v*1.55}`).join(" L ")} L 720 190 L 0 190 Z`} fill="url(#chartFill)"/><polyline points={revenueChart.map((v,i)=>`${i*31.3},${180-v*1.55}`).join(" ")} fill="none" stroke="#a62d49" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"/></svg><div className="chart-x"><span>12 AM</span><span>4 AM</span><span>8 AM</span><span>12 PM</span><span>4 PM</span><span>8 PM</span><span>11 PM</span></div></div></div></section>
