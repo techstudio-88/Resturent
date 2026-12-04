@@ -722,3 +722,30 @@ html,body{max-width:100%;overflow-x:clip}
 @media(prefers-reduced-motion:reduce){
  .portal-desktop-dock a,.portal-mobile-dock a{transition:none!important}
 }
+
+
+/* Owner workspace: constrain flexible children so only dense tables scroll. */
+.app-shell,.main-area,.content-wrap,.dashboard-grid,.dashboard-grid>*,.panel,.metric-card,.hero-copy,.hero-stats,.topbar,.topbar-actions{min-width:0}
+.content-wrap{width:100%;max-width:1500px}
+.orders-panel{min-width:0;max-width:100%}
+.orders-table{min-width:700px}
+@media(max-width:760px){
+ .app-shell,.main-area,.content-wrap{width:100%;max-width:100%;min-width:0}
+ .content-wrap{padding-left:14px;padding-right:14px}
+ .topbar{gap:8px}
+ .topbar-left,.topbar-actions{min-width:0}
+ .breadcrumb{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ .heading-actions{flex-wrap:wrap}
+ .heading-actions>*{min-width:0}
+ .hero-stats>div{min-width:0;overflow-wrap:anywhere}
+ .orders-panel{width:100%;overflow-x:auto;overscroll-behavior-x:contain}
+ .orders-table{width:700px;max-width:none}
+ .metric-card,.panel{min-width:0}
+}
+@media(max-width:360px){
+ .content-wrap{padding-left:11px;padding-right:11px}
+ .topbar{padding-left:10px;padding-right:10px}
+ .page-heading h1{font-size:clamp(21px,7vw,25px)}
+ .hero-strip{padding:16px}
+ .hero-stats{flex-wrap:wrap}
+}
