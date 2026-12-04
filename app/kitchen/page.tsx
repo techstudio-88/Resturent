@@ -94,14 +94,22 @@ export default function KitchenDisplayPage() {
     const restaurantId = restaurant?.restaurant_id;
     if (!supabase || !restaurantId) return;
     setRealtimeStatus("connecting");
+    let refreshTimer: ReturnType<typeof setTimeout> | undefined;
+    const scheduleRefresh = () => {
+      if (refreshTimer) clearTimeout(refreshTimer);
+      refreshTimer = setTimeout(() => { void loadKitchen(); }, 180);
+    };
     const channel = supabase.channel(`kitchen-live-${restaurantId}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "orders", filter: `restaurant_id=eq.${restaurantId}` }, () => { void loadKitchen(); })
-      .on("postgres_changes", { event: "*", schema: "public", table: "order_items", filter: `restaurant_id=eq.${restaurantId}` }, () => { void loadKitchen(); })
-      .on("postgres_changes", { event: "*", schema: "public", table: "kitchen_order_items", filter: `restaurant_id=eq.${restaurantId}` }, () => { void loadKitchen(); })
+      .on("postgres_changes", { event: "*", schema: "public", table: "orders", filter: `restaurant_id=eq.${restaurantId}` }, scheduleRefresh)
+      .on("postgres_changes", { event: "*", schema: "public", table: "order_items", filter: `restaurant_id=eq.${restaurantId}` }, scheduleRefresh)
+      .on("postgres_changes", { event: "*", schema: "public", table: "kitchen_order_items", filter: `restaurant_id=eq.${restaurantId}` }, scheduleRefresh)
       .subscribe(status => {
         setRealtimeStatus(status === "SUBSCRIBED" ? "live" : status === "CHANNEL_ERROR" || status === "TIMED_OUT" ? "offline" : "connecting");
       });
-    return () => { void supabase.removeChannel(channel); };
+    return () => {
+      if (refreshTimer) clearTimeout(refreshTimer);
+      void supabase.removeChannel(channel);
+    };
   }, [restaurant?.restaurant_id, loadKitchen]);
 
   const statusFor = (item: KitchenItem) => kitchenStatuses.find(row => row.order_item_id === item.id && (!item.station_id || row.station_id === item.station_id))?.status ?? "accepted";
