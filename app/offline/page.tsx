@@ -1,3 +1,4 @@
+"use client";
 export default function OfflinePage() {
   return <main style={{minHeight:"100svh",display:"grid",placeItems:"center",padding:24,background:"#F8F4EF",color:"#28151D",fontFamily:"system-ui,sans-serif"}}>
     <section style={{width:"min(100%,440px)",textAlign:"center",background:"#fff",border:"1px solid #eadfe3",borderRadius:22,padding:"34px 26px",boxShadow:"0 18px 50px #210b1210"}}>
