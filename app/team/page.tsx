@@ -13,7 +13,18 @@ export default function TeamPage(){
  const canManage=workspace?.role==="owner";
  const load=useCallback(async()=>{const s=getSupabaseBrowserClient();if(!s){router.replace("/login");return;}setLoading(true);setError("");const {data:ctx,error:e}=await s.rpc("get_my_tapmenu_context");if(e){setError(e.message);setLoading(false);return;}const c=(ctx??{}) as {memberships?:Workspace[];is_platform_admin?:boolean};if(c.is_platform_admin&&!c.memberships?.length){router.replace("/platform");return;}const m=c.memberships?.[0];if(!m){router.replace("/billing");return;}setWorkspace(m);if(!["owner","manager"].includes(m.role)){setError("Only owners and managers can view team access.");setLoading(false);return;}const {data,error:te}=await s.rpc("get_restaurant_team",{p_restaurant_id:m.restaurant_id});if(te){setError(te.message);setLoading(false);return;}setMembers((Array.isArray(data)?data:[]) as Member[]);setLoading(false);},[router]);
  useEffect(()=>{void load();},[load]);
- async function update(member:Member,patch:Partial<Pick<Member,"role"|"is_active">>){const s=getSupabaseBrowserClient();if(!s||!workspace||!canManage||member.role==="owner")return;setSaving(member.id);setError("");setNotice("");const {error:e}=await s.from("restaurant_members").update(patch).eq("id",member.id).eq("restaurant_id",workspace.restaurant_id);setSaving("");if(e){setError(e.message);return;}setMembers(old=>old.map(x=>x.id===member.id?{...x,...patch}:x));setNotice(member.display_name+" updated.");}
+ async function update(member:Member,patch:Partial<Pick<Member,"role"|"is_active">>){
+  const s=getSupabaseBrowserClient();if(!s||!workspace||!canManage||member.role==="owner"||saving)return;
+  if(patch.role&& !roles.includes(patch.role)){setError("Choose a supported staff role.");return;}
+  if(patch.is_active===false&&!window.confirm("Deactivate "+(member.display_name||"this staff member")+"? They will lose access to this restaurant workspace."))return;
+  setSaving(member.id);setError("");setNotice("");
+  const {data,error:e}=await s.from("restaurant_members").update(patch).eq("id",member.id).eq("restaurant_id",workspace.restaurant_id).select("id,role,is_active").maybeSingle();
+  setSaving("");
+  if(e){setError(e.message);return;}
+  if(!data){setError("No membership was changed. Your account may not have permission to update this staff member.");return;}
+  setMembers(old=>old.map(x=>x.id===member.id?{...x,role:data.role as Member["role"],is_active:data.is_active}:x));
+  setNotice((member.display_name||"Team member")+" updated.");
+}
  const active=members.filter(m=>m.is_active);const inactive=members.filter(m=>!m.is_active);
  if(loading)return <main className="auth-loading"><div className="auth-loading-mark">t.</div><span>Loading team access…</span></main>;
  return <main className="saas-page"><header className="saas-topbar"><button onClick={()=>router.push("/")} style={{border:0,background:"transparent",color:"#f4e8ec",display:"flex",alignItems:"center",gap:8}}><ArrowLeft size={15}/> Workspace</button><div className="saas-brand">tapmenu<span className="period">.</span></div><Users size={17}/></header><div className="saas-wrap"><div className="saas-eyebrow">WORKSPACE / PEOPLE & PERMISSIONS</div><h1 className="saas-title">Team <span style={{color:"#a62d49"}}>access.</span></h1><p className="saas-subtitle">Manage staff roles and workspace access for {workspace?.name}.</p>{error&&<div className="saas-alert error">{error}</div>}{notice&&<div className="saas-alert success"><Check size={13} style={{verticalAlign:"-2px",marginRight:6}}/>{notice}</div>}
