@@ -1372,6 +1372,7 @@ export type Database = {
           },
         ]
       }
+      // Manual QR/UPI billing tables.
       billing_payment_submissions: {
         Row: {
           admin_note: string
