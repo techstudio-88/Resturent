@@ -1,21 +1,68 @@
 # TapMenu — Restaurant OS
 
-A fresh Next.js frontend for the TapMenu restaurant platform. The Supabase project already contains the operational backend; this repository is a clean UI rebuild that integrates with it without recreating or altering database objects.
+TapMenu is a multi-tenant restaurant operations SaaS built with Next.js App Router, React, TypeScript and Supabase.
 
-## Stack
-- Next.js App Router + React + TypeScript
-- Tailwind CSS v4 (base tooling) + custom responsive design system
-- Framer Motion + Lucide icons
-- Supabase JS client with generated database types
+## Product areas
 
-## Setup
-1. Install Node.js 20.9+.
+- Restaurant workspace dashboard, menu catalogue, table QR ordering and guest order tracking
+- Live order desk, kitchen display, floor/table management and thermal tickets
+- Inventory ledger with recipe-based stock consumption and cancellation restoration
+- Customers, feedback analytics, team access, branches and reporting
+- SaaS onboarding with a 14-day trial, plan catalogue and subscription billing
+- Super Admin control centre for tenants, subscriptions, manual payment review, support, plans and audit events
+
+## Technology
+
+- Next.js App Router / React / TypeScript
+- Supabase Auth, Postgres, Row Level Security, Storage and Realtime
+- Tailwind CSS v4 tooling and custom responsive UI
+- GitHub Actions: dependency install, TypeScript check and Next.js production build
+
+## Local setup
+
+1. Use Node.js 22.
 2. Run `npm install`.
 3. Copy `.env.example` to `.env.local`.
-4. Set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` from the TapMenu Supabase project.
+4. Configure `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`.
 5. Run `npm run dev`.
 
-Never add a Supabase service-role key to browser-exposed environment variables. Only the publishable key belongs in `NEXT_PUBLIC_*`.
+Never expose a Supabase service-role key through a `NEXT_PUBLIC_*` variable or commit secrets to Git.
 
-## Current state
-The first commit establishes the visual dashboard shell and typed Supabase client. Dashboard figures and order rows are design preview data, not live database results yet. Authentication, restaurant context, and live operational data are the next integration steps.
+## SaaS billing model
+
+TapMenu currently uses manual UPI/QR payment verification. Restaurant owners submit a UTR/reference and optional proof; a platform administrator reviews it before a paid subscription is activated. There is no automatic card/UPI gateway in this build.
+
+## Database migrations
+
+Migration files live in `supabase/migrations`. The Supabase project already contains pre-existing operational schema and functions, so do not blindly reset the production database or assume the repository contains the entire database history.
+
+Before applying a migration:
+1. Check whether it is already applied in the target project.
+2. Confirm that its prerequisite tables/functions exist.
+3. Apply it to a development/staging database first.
+4. Run the read-only checks in `supabase/verification/production_security_checks.sql`.
+5. Verify the app flows and GitHub Actions after applying.
+
+Recent platform-control migrations requiring explicit live-project verification are:
+- `20261204230000_audited_owner_team_access_updates.sql`
+- `20261204231000_restaurant_team_audit_history.sql`
+- `20261204232000_platform_restaurant_status_controls.sql`
+- `20261204233000_platform_admin_access_management.sql`
+- `20261204234000_enforce_suspended_tenant_order_gate.sql`
+
+Do not mark these as production-applied until they appear in the target project's migration history and the verification queries pass.
+
+## Production launch gates
+
+- [ ] Confirm all required migrations are applied to the intended Supabase project.
+- [ ] Verify RLS is enabled and policies are tenant-scoped for every tenant-owned table.
+- [ ] Verify SECURITY DEFINER functions have a fixed safe search path, explicit authorization checks, and least-privilege EXECUTE grants.
+- [ ] Verify tenant suspension blocks new order inserts at the database boundary and suspended owners are routed to billing/support.
+- [ ] Verify platform admin grant/revoke works only for verified, enabled accounts and cannot remove the final admin.
+- [ ] Verify payment-proof Storage bucket is private and signed URLs are short-lived.
+- [ ] Verify tenant isolation with at least two independent test workspaces and negative cross-tenant tests.
+- [ ] Run type-check, production build, end-to-end tests and mobile/browser checks.
+- [ ] Configure production environment variables, domain, monitoring, backups and restore procedure.
+- [ ] Confirm the actual production deployment and smoke-test it.
+
+A green GitHub Actions build is not a substitute for database migration, authorization, RLS, integration or deployment verification.
