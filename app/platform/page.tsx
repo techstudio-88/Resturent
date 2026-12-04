@@ -3,6 +3,7 @@ import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Activity, ArrowDownToLine, Building2, Check, ChevronRight, CircleDollarSign, CreditCard, LoaderCircle, LogOut, Plus, RefreshCw, ShieldCheck, Store, Users, X, MessageCircle, QrCode } from "lucide-react";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
+import { PortalMobileNav } from "@/components/portal-navigation";
 
 type Plan={id:string;code:string;name:string;description:string;price_paise:number;billing_interval:string;limits:Record<string,number>;features:string[];is_active:boolean;created_at:string};
 type Restaurant={id:string;name:string;slug:string;status:string;created_at:string;primary_owner_user_id:string|null};
@@ -257,5 +258,6 @@ export default function PlatformPage(){
   <label style={{display:"flex",alignItems:"center",gap:8}}><input type="checkbox" checked={form.active} onChange={e=>setForm({...form,active:e.target.checked})} style={{width:15,height:15}}/> Show this plan publicly</label>
   <div className="saas-form-actions"><button className="saas-button" disabled={saving}>{saving?<><LoaderCircle size={14}/> Saving…</>:<><Check size={14}/> Save plan</>}</button><button type="button" className="saas-button secondary" onClick={()=>setEditor(false)}>Cancel</button></div>
   </form></section></div>}
- </main>;
+ <PortalMobileNav />
+  </main>;
 }
