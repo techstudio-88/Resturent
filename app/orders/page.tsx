@@ -269,15 +269,14 @@ export default function OrdersPage() {
         new Date(order.created_at).toISOString(), orderItems, order.notes ?? ""];
     });
     const safe = (value: string | number) => {
-      const raw = String(value).replace(/[\r
-]+/g, " ");
-      const protectedValue = /^[=+@\-]/.test(raw) ? `'${raw}` : raw;
+      const raw = String(value).replace(/[\x0d\x0a]+/g, " ");
+      const protectedValue = /^[=+@\\-]/.test(raw) ? `'${raw}` : raw;
       return `"${protectedValue.replace(/"/g, '""')}"`;
     };
+    const lineBreak = String.fromCharCode(13, 10);
     const csv = [["Order #","Table","Branch","Order status","Payment status","Payment method","Total INR","Created at","Items","Notes"], ...rows]
-      .map(row => row.map(safe).join(",")).join("\r
-");
-    const url = URL.createObjectURL(new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" }));
+      .map(row => row.map(safe).join(",")).join(lineBreak);
+    const url = URL.createObjectURL(new Blob(["\\uFEFF", csv], { type: "text/csv;charset=utf-8" }));
     const link = document.createElement("a");
     link.href = url;
     link.download = `tapmenu-orders-${new Date().toISOString().slice(0,10)}.csv`;
@@ -285,6 +284,25 @@ export default function OrdersPage() {
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
+  function exportPendingPayments() {
+    const safe = (value: string | number) => {
+      const raw = String(value).replace(/[\x0d\x0a]+/g, " ");
+      const protectedValue = /^[=+@\\-]/.test(raw) ? `'${raw}` : raw;
+      return `"${protectedValue.replace(/"/g, '""')}"`;
+    };
+    const rows = [
+      ["Order #","Branch","Table","Order status","Payment method","Outstanding INR","Created at"],
+      ...pendingPaymentOrders.map(order => [order.order_no, order.branch_id ? (branches.find(branch => branch.id === order.branch_id)?.name || "Other branch") : "Unassigned", order.table_code || "Takeaway", order.status, order.payment_method || "Not recorded", (order.total_paise / 100).toFixed(2), new Date(order.created_at).toISOString()])
+    ];
+    const lineBreak = String.fromCharCode(13, 10);
+    const csv = rows.map(row => row.map(safe).join(",")).join(lineBreak);
+    const url = URL.createObjectURL(new Blob(["\\uFEFF", csv], { type: "text/csv;charset=utf-8" }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `tapmenu-pending-payments-${new Date().toISOString().slice(0,10)}.csv`;
+    link.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
   const branchOrders = orders.filter(order =>
     branchFilter === "all" ||
     (branchFilter === "unassigned" ? !order.branch_id : order.branch_id === branchFilter)
