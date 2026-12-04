@@ -1,5 +1,10 @@
 -- Standardise TapMenu trial duration to three days for new and existing trial workspaces.
 begin;
+
+update public.subscription_plans
+set name = regexp_replace(name, '14[ -]day(s)?', '3-day', 'gi'),
+    description = regexp_replace(coalesce(description, ''), '14[ -]day(s)?', '3-day', 'gi')
+where code = 'trial';
 update public.subscriptions
 set current_period_end = least(coalesce(current_period_end, starts_at + interval '3 days'), starts_at + interval '3 days')
 where status = 'trialing' and starts_at is not null
