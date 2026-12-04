@@ -2044,6 +2044,11 @@ export type Database = {
         Returns: string
       }
       get_restaurant_team: { Args: { p_restaurant_id: string }; Returns: Json }
+      get_restaurant_team_audit: { Args: { p_restaurant_id: string }; Returns: Json }
+      staff_update_team_member: {
+        Args: { p_restaurant_id: string; p_member_id: string; p_role?: string | null; p_is_active?: boolean | null }
+        Returns: Json
+      }
       get_inventory_movements: { Args: { p_restaurant_id: string }; Returns: Json }
       staff_adjust_inventory: { Args: { p_item_id: string; p_delta: number; p_reason?: string }; Returns: Json }
       staff_save_menu_recipe: { Args: { p_menu_item_id: string; p_ingredients: Json }; Returns: Json }
