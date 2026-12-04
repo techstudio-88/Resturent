@@ -432,3 +432,7 @@
 
 /* Branch selector and context on kitchen display */
 .kds-branch-filter{display:flex;align-items:center;gap:7px;color:#9b8991;font-size:10px;font-weight:800;white-space:nowrap}.kds-branch-filter select{max-width:170px;border:1px solid #eadfe3;border-radius:8px;background:#fff;color:#49333e;padding:8px 9px;font:inherit}.kds-ticket-table small{display:block;margin-top:4px;color:#9b8991;font-size:10px;font-weight:600;letter-spacing:0;text-transform:none}@media(max-width:680px){.kds-branch-filter{width:100%;justify-content:space-between}.kds-branch-filter select{flex:1;max-width:none}}
+
+
+/* Dashboard branch context */
+.dashboard-branch-filter{display:flex;align-items:center;gap:8px;color:#8e7d84;font-size:10px;font-weight:800;white-space:nowrap}.dashboard-branch-filter select{max-width:180px;border:1px solid #eadfe3;border-radius:10px;background:#fff;color:#49333e;padding:10px 11px;font:inherit;outline:none}.dashboard-branch-filter select:focus{border-color:#a62d49;box-shadow:0 0 0 3px rgba(166,45,73,.08)}@media(max-width:720px){.dashboard-branch-filter{width:100%;justify-content:space-between}.dashboard-branch-filter select{flex:1;max-width:none}}
