@@ -4,14 +4,14 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
-import { BarChart3, ChefHat, ClipboardList, CreditCard, LayoutDashboard, Package, QrCode, Settings2, ShieldCheck, Store, Users, UtensilsCrossed, Wallet } from "lucide-react";
+import { BarChart3, ChefHat, ClipboardList, CreditCard, LayoutDashboard, BellRing, Package, QrCode, Settings2, ShieldCheck, Store, Users, UtensilsCrossed, Wallet } from "lucide-react";
 
 const ownerItems = [
   { href: "/workspace", label: "Home", icon: LayoutDashboard },
   { href: "/orders", label: "Orders", icon: ClipboardList },
   { href: "/menu", label: "Menu", icon: UtensilsCrossed },
   { href: "/tables", label: "Tables", icon: QrCode },
-  { href: "/kitchen", label: "Kitchen", icon: ChefHat },
+  { href: "/kitchen", label: "Kitchen", icon: ChefHat },\n  { href: "/service-requests", label: "Requests", icon: BellRing },
 ];
 const adminPlatformItems = [
   { href: "/platform#overview", label: "Overview", icon: LayoutDashboard },
