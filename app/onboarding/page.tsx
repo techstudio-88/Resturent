@@ -160,7 +160,7 @@ export default function OnboardingPage() {
               />
             </label>
             <div className="saas-alert success">
-              14-day trial · No payment details required at setup.
+              3-day trial · No payment details required at setup.
             </div>
             <button className="saas-button" disabled={saving}>
               {saving ? (

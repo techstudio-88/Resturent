@@ -8,7 +8,7 @@ TapMenu is a multi-tenant restaurant operations SaaS built with Next.js App Rout
 - Live order desk, kitchen display, floor/table management and thermal tickets
 - Inventory ledger with recipe-based stock consumption and cancellation restoration
 - Customers, feedback analytics, team access, branches and reporting
-- SaaS onboarding with a 14-day trial, plan catalogue and subscription billing
+- SaaS onboarding with a 3-day trial, plan catalogue and subscription billing
 - Super Admin control centre for tenants, subscriptions, manual payment review, support, plans and audit events
 
 ## Technology
@@ -24,7 +24,8 @@ TapMenu is a multi-tenant restaurant operations SaaS built with Next.js App Rout
 2. Run `npm install`.
 3. Copy `.env.example` to `.env.local`.
 4. Configure `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`.
-5. Run `npm run dev`.
+5. Optionally set `NEXT_PUBLIC_SITE_URL` to the real canonical HTTPS origin.
+6. Run `npm run dev`.
 
 Never expose a Supabase service-role key through a `NEXT_PUBLIC_*` variable or commit secrets to Git.
 
@@ -67,3 +68,18 @@ Do not mark these as production-applied until they appear in the target project'
 - [ ] Confirm the actual production deployment and smoke-test it.
 
 A green GitHub Actions build is not a substitute for database migration, authorization, RLS, integration or deployment verification.
+
+
+## PWA and customer distribution
+
+- TapMenu is one responsive PWA; Play Store is not required for initial rollout. Owners/staff install it from supported browsers; guests scan table QR codes and need no account or installation.
+- The service worker caches only versioned static assets and the offline information page. It never caches authenticated HTML, API responses, orders, customer data or Supabase traffic. Live operations still need internet.
+- iOS users use Safari Share → Add to Home Screen. Chromium browsers can show the install prompt when browser criteria are met.
+- Vercel should use the repository root, Next.js framework preset and Node.js 22.x to match CI. Set NEXT_PUBLIC_SITE_URL only after the real HTTPS domain is attached.
+- Add the chosen domain in Vercel Project Settings → Domains and follow the exact DNS records Vercel displays. Do not guess DNS values. Verify HTTPS and a production deployment before sharing /signup.
+- Restaurant QR menu links are tenant-specific and generated inside each workspace.
+
+## Trial policy
+
+- New verified restaurant workspaces receive a 3-day trial; existing trialing subscriptions are capped at three days from starts_at by the trial migration.
+- Trials never silently convert to paid. Owners submit UPI/QR payment proof and an administrator approves it before paid access activates.
