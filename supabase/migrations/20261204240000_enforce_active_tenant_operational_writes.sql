@@ -35,17 +35,21 @@ security definer
 set search_path = ''
 as $$
 declare
-  row_data jsonb;
-  tenant_id uuid;
+  old_tenant_id uuid;
+  new_tenant_id uuid;
 begin
-  if tg_op = 'DELETE' then
-    row_data := to_jsonb(old);
-  else
-    row_data := to_jsonb(new);
+  if tg_op in ('UPDATE','DELETE') then
+    old_tenant_id := nullif(to_jsonb(old) ->> 'restaurant_id', '')::uuid;
+    perform tapmenu_private.assert_restaurant_active(old_tenant_id);
   end if;
 
-  tenant_id := nullif(row_data ->> 'restaurant_id', '')::uuid;
-  perform tapmenu_private.assert_restaurant_active(tenant_id);
+  if tg_op in ('INSERT','UPDATE') then
+    new_tenant_id := nullif(to_jsonb(new) ->> 'restaurant_id', '')::uuid;
+    if tg_op = 'UPDATE' and old_tenant_id is distinct from new_tenant_id then
+      raise exception 'Moving operational records between restaurant workspaces is not allowed.';
+    end if;
+    perform tapmenu_private.assert_restaurant_active(new_tenant_id);
+  end if;
 
   if tg_op = 'DELETE' then
     return old;
@@ -53,7 +57,6 @@ begin
   return new;
 end;
 $$;
-
 revoke all on function tapmenu_private.guard_active_restaurant_write() from public, anon, authenticated;
 
 -- Attach only to tenant-owned operational tables that carry restaurant_id.
@@ -72,6 +75,10 @@ begin
     'menu_items',
     'menu_item_recipes',
     'inventory_items',
+    'inventory_movements',
+    'inventory_order_consumption',
+    'order_item_recipe_snapshots',
+    'customer_feedback',
     'restaurant_settings',
     'restaurant_members'
   ]
