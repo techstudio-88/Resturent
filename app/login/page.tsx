@@ -31,7 +31,11 @@ export default function LoginPage() {
       setError(signInError.message);
       return;
     }
-    router.replace("/");
+    const { data: context, error: contextError } = await supabase.rpc("get_my_tapmenu_context");
+    if (contextError) { setError(contextError.message); return; }
+    const ctx = (context ?? {}) as { is_platform_admin?: boolean; memberships?: { status?: string }[] };
+    const destination = ctx.is_platform_admin ? "/platform" : ctx.memberships?.length ? (ctx.memberships[0].status === "suspended" ? "/billing?workspace=suspended" : "/workspace") : "/onboarding";
+    router.replace(destination);
     router.refresh();
   }
 
