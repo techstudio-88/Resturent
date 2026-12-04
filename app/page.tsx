@@ -15,8 +15,11 @@ type LiveOrder = { id: string; orderNo: number; table: string; items: string; am
 type Membership = { restaurant_id: string; slug: string; name: string; status: string; role: string };
 const currency = (paise: number) => new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format((paise || 0) / 100);
 const statusTone = (status: string) => /ready|served|completed/i.test(status) ? "green" : /new|pending|placed/i.test(status) ? "rose" : /cancel|reject/i.test(status) ? "rose" : "amber";
-const startOfTodayInZone = (timeZone: string, now: Date) => {
-  const date = new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
+const startOfTodayInZone = (timeZone: string, now: Date, dayOffset = 0) => {
+  const localDate = new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
+  const [year, month, day] = localDate.split("-").map(Number);
+  const shifted = new Date(Date.UTC(year, month - 1, day + dayOffset));
+  const date = `${shifted.getUTCFullYear()}-${String(shifted.getUTCMonth()+1).padStart(2,"0")}-${String(shifted.getUTCDate()).padStart(2,"0")}`;
   const noonUtc = new Date(`${date}T12:00:00Z`);
   const offset = new Intl.DateTimeFormat("en-US", { timeZone, timeZoneName: "longOffset" }).formatToParts(noonUtc).find(part => part.type === "timeZoneName")?.value ?? "GMT+00:00";
   const match = offset.match(/GMT([+-])(\d{2}):(\d{2})/);
@@ -112,11 +115,14 @@ export default function DashboardPage() {
       }
       const { data: restaurantConfig } = await supabase.from("restaurants").select("timezone").eq("id", selected.restaurant_id).maybeSingle();
       const restaurantTimeZone = restaurantConfig?.timezone || "Asia/Kolkata";
-      const start = startOfTodayInZone(restaurantTimeZone, new Date());
+      const now = new Date();
+      const start = startOfTodayInZone(restaurantTimeZone, now);
+      const end = startOfTodayInZone(restaurantTimeZone, now, 1);
       const { data: rows, error: ordersError } = await supabase.from("orders")
         .select("id,order_no,status,total_paise,table_code,table_id,created_at,payment_status")
         .eq("restaurant_id", selected.restaurant_id)
         .gte("created_at", start)
+        .lt("created_at", end)
         .order("created_at", { ascending: false });
       if (cancelled) return;
       if (ordersError) { setDashboardError(ordersError.message); setDashboardLoading(false); return; }
