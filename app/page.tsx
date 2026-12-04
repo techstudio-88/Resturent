@@ -37,6 +37,7 @@ export default function DashboardPage() {
   const [tableCount, setTableCount] = useState<number | null>(null);
   const [dashboardLoading, setDashboardLoading] = useState(true);
   const [dashboardError, setDashboardError] = useState("");
+  const [dashboardRealtimeStatus, setDashboardRealtimeStatus] = useState<"connecting"|"live"|"offline">("connecting");
   useEffect(() => {
     const supabase = getSupabaseBrowserClient();
     if (!supabase) { router.replace("/login"); return; }
@@ -53,10 +54,13 @@ export default function DashboardPage() {
   useEffect(() => {
     if (!authReady) return;
     let cancelled = false;
+    let hasLoaded = false;
+    let refreshTimer: ReturnType<typeof setTimeout> | undefined;
+    let removeRealtime: (() => void) | null = null;
     async function loadWorkspace() {
       const supabase = getSupabaseBrowserClient();
       if (!supabase) return;
-      setDashboardLoading(true);
+      if (!hasLoaded) setDashboardLoading(true);
       setDashboardError("");
       const [{ data: context, error: contextError }, { data: authData }] = await Promise.all([
         supabase.rpc("get_my_tapmenu_context"),
@@ -69,6 +73,23 @@ export default function DashboardPage() {
       const memberships = Array.isArray(ctx.memberships) ? ctx.memberships : [];
       const selected = memberships[0] ?? null;
       setRestaurant(selected);
+      if (!removeRealtime) {
+        setDashboardRealtimeStatus("connecting");
+        let refreshChannel: ReturnType<typeof supabase.channel> | null = null;
+        const scheduleRefresh = () => {
+          if (refreshTimer) clearTimeout(refreshTimer);
+          refreshTimer = setTimeout(() => { void loadWorkspace(); }, 220);
+        };
+        refreshChannel = supabase.channel(`dashboard-live-${selected.restaurant_id}`)
+          .on("postgres_changes", { event: "*", schema: "public", table: "orders", filter: `restaurant_id=eq.${selected.restaurant_id}` }, scheduleRefresh)
+          .on("postgres_changes", { event: "*", schema: "public", table: "order_items", filter: `restaurant_id=eq.${selected.restaurant_id}` }, scheduleRefresh)
+          .on("postgres_changes", { event: "*", schema: "public", table: "tables", filter: `restaurant_id=eq.${selected.restaurant_id}` }, scheduleRefresh)
+          .subscribe(status => setDashboardRealtimeStatus(status === "SUBSCRIBED" ? "live" : status === "CHANNEL_ERROR" || status === "TIMED_OUT" ? "offline" : "connecting"));
+        removeRealtime = () => {
+          if (refreshTimer) clearTimeout(refreshTimer);
+          if (refreshChannel) void supabase.removeChannel(refreshChannel);
+        };
+      }
       const displayName = authData.user?.user_metadata?.display_name || authData.user?.email?.split("@")[0] || "Workspace member";
       setProfileName(String(displayName));
       if (!selected) {
@@ -118,11 +139,12 @@ export default function DashboardPage() {
       setTableCount(totalTables ?? 0);
 
       setDashboardLoading(false);
+      hasLoaded = true;
     }
     loadWorkspace().catch(error => {
       if (!cancelled) { setDashboardError(error instanceof Error ? error.message : "Unable to load workspace data."); setDashboardLoading(false); }
     });
-    return () => { cancelled = true; };
+    return () => { cancelled = true; removeRealtime?.(); };
   }, [authReady]);
   const [active, setActive] = useState("Overview");
   const [range, setRange] = useState("Today");
@@ -150,7 +172,7 @@ export default function DashboardPage() {
       <div className="metric-grid">{[{label:"Gross revenue",value:dashboardLoading?"—":currency(todayRevenue),change:"Live",up:true,icon:WalletCards,foot:"today",color:"violet"},{label:"Total orders",value:dashboardLoading?"—":String(todayOrders),change:"Live",up:true,icon:ShoppingBag,foot:"today",color:"orange"},{label:"Average order value",value:dashboardLoading?"—":currency(averageOrder),change:"Live",up:true,icon:CreditCard,foot:"today",color:"blue"},{label:"Tables",value:dashboardLoading?"—":String(tableCount ?? "—"),change:"Live",up:true,icon:Users,foot:"configured",color:"green"}].map((m,i)=>{const Icon=m.icon;return <motion.article initial={{opacity:0,y:14}} animate={{opacity:1,y:0}} transition={{delay:i*.07,duration:.4}} className="metric-card" key={m.label}><div className="metric-top"><span>{m.label}</span><div className={`metric-icon ${m.color}`}><Icon size={17}/></div></div><div className="metric-value">{m.value}</div><div className="metric-bottom"><span className={`trend ${m.up?"positive":"negative"}`}>{m.up?<ArrowUpRight size={14}/>:<ArrowDownRight size={14}/>} {m.change}</span><span>{m.foot}</span></div><div className={`metric-spark ${m.color}`}><span style={{height:`${48+i*7}%`}}/><span style={{height:`${68-i*4}%`}}/><span style={{height:`${56+i*6}%`}}/><span style={{height:`${82-i*5}%`}}/><span style={{height:`${63+i*3}%`}}/><span style={{height:`${92-i*4}%`}}/></div></motion.article>})}</div>
       <div className="dashboard-grid"><section className="panel revenue-panel"><div className="panel-head"><div><h3>Revenue overview</h3><p>Track your earnings throughout the day</p></div><button className="subtle-select">Today <ChevronDown size={13}/></button></div><div className="chart-summary"><strong>{dashboardLoading ? "—" : currency(todayRevenue)}</strong><span className="trend positive"><Activity size={14}/> LIVE</span><small>today’s recorded orders</small></div><div className="chart-area"><div className="chart-y"><span>₹10k</span><span>₹7.5k</span><span>₹5k</span><span>₹2.5k</span><span>₹0</span></div><div className="chart-main"><div className="chart-gridlines"><i/><i/><i/><i/><i/></div><svg viewBox="0 0 720 190" preserveAspectRatio="none" className="revenue-chart"><defs><linearGradient id="chartFill" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor="#a62d49" stopOpacity=".22"/><stop offset="100%" stopColor="#a62d49" stopOpacity="0"/></linearGradient></defs><path d={`M ${revenueChart.map((v,i)=>`${i*31.3},${180-v*1.55}`).join(" L ")} L 720 190 L 0 190 Z`} fill="url(#chartFill)"/><polyline points={revenueChart.map((v,i)=>`${i*31.3},${180-v*1.55}`).join(" ")} fill="none" stroke="#a62d49" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"/></svg><div className="chart-x"><span>12 AM</span><span>4 AM</span><span>8 AM</span><span>12 PM</span><span>4 PM</span><span>8 PM</span><span>11 PM</span></div></div></div></section>
       <section className="panel channel-panel"><div className="panel-head"><div><h3>Order channels</h3><p>Where your guests order from</p></div><button className="more-btn"><MoreHorizontal size={18}/></button></div><div className="donut-wrap"><div className="donut" style={{background:`conic-gradient(#873047 0 ${todayOrders ? dineInOrders/todayOrders*100 : 0}%,#dba978 ${todayOrders ? dineInOrders/todayOrders*100 : 0}% 100%)`}}><div><strong>{todayOrders}</strong><span>Today</span></div></div></div><div className="channel-legend"><div><i className="legend-dot qr"/><span>QR dine-in</span><strong>{dineInOrders} <small>{todayOrders ? Math.round(dineInOrders/todayOrders*100) : 0}%</small></strong></div><div><i className="legend-dot takeaway"/><span>Takeaway</span><strong>{takeawayOrders} <small>{todayOrders ? Math.round(takeawayOrders/todayOrders*100) : 0}%</small></strong></div><div><i className="legend-dot online"/><span>Other</span><strong>0 <small>0%</small></strong></div></div></section></div>
-      <section className="panel orders-panel"><div className="panel-head"><div><h3>Today’s order activity <span className="live-pill"><i/> TODAY</span></h3><p>Stay on top of every guest order</p></div><button className="view-all" onClick={()=>router.push("/orders")}>View all orders <ChevronRight size={15}/></button></div>{dashboardError && <div className="dashboard-alert" role="status">{dashboardError}</div>}<div className="orders-table"><div className="order-row order-header"><span>ORDER</span><span>TABLE / TYPE</span><span>ITEMS</span><span>AMOUNT</span><span>STATUS</span><span>TIME</span><span/></div>{liveOrders.map((o)=> <div className="order-row" key={o.id}><strong className="order-id">#{o.orderNo || o.id.slice(0,8)}</strong><span className="guest-name">{o.table}<small>{o.paymentStatus || "Payment status pending"}</small></span><span className="order-items">{o.items}</span><strong className="order-amount">{currency(o.amount)}</strong><span><i className={`status-pill ${statusTone(o.status)}`}>{o.status}</i></span><span className="order-time"><Clock3 size={13}/>{timeAgo(o.createdAt)}</span><button className="row-more" aria-label={`Order ${o.orderNo}`}><MoreHorizontal size={17}/></button></div>)}{!dashboardLoading && liveOrders.length===0 && <div className="empty-orders">No orders have been recorded today yet.</div>}{dashboardLoading && <div className="empty-orders">Loading live order activity…</div>}</div></section>
+      <section className="panel orders-panel"><div className="panel-head"><div><h3>Today’s order activity <span className="live-pill"><i/> {dashboardRealtimeStatus==="live"?"LIVE":dashboardRealtimeStatus==="offline"?"OFFLINE":"SYNCING"}</span></h3><p>Stay on top of every guest order</p></div><button className="view-all" onClick={()=>router.push("/orders")}>View all orders <ChevronRight size={15}/></button></div>{dashboardError && <div className="dashboard-alert" role="status">{dashboardError}</div>}<div className="orders-table"><div className="order-row order-header"><span>ORDER</span><span>TABLE / TYPE</span><span>ITEMS</span><span>AMOUNT</span><span>STATUS</span><span>TIME</span><span/></div>{liveOrders.map((o)=> <div className="order-row" key={o.id}><strong className="order-id">#{o.orderNo || o.id.slice(0,8)}</strong><span className="guest-name">{o.table}<small>{o.paymentStatus || "Payment status pending"}</small></span><span className="order-items">{o.items}</span><strong className="order-amount">{currency(o.amount)}</strong><span><i className={`status-pill ${statusTone(o.status)}`}>{o.status}</i></span><span className="order-time"><Clock3 size={13}/>{timeAgo(o.createdAt)}</span><button className="row-more" aria-label={`Order ${o.orderNo}`}><MoreHorizontal size={17}/></button></div>)}{!dashboardLoading && liveOrders.length===0 && <div className="empty-orders">No orders have been recorded today yet.</div>}{dashboardLoading && <div className="empty-orders">Loading live order activity…</div>}</div></section>
       <footer className="footer"><span>© 2026 TapMenu Technologies</span><span><LifeBuoy size={13}/> Help centre <span className="footer-dot">·</span> <CircleHelp size={13}/> Documentation</span><span>Made for better hospitality <span className="footer-heart">✦</span></span></footer>
       </div>
     </section>
