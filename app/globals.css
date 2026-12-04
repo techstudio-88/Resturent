@@ -1716,3 +1716,46 @@ button,a,[role="button"]{-webkit-tap-highlight-color:transparent}
 @media(max-width:900px){.workspace-overview .overview-action-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.workspace-overview .overview-action-intro{grid-column:1/-1;padding:8px 2px 2px}}
 @media(max-width:600px){.workspace-overview .overview-action-grid{grid-template-columns:minmax(0,1fr);gap:8px;margin-top:14px}.workspace-overview .overview-action-intro{padding:7px 2px 4px}.workspace-overview .overview-action-card{min-height:70px;padding:11px 12px}.workspace-overview .hero-live-chip{margin-left:4px;padding:4px 7px;font-size:8px}.workspace-overview .hero-strip{border-radius:17px}.workspace-overview .hero-stats{gap:12px}}
 @media(prefers-reduced-motion:reduce){.workspace-overview>.page-heading,.workspace-overview .metric-card,.workspace-overview .hero-live-chip i{animation:none!important}.workspace-overview .overview-action-card,.workspace-overview .dashboard-ops-grid article{transition:none!important}}
+
+
+/* Owner Workspace Overview — mobile quick-action repair */
+.app-shell .workspace-overview .workspace-quick-actions{min-width:0;overflow:visible}
+.app-shell .workspace-overview .quick-actions-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-items:stretch;gap:10px}
+.app-shell .workspace-overview .quick-action-card{display:flex;flex-direction:row;align-items:center;justify-content:flex-start;gap:10px;min-width:0;min-height:86px;padding:13px 34px 13px 12px;text-align:left}
+.app-shell .workspace-overview .quick-action-copy{display:flex;flex:1 1 auto;flex-direction:column;gap:4px;min-width:0;max-width:100%;white-space:normal}
+.app-shell .workspace-overview .quick-action-copy small,.app-shell .workspace-overview .quick-action-copy strong,.app-shell .workspace-overview .quick-action-copy em{display:block;max-width:100%;white-space:normal;overflow-wrap:anywhere;word-break:normal}
+.app-shell .workspace-overview .quick-action-copy small{font-size:8px;line-height:1.3;letter-spacing:.09em}
+.app-shell .workspace-overview .quick-action-copy strong{font-size:12px;line-height:1.3}
+.app-shell .workspace-overview .quick-action-copy em{font-size:10px;line-height:1.4}
+.app-shell .workspace-overview .quick-action-icon{flex:0 0 38px;width:38px;height:38px}
+.app-shell .workspace-overview .quick-action-arrow{right:8px;top:8px}
+@media(max-width:1050px){
+ .app-shell .workspace-overview .quick-actions-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:600px){
+ .app-shell .workspace-overview .workspace-quick-actions{padding:14px;margin-bottom:20px}
+ .app-shell .workspace-overview .quick-actions-heading{align-items:flex-start}
+ .app-shell .workspace-overview .quick-actions-grid{grid-template-columns:minmax(0,1fr);gap:9px}
+ .app-shell .workspace-overview .quick-action-card{flex-direction:row;align-items:center;min-height:74px;padding:11px 36px 11px 12px;gap:11px;border-radius:14px}
+ .app-shell .workspace-overview .quick-action-icon{flex-basis:40px;width:40px;height:40px}
+ .app-shell .workspace-overview .quick-action-copy{padding:0;gap:3px}
+ .app-shell .workspace-overview .quick-action-copy small{font-size:8px}
+ .app-shell .workspace-overview .quick-action-copy strong{font-size:13px;line-height:1.3}
+ .app-shell .workspace-overview .quick-action-copy em{font-size:10px;line-height:1.35}
+ .app-shell .workspace-overview .quick-action-arrow{right:9px;top:50%;transform:translateY(-50%)}
+ .app-shell .workspace-overview .quick-action-card:hover .quick-action-arrow{transform:translate(2px,calc(-50% - 2px))}
+}
+@media(max-width:390px){
+ .app-shell .workspace-overview .quick-actions-grid{grid-template-columns:minmax(0,1fr)}
+ .app-shell .workspace-overview .quick-action-card{min-height:72px;padding:10px 34px 10px 10px}
+ .app-shell .workspace-overview .quick-action-copy strong{font-size:12px}
+ .app-shell .workspace-overview .quick-action-copy em{font-size:9px}
+}
+/* The install prompt remains fixed but never covers the Overview content. */
+.app-shell:has(.pwa-install-banner) .workspace-overview{padding-bottom:112px}
+@media(max-width:600px){
+ .app-shell .pwa-install-banner{bottom:max(10px,env(safe-area-inset-bottom));width:calc(100vw - 20px);gap:8px;padding:10px;border-radius:14px}
+ .app-shell .pwa-install-copy{min-width:0}
+ .app-shell .pwa-install-copy span{font-size:9px}
+ .app-shell .pwa-install-action{padding:9px 10px;font-size:9px}
+}
