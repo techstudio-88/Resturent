@@ -47,9 +47,9 @@ export default function AnalyticsPage(){
    const old=itemText.get(item.order_id)||[];
    itemText.set(item.order_id,[...old, `${item.quantity} x ${item.name_snapshot}`]);
   }
-  const data=filtered.map(o=>[o.order_no,o.status,o.payment_status,(o.total_paise/100).toFixed(2),new Date(o.created_at).toISOString(),(itemText.get(o.id)||[]).join("; ")]);
+  const data=filtered.map(o=>[o.order_no,o.status,o.payment_status,(o.total_paise/100).toFixed(2),new Date(o.created_at).toISOString(),o.branch_id?(branches.find(branch=>branch.id===o.branch_id)?.name??"Other branch"):"Unassigned",(itemText.get(o.id)||[]).join("; ")]);
   const cell=(v:string|number)=>{const raw=String(v).replace(/[\r\n]+/g," ");const safe=/^[=+@\-]/.test(raw)?`'${raw}`:raw;return `"${safe.replace(/"/g,'""')}"`;};
-  const csv=[["Order #","Status","Payment","Total INR","Created at","Items"],...data].map(row=>row.map(cell).join(",")).join("\r\n");
+  const csv=[["Order #","Status","Payment","Total INR","Created at","Branch","Items"],...data].map(row=>row.map(cell).join(",")).join("\r\n");
   const url=URL.createObjectURL(new Blob(["\uFEFF",csv],{type:"text/csv;charset=utf-8"}));
   const a=document.createElement("a");a.href=url;a.download=`tapmenu-analytics-${range}d-${new Date().toISOString().slice(0,10)}.csv`;a.click();
   window.setTimeout(()=>URL.revokeObjectURL(url),1000);
