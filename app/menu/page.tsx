@@ -51,7 +51,7 @@ export default function MenuManagementPage() {
     const membership = ctx.memberships?.[0] ?? null;
     if (ctx.disabled || !membership) { setError("No active restaurant workspace is linked to this account."); setLoading(false); return; }
     setRestaurant(membership);
-    const [categoryResult, itemResult, stationResult] = await Promise.all([
+    const [categoryResult, itemResult, stationResult, inventoryResult, recipeResult] = await Promise.all([
       supabase.from("menu_categories").select("*").eq("restaurant_id", membership.restaurant_id).order("sort"),
       supabase.from("menu_items").select("*").eq("restaurant_id", membership.restaurant_id).order("sort"),
       supabase.from("kitchen_stations").select("id,name").eq("restaurant_id", membership.restaurant_id).eq("active", true).order("sort"),
