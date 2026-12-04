@@ -396,3 +396,7 @@
 
 /* Menu item image URL editor */
 .menu-image-preview{display:flex;align-items:center;gap:12px;border:1px solid #eee5e8;border-radius:10px;padding:9px;margin-top:-4px;color:#806b74;font-size:10px}.menu-image-preview img{width:72px;height:60px;object-fit:cover;border-radius:7px;background:#f5eef1}.menu-image-preview img[style*="hidden"]{display:none}
+
+
+/* Featured menu item controls */
+.menu-featured-button{display:inline-flex;align-items:center;justify-content:center;border:1px solid #eadde2;border-radius:8px;background:#fff;color:#80556a;padding:7px 9px;font-size:9px;font-weight:800;white-space:nowrap}.menu-featured-button.active{background:#fbf3e5;border-color:#e8d4a9;color:#89672e}.menu-featured-button:disabled{opacity:.45;cursor:not-allowed}
