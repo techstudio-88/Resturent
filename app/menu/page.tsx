@@ -14,6 +14,8 @@ type Station = { id: string; name: string };
 type StockItem = Tables<"inventory_items">;
 type Recipe = Tables<"menu_item_recipes">;
 type MenuVariant = Tables<"menu_item_variants">;
+type CustomGroup = Tables<"customization_groups">;
+type CustomOption = Tables<"customization_options">;
 type RecipeDraft = { inventory_item_id: string; quantity_per_item: string };
 
 const inr = (paise: number) => new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format(paise / 100);
@@ -51,8 +53,13 @@ export default function MenuManagementPage() {
   const [prepMinutes, setPrepMinutes] = useState("10");
   const [customItem, setCustomItem] = useState<MenuItem | null>(null);
   const [variantDrafts, setVariantDrafts] = useState<{id?:string;name:string;price:string}[]>([]);
+  const [customGroups, setCustomGroups] = useState<CustomGroup[]>([]);
+  const [selectedGroupId, setSelectedGroupId] = useState<string | null>(null);
   const [addonGroupName, setAddonGroupName] = useState("Add-ons");
-  const [addonOptions, setAddonOptions] = useState<{name:string;price:string}[]>([{name:"",price:"0"}]);
+  const [addonKind, setAddonKind] = useState<"single"|"multiple">("multiple");
+  const [addonRequired, setAddonRequired] = useState(false);
+  const [addonAllowQuantity, setAddonAllowQuantity] = useState(true);
+  const [addonOptions, setAddonOptions] = useState<{id?:string;name:string;price:string;available:boolean;is_default:boolean}[]>([{name:"",price:"0",available:true,is_default:false}]);
   const [customSaving, setCustomSaving] = useState(false);
 
   const loadMenu = useCallback(async () => {
@@ -288,38 +295,50 @@ export default function MenuManagementPage() {
     await loadMenu();
   }
 
-  async function openCustomizations(item: MenuItem) {
-    const supabase=getSupabaseBrowserClient(); if(!supabase||!restaurant)return;
-    setCustomItem(item); setNotice("");
-    const {data,error}=await supabase.from("menu_item_variants").select("*").eq("restaurant_id",restaurant.restaurant_id).eq("item_id",item.id).order("sort");
+  function resetAddonEditor(group:CustomGroup|null){setSelectedGroupId(group?.id??null);setAddonGroupName(group?.name??"Add-ons");setAddonKind(group?.max_select===1?"single":"multiple");setAddonRequired((group?.min_select??0)>0);setAddonAllowQuantity(group?.allow_quantity??true);setAddonOptions([{name:"",price:"0",available:true,is_default:false}]);}
+  async function loadAddonGroup(group:CustomGroup){
+    const supabase=getSupabaseBrowserClient();if(!supabase||!restaurant)return;
+    setSelectedGroupId(group.id);setAddonGroupName(group.name);setAddonKind(group.max_select===1?"single":"multiple");setAddonRequired(group.min_select>0);setAddonAllowQuantity(group.allow_quantity);
+    const {data,error}=await supabase.from("customization_options").select("*").eq("restaurant_id",restaurant.restaurant_id).eq("group_id",group.id).order("sort");
     if(error){setNotice(error.message);return;}
-    setVariantDrafts(((data??[]) as MenuVariant[]).map(row=>({id:row.id,name:row.name,price:(row.price_delta_paise/100).toFixed(2)})));
-    setAddonGroupName("Add-ons");setAddonOptions([{name:"",price:"0"}]);
+    setAddonOptions(((data??[]) as CustomOption[]).map(row=>({id:row.id,name:row.name,price:(row.price_paise/100).toFixed(2),available:row.available,is_default:row.is_default})));
+  }
+  async function openCustomizations(item:MenuItem){
+    const supabase=getSupabaseBrowserClient();if(!supabase||!restaurant)return;setCustomItem(item);setNotice("");setSelectedGroupId(null);
+    const [vr,lr]=await Promise.all([supabase.from("menu_item_variants").select("*").eq("restaurant_id",restaurant.restaurant_id).eq("item_id",item.id).order("sort"),supabase.from("menu_item_customization_groups").select("group_id,sort").eq("restaurant_id",restaurant.restaurant_id).eq("item_id",item.id).order("sort")]);
+    if(vr.error||lr.error){setNotice(vr.error?.message||lr.error?.message||"Unable to load customization.");return;}
+    setVariantDrafts(((vr.data??[]) as MenuVariant[]).map(row=>({id:row.id,name:row.name,price:(row.price_delta_paise/100).toFixed(2)})));
+    const ids=(lr.data??[]).map(row=>row.group_id);
+    if(!ids.length){setCustomGroups([]);resetAddonEditor(null);return;}
+    const {data:groups,error}=await supabase.from("customization_groups").select("*").eq("restaurant_id",restaurant.restaurant_id).in("id",ids).order("sort");
+    if(error){setNotice(error.message);return;}setCustomGroups((groups??[]) as CustomGroup[]);if(groups?.[0])await loadAddonGroup(groups[0] as CustomGroup);else resetAddonEditor(null);
   }
   async function saveCustomization(event:FormEvent<HTMLFormElement>){
     event.preventDefault();const supabase=getSupabaseBrowserClient();if(!supabase||!restaurant||!customItem)return;
-    const rows=variantDrafts.map(row=>({...row,name:row.name.trim(),price:Number(row.price)}));
-    if(rows.some(row=>!row.name||!Number.isFinite(row.price)||row.price<0||row.price>1000000)){setNotice("Enter valid size names and prices.");return;}
-    const extras=addonOptions.map(row=>({name:row.name.trim(),price:Number(row.price)})).filter(row=>row.name);
-    if(extras.some(row=>!Number.isFinite(row.price)||row.price<0||row.price>1000000)){setNotice("Enter valid add-on prices.");return;}
+    const vs=variantDrafts.map(r=>({...r,name:r.name.trim(),price:Number(r.price)}));
+    if(vs.some(r=>!r.name||!Number.isFinite(r.price)||r.price<0||r.price>1000000)){setNotice("Enter valid size names and prices.");return;}
+    const opts=addonOptions.map(r=>({...r,name:r.name.trim(),price:Number(r.price)}));
+    if(opts.some(r=>r.name&&(!Number.isFinite(r.price)||r.price<0||r.price>1000000))){setNotice("Enter valid add-on prices.");return;}
+    const clean=opts.filter(r=>r.name);if(addonRequired&&!clean.length){setNotice("Add an option to this required group.");return;}
     setCustomSaving(true);setNotice("");
-    const keep=rows.filter(row=>row.id).map(row=>row.id as string);
-    const {data:old}=await supabase.from("menu_item_variants").select("id").eq("restaurant_id",restaurant.restaurant_id).eq("item_id",customItem.id);
-    const remove=(old??[]).map(row=>row.id).filter(id=>!keep.includes(id));
-    if(remove.length){const {error}=await supabase.from("menu_item_variants").delete().in("id",remove).eq("restaurant_id",restaurant.restaurant_id);if(error){setCustomSaving(false);setNotice(error.message);return;}}
-    for(let i=0;i<rows.length;i++){const row=rows[i];const payload={name:row.name,price_delta_paise:Math.round(row.price*100),available:true,is_default:i===0,sort:i};
-      const result=row.id?await supabase.from("menu_item_variants").update(payload).eq("id",row.id).eq("restaurant_id",restaurant.restaurant_id).select("id").maybeSingle():await supabase.from("menu_item_variants").insert({...payload,item_id:customItem.id,restaurant_id:restaurant.restaurant_id}).select("id").single();
-      if(result.error||!result.data){setCustomSaving(false);setNotice(result.error?.message||"Could not save a size.");return;}
-    }
-    if(extras.length){const {data:group,error:groupError}=await supabase.from("customization_groups").insert({restaurant_id:restaurant.restaurant_id,name:addonGroupName.trim()||"Add-ons",kind:"addon",min_select:0,max_select:extras.length,allow_quantity:true,sort:0}).select("id").single();
-      if(groupError||!group){setCustomSaving(false);setNotice(groupError?.message||"Could not create add-on group.");return;}
-      const {error:optionError}=await supabase.from("customization_options").insert(extras.map((row,index)=>({restaurant_id:restaurant.restaurant_id,group_id:group.id,name:row.name,price_paise:Math.round(row.price*100),sort:index,available:true,is_default:false,price_by_size:{}})));
-      if(optionError){await supabase.from("customization_groups").delete().eq("id",group.id).eq("restaurant_id",restaurant.restaurant_id);setCustomSaving(false);setNotice(optionError.message);return;}
-      const {error:linkError}=await supabase.from("menu_item_customization_groups").insert({restaurant_id:restaurant.restaurant_id,item_id:customItem.id,group_id:group.id,sort:0});
-      if(linkError){await supabase.from("customization_groups").delete().eq("id",group.id).eq("restaurant_id",restaurant.restaurant_id);setCustomSaving(false);setNotice(linkError.message);return;}
-    }
-    setCustomSaving(false);setCustomItem(null);setNotice("Dish sizes and add-ons saved.");
+    const {data:oldV,error:readV}=await supabase.from("menu_item_variants").select("id").eq("restaurant_id",restaurant.restaurant_id).eq("item_id",customItem.id);
+    if(readV){setCustomSaving(false);setNotice(readV.message);return;}
+    const keepV=vs.filter(r=>r.id).map(r=>r.id as string);const dropV=(oldV??[]).map(r=>r.id).filter(id=>!keepV.includes(id));
+    if(dropV.length){const {error}=await supabase.from("menu_item_variants").delete().in("id",dropV).eq("restaurant_id",restaurant.restaurant_id);if(error){setCustomSaving(false);setNotice(error.message);return;}}
+    for(let i=0;i<vs.length;i++){const r=vs[i],payload={name:r.name,price_delta_paise:Math.round(r.price*100),available:true,is_default:i===0,sort:i};const result=r.id?await supabase.from("menu_item_variants").update(payload).eq("id",r.id).eq("restaurant_id",restaurant.restaurant_id).select("id").maybeSingle():await supabase.from("menu_item_variants").insert({...payload,item_id:customItem.id,restaurant_id:restaurant.restaurant_id}).select("id").single();if(result.error||!result.data){setCustomSaving(false);setNotice(result.error?.message||"Could not save size.");return;}}
+    if(clean.length){
+      const gp={name:addonGroupName.trim()||"Add-ons",kind:addonKind==="single"?"single":"addon",min_select:addonRequired?1:0,max_select:addonKind==="single"?1:clean.length,allow_quantity:addonAllowQuantity,sort:Math.max(0,customGroups.findIndex(g=>g.id===selectedGroupId))};
+      let gid=selectedGroupId;
+      if(gid){const {error}=await supabase.from("customization_groups").update(gp).eq("id",gid).eq("restaurant_id",restaurant.restaurant_id);if(error){setCustomSaving(false);setNotice(error.message);return;}}
+      else{const {data,error}=await supabase.from("customization_groups").insert({...gp,restaurant_id:restaurant.restaurant_id}).select("id").single();if(error||!data){setCustomSaving(false);setNotice(error?.message||"Could not create group.");return;}gid=data.id;const {error:linkError}=await supabase.from("menu_item_customization_groups").insert({restaurant_id:restaurant.restaurant_id,item_id:customItem.id,group_id:gid,sort:customGroups.length});if(linkError){setCustomSaving(false);setNotice(linkError.message);return;}}
+      const {data:oldO,error:readO}=await supabase.from("customization_options").select("id").eq("restaurant_id",restaurant.restaurant_id).eq("group_id",gid);if(readO){setCustomSaving(false);setNotice(readO.message);return;}
+      const keepO=clean.filter(r=>r.id).map(r=>r.id as string);const dropO=(oldO??[]).map(r=>r.id).filter(id=>!keepO.includes(id));
+      if(dropO.length){const {error}=await supabase.from("customization_options").delete().in("id",dropO).eq("restaurant_id",restaurant.restaurant_id);if(error){setCustomSaving(false);setNotice(error.message);return;}}
+      for(let i=0;i<clean.length;i++){const r=clean[i],payload={name:r.name,price_paise:Math.round(r.price*100),available:r.available,is_default:r.is_default,sort:i,price_by_size:{}};const result=r.id?await supabase.from("customization_options").update(payload).eq("id",r.id).eq("restaurant_id",restaurant.restaurant_id).select("id").maybeSingle():await supabase.from("customization_options").insert({...payload,restaurant_id:restaurant.restaurant_id,group_id:gid}).select("id").single();if(result.error||!result.data){setCustomSaving(false);setNotice(result.error?.message||"Could not save option.");return;}}
+    }else if(selectedGroupId){const {error}=await supabase.from("menu_item_customization_groups").delete().eq("restaurant_id",restaurant.restaurant_id).eq("item_id",customItem.id).eq("group_id",selectedGroupId);if(error){setCustomSaving(false);setNotice(error.message);return;}const {error:delError}=await supabase.from("customization_groups").delete().eq("id",selectedGroupId).eq("restaurant_id",restaurant.restaurant_id);if(delError){setCustomSaving(false);setNotice(delError.message);return;}}
+    setCustomSaving(false);setNotice("Sizes and add-ons updated.");await openCustomizations(customItem);
   }
+  async function deleteAddonGroup(group:CustomGroup){const supabase=getSupabaseBrowserClient();if(!supabase||!restaurant||!customItem)return;if(!window.confirm("Delete this customization group from this dish?"))return;setCustomSaving(true);const {error:unlink}=await supabase.from("menu_item_customization_groups").delete().eq("restaurant_id",restaurant.restaurant_id).eq("item_id",customItem.id).eq("group_id",group.id);if(unlink){setCustomSaving(false);setNotice(unlink.message);return;}const {error}=await supabase.from("customization_groups").delete().eq("restaurant_id",restaurant.restaurant_id).eq("id",group.id);setCustomSaving(false);if(error){setNotice(error.message);return;}const remaining=customGroups.filter(g=>g.id!==group.id);setCustomGroups(remaining);if(remaining[0])await loadAddonGroup(remaining[0]);else resetAddonEditor(null);setNotice("Customization group deleted.");}
   async function createCategory(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const supabase = getSupabaseBrowserClient();
@@ -386,22 +405,17 @@ export default function MenuManagementPage() {
     </div>
     {customItem && <div className="menu-modal-backdrop" onClick={() => setCustomItem(null)}><section className="menu-modal menu-custom-modal" onClick={event=>event.stopPropagation()}>
       <button className="menu-modal-close" onClick={()=>setCustomItem(null)} aria-label="Close"><X size={18}/></button>
-      <div className="menu-modal-eyebrow">DISH CUSTOMISATION</div><h2>Sizes & add-ons · {customItem.name}</h2>
-      <p>Set size price differences and guest-selectable extras. Prices are added to the base dish price.</p>
+      <div className="menu-modal-eyebrow">DISH CUSTOMISATION</div><h2>Sizes & add-ons · {customItem.name}</h2><p>Edit existing groups or create a new one. Saving updates the selected group instead of duplicating it.</p>
       <form onSubmit={saveCustomization}><h3>Sizes / variants</h3>
-        {variantDrafts.map((row,index)=><div className="menu-custom-row" key={index}>
-          <label>Size name<input required maxLength={60} value={row.name} onChange={event=>setVariantDrafts(old=>old.map((v,i)=>i===index?{...v,name:event.target.value}:v))} placeholder="Half / Full / Large"/></label>
-          <label>Extra price (₹)<input required type="number" min="0" step="0.01" value={row.price} onChange={event=>setVariantDrafts(old=>old.map((v,i)=>i===index?{...v,price:event.target.value}:v))}/></label>
-          <button type="button" className="menu-recipe-remove" onClick={()=>setVariantDrafts(old=>old.filter((_,i)=>i!==index))} aria-label="Remove size"><X size={15}/></button></div>)}
+        {variantDrafts.map((row,index)=><div className="menu-custom-row" key={row.id??index}><label>Size<input required value={row.name} onChange={event=>setVariantDrafts(old=>old.map((v,i)=>i===index?{...v,name:event.target.value}:v))}/></label><label>Extra price (₹)<input type="number" min="0" step="0.01" value={row.price} onChange={event=>setVariantDrafts(old=>old.map((v,i)=>i===index?{...v,price:event.target.value}:v))}/></label><button type="button" onClick={()=>setVariantDrafts(old=>old.filter((_,i)=>i!==index))} aria-label="Remove size"><X size={15}/></button></div>)}
         <button type="button" className="menu-secondary" onClick={()=>setVariantDrafts(old=>[...old,{name:"",price:"0"}])}><Plus size={14}/> Add size</button>
-        <div className="menu-custom-divider"/><h3>Add-ons / extras</h3>
-        <label>Group name<input value={addonGroupName} maxLength={80} onChange={event=>setAddonGroupName(event.target.value)}/></label>
-        {addonOptions.map((row,index)=><div className="menu-custom-row" key={index}>
-          <label>Option<input value={row.name} maxLength={80} onChange={event=>setAddonOptions(old=>old.map((v,i)=>i===index?{...v,name:event.target.value}:v))} placeholder="Extra cheese / Toppings"/></label>
-          <label>Extra price (₹)<input type="number" min="0" step="0.01" value={row.price} onChange={event=>setAddonOptions(old=>old.map((v,i)=>i===index?{...v,price:event.target.value}:v))}/></label>
-          <button type="button" className="menu-recipe-remove" onClick={()=>setAddonOptions(old=>old.filter((_,i)=>i!==index))} aria-label="Remove add-on"><X size={15}/></button></div>)}
-        <button type="button" className="menu-secondary" onClick={()=>setAddonOptions(old=>[...old,{name:"",price:"0"}])}><Plus size={14}/> Add extra</button>
-        {notice && <div className="menu-notice">{notice}</div>}<button className="menu-primary menu-form-submit" disabled={customSaving}>{customSaving?"Saving…":"Save sizes & add-ons"} <Check size={16}/></button>
+        <div className="menu-custom-divider"/><h3>Existing customization groups</h3>
+        <div className="menu-custom-group-tabs">{customGroups.map(group=><div className="menu-custom-group-tab" key={group.id}><button type="button" className={selectedGroupId===group.id?"active":""} onClick={()=>void loadAddonGroup(group)}>{group.name}</button><button type="button" onClick={()=>void deleteAddonGroup(group)} disabled={customSaving} aria-label={"Delete "+group.name}><X size={13}/></button></div>)}<button type="button" className="menu-secondary" onClick={()=>resetAddonEditor(null)}><Plus size={13}/> New group</button></div>
+        <label>Group name<input required value={addonGroupName} onChange={event=>setAddonGroupName(event.target.value)}/></label>
+        <div className="menu-form-grid"><label>Selection<select value={addonKind} onChange={event=>setAddonKind(event.target.value as "single"|"multiple")}><option value="single">Single choice</option><option value="multiple">Multiple choices</option></select></label><label className="menu-check-label"><input type="checkbox" checked={addonRequired} onChange={event=>setAddonRequired(event.target.checked)}/> Required</label><label className="menu-check-label"><input type="checkbox" checked={addonAllowQuantity} onChange={event=>setAddonAllowQuantity(event.target.checked)}/> Allow quantities</label></div>
+        {addonOptions.map((row,index)=><div className="menu-custom-row" key={row.id??index}><label>Option<input value={row.name} onChange={event=>setAddonOptions(old=>old.map((v,i)=>i===index?{...v,name:event.target.value}:v))}/></label><label>Extra price (₹)<input type="number" min="0" step="0.01" value={row.price} onChange={event=>setAddonOptions(old=>old.map((v,i)=>i===index?{...v,price:event.target.value}:v))}/></label><button type="button" onClick={()=>setAddonOptions(old=>old.filter((_,i)=>i!==index))} aria-label="Remove option"><X size={15}/></button><label className="menu-check-label"><input type="checkbox" checked={row.available} onChange={event=>setAddonOptions(old=>old.map((v,i)=>i===index?{...v,available:event.target.checked}:v))}/> Available</label><label className="menu-check-label"><input type="checkbox" checked={row.is_default} onChange={event=>setAddonOptions(old=>old.map((v,i)=>i===index?{...v,is_default:event.target.checked}:v))}/> Default</label></div>)}
+        <button type="button" className="menu-secondary" onClick={()=>setAddonOptions(old=>[...old,{name:"",price:"0",available:true,is_default:false}])}><Plus size={14}/> Add option</button>
+        {notice&&<div className="menu-notice">{notice}</div>}<button className="menu-primary menu-form-submit" disabled={customSaving}>{customSaving?"Saving…":"Save group & sizes"} <Check size={16}/></button>
       </form></section></div>}
     {recipeItem && <div className="menu-modal-backdrop" onClick={() => setRecipeItem(null)}><section className="menu-modal menu-recipe-modal" onClick={event => event.stopPropagation()}>
       <button className="menu-modal-close" onClick={() => setRecipeItem(null)} aria-label="Close"><X size={18}/></button>
