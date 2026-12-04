@@ -19,7 +19,12 @@ begin
   base_slug:=trim(both '-' from regexp_replace(lower(clean_name),'[^a-z0-9]+','-','g'));
   if base_slug='' then base_slug:='restaurant'; end if;
   new_slug:=left(base_slug,70)||'-'||substr(replace(gen_random_uuid()::text,'-',''),1,7);
-  insert into public.restaurants(name,slug,status,primary_owner_user_id,plan_id) values(clean_name,new_slug,'active',caller,trial_plan.id) returning id into new_restaurant_id;
+  insert into public.restaurants(name,slug,status,primary_owner_user_id,plan_id,primary_color,accent_color)
+    values(clean_name,new_slug,'active',caller,trial_plan.id,'#401522','#D8B77A')
+    returning id into new_restaurant_id;
+  insert into public.restaurant_settings(restaurant_id)
+    values(new_restaurant_id)
+    on conflict (restaurant_id) do nothing;
   insert into public.restaurant_members(restaurant_id,user_id,role,is_active) values(new_restaurant_id,caller,'owner',true);
   insert into public.subscriptions(restaurant_id,plan_id,status,starts_at,current_period_end) values(new_restaurant_id,trial_plan.id,'trialing',now(),now()+interval '14 days');
   insert into public.platform_audit_logs(actor_user_id,restaurant_id,action,target_type,target_id,metadata)
