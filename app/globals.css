@@ -420,3 +420,7 @@
 /* Floor table directory search */
 .floor-table-search{display:flex;align-items:center;gap:7px;min-width:190px;padding:8px 10px;border:1px solid #ece3e7;border-radius:9px;background:#fff;color:#927f87}.floor-table-search input{border:0;outline:0;min-width:0;width:100%;font-size:10px;color:#3d2a34;background:transparent}
 @media(max-width:650px){.team-directory-search{min-width:100%}.team-directory-tools>select{flex:1}.floor-table-search{width:100%;min-width:0}.floor-toolbar{flex-wrap:wrap}}
+
+
+/* Branch-aware analytics controls */
+.analytics-branch-filter{display:flex;align-items:center;gap:7px;color:#8e7d84;font-size:9px;font-weight:800;white-space:nowrap}.analytics-branch-filter select{max-width:190px;border:1px solid #eadfe3;border-radius:8px;background:#fff;color:#49333e;padding:9px 10px;font:inherit}.analytics-branch-panel{margin-top:16px}.analytics-branch-panel .analytics-status-row small{color:#8e7d84;font-size:9px;white-space:nowrap}@media(max-width:620px){.analytics-branch-filter{width:100%;justify-content:space-between}.analytics-branch-filter select{flex:1;max-width:none}.analytics-toolbar-actions{width:100%;flex-wrap:wrap}}
