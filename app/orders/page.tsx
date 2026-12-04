@@ -177,7 +177,7 @@ export default function OrdersPage() {
       <div class="rule"></div><h1>Order #${order.order_no}</h1>
       <div>${escapeHtml(order.table_code ? `Table ${order.table_code}` : "Takeaway")}</div>
       <div class="muted">${escapeHtml(new Date(order.created_at).toLocaleString("en-IN"))}</div>
-      <div class="muted">Status: ${escapeHtml(order.status)} · Payment: ${escapeHtml(order.payment_status || "pending")}</div>
+      <div class="muted">Status: ${escapeHtml(order.status)} · Payment: ${escapeHtml(order.payment_status || "pending")} · Method: ${escapeHtml(order.payment_method || "not recorded")}</div>
       <div class="rule"></div><table><tbody>${itemRows || "<tr><td>Item details unavailable</td><td>—</td></tr>"}</tbody></table>
       <div class="total"><span>Total</span><span>${escapeHtml(amount(order.total_paise))}</span></div>
       ${order.notes ? `<div class="note"><b>Order note:</b> ${escapeHtml(order.notes)}</div>` : ""}
