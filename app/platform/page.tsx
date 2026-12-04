@@ -19,7 +19,7 @@ const emptyForm={id:"",code:"",name:"",description:"",price:"0",interval:"monthl
 export default function PlatformPage(){
  const router=useRouter();
  const [admin,setAdmin]=useState(false);const [loading,setLoading]=useState(true);const [saving,setSaving]=useState(false);
- const [platformAdmins,setPlatformAdmins]=useState<PlatformAdmin[]>([]);const [adminAccessAvailable,setAdminAccessAvailable]=useState(false);const [adminEmail,setAdminEmail]=useState("");const [adminBusy,setAdminBusy]=useState("");
+ const [platformAdmins,setPlatformAdmins]=useState<PlatformAdmin[]>([]);const [adminAccessAvailable,setAdminAccessAvailable]=useState(false);const [adminAccessError,setAdminAccessError]=useState("");const [adminEmail,setAdminEmail]=useState("");const [adminBusy,setAdminBusy]=useState("");
  const [error,setError]=useState("");const [notice,setNotice]=useState("");
  const [plans,setPlans]=useState<Plan[]>([]);const [restaurants,setRestaurants]=useState<Restaurant[]>([]);const [subscriptions,setSubscriptions]=useState<Subscription[]>([]);const [audit,setAudit]=useState<Audit[]>([]);const [requests,setRequests]=useState<BillingRequest[]>([]);const [replyDrafts,setReplyDrafts]=useState<Record<string,string>>({});const [requestBusy,setRequestBusy]=useState("");
  const [payments,setPayments]=useState<PaymentSubmission[]>([]);const [paymentNotes,setPaymentNotes]=useState<Record<string,string>>({});const [paymentBusy,setPaymentBusy]=useState("");const [paymentFilter,setPaymentFilter]=useState("pending");const [paymentQuery,setPaymentQuery]=useState("");
@@ -57,7 +57,7 @@ export default function PlatformPage(){
   }));
   setPayments(paymentRowsWithProof);if(settingsRes.data)setBillingSettings(settingsRes.data as BillingSettings);
   const {data:adminRows,error:adminRowsError}=await supabase.rpc("platform_list_admins");
-  setAdminAccessAvailable(!adminRowsError);
+  setAdminAccessAvailable(!adminRowsError);setAdminAccessError(adminRowsError?.message??"");
   if(!adminRowsError)setPlatformAdmins((Array.isArray(adminRows)?adminRows:[]) as PlatformAdmin[]);
   setLoading(false);
  },[router]);
@@ -202,7 +202,7 @@ export default function PlatformPage(){
 
  <section className="platform-panel" style={{marginTop:16}}>
   <div className="platform-panel-head"><div><h2><Users size={16} style={{verticalAlign:"-3px",marginRight:7}}/>Platform administrator access</h2><p>Grant or revoke control-centre access for existing verified TapMenu accounts</p></div><span className="saas-pill active">{platformAdmins.length} admins</span></div>
-  {!adminAccessAvailable?<div className="saas-alert error">Admin access management migration is not available in the connected database yet. Apply migration 20261204233000 before using this panel.</div>:<>
+  {!adminAccessAvailable?<div className="saas-alert error">Admin access management is unavailable in the connected database. Apply migrations 20261204233000 and 20261204235000, then refresh. {adminAccessError&&<small style={{display:"block",marginTop:6}}>{adminAccessError}</small>}</div>:<>
    <div style={{display:"grid",gridTemplateColumns:"minmax(180px,1fr) auto",gap:9,alignItems:"end",marginBottom:14}}>
     <label style={{fontSize:10,color:"#7c6870"}}>Existing verified account email<input type="email" value={adminEmail} onChange={e=>setAdminEmail(e.target.value)} placeholder="admin@example.com" style={{display:"block",width:"100%",height:38,border:"1px solid #eee5e8",borderRadius:8,padding:"0 10px",marginTop:5}}/></label>
     <button className="saas-button" disabled={!adminEmail.trim()||Boolean(adminBusy)} onClick={()=>void managePlatformAdmin(adminEmail.trim().toLowerCase(),true)}><Plus size={13}/> Grant access</button>
