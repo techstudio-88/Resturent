@@ -41,6 +41,8 @@ export default function MenuManagementPage() {
   const [itemName, setItemName] = useState("");
   const [itemDescription, setItemDescription] = useState("");
   const [itemImageUrl, setItemImageUrl] = useState("");
+  const [itemImageFile, setItemImageFile] = useState<File | null>(null);
+  const [imageUploading, setImageUploading] = useState(false);
   const [itemPrice, setItemPrice] = useState("");
   const [itemCategory, setItemCategory] = useState("");
   const [categoryName, setCategoryName] = useState("");
@@ -222,6 +224,7 @@ export default function MenuManagementPage() {
     setItemName(item.name);
     setItemDescription(item.description ?? "");
     setItemImageUrl(item.image_url ?? "");
+    setItemImageFile(null);
     setItemPrice((item.base_price_paise / 100).toFixed(2));
     setItemCategory(item.category_id);
     setPrepMinutes(String(item.prep_minutes ?? 10));
@@ -237,7 +240,7 @@ export default function MenuManagementPage() {
     const prep = Number(prepMinutes);
     if (!itemCategory) { setNotice("Choose a category before saving the menu item."); return; }
     if (!itemName.trim()) { setNotice("Enter a menu item name."); return; }
-    const imageUrl = itemImageUrl.trim();
+    let imageUrl = itemImageUrl.trim();
     if (imageUrl) {
       try {
         const parsedImageUrl = new URL(imageUrl);
@@ -246,6 +249,19 @@ export default function MenuManagementPage() {
         setNotice("Use a valid HTTPS image URL, or leave the image field empty.");
         return;
       }
+    }
+    if (itemImageFile) {
+      if (!["image/jpeg", "image/png", "image/webp", "image/avif"].includes(itemImageFile.type) || itemImageFile.size > 5 * 1024 * 1024) {
+        setNotice("Choose a JPG, PNG, WEBP or AVIF image up to 5 MB.");
+        return;
+      }
+      setImageUploading(true);
+      const extension = itemImageFile.name.split(".").pop()?.toLowerCase().replace(/[^a-z0-9]/g, "") || "jpg";
+      const storagePath = `${restaurant.restaurant_id}/${crypto.randomUUID()}.${extension}`;
+      const { error: uploadError } = await supabase.storage.from("menu-images").upload(storagePath, itemImageFile, { contentType: itemImageFile.type, upsert: false });
+      setImageUploading(false);
+      if (uploadError) { setNotice(`Image upload failed: ${uploadError.message}. Check the menu-images storage bucket and its restaurant-scoped upload policy.`); return; }
+      imageUrl = supabase.storage.from("menu-images").getPublicUrl(storagePath).data.publicUrl;
     }
     const duplicateItem = items.some(row => row.id !== editingItem?.id && row.category_id === itemCategory && row.name.trim().toLocaleLowerCase() === itemName.trim().toLocaleLowerCase());
     if (duplicateItem) { setNotice("This menu category already contains an item with that name."); return; }
@@ -261,7 +277,7 @@ export default function MenuManagementPage() {
     if (result.error) { setNotice(result.error.message); return; }
     if (!result.data) { setNotice("This account cannot edit that menu item."); return; }
     const wasEditing = Boolean(editingItem);
-    setItemName(""); setItemDescription(""); setItemImageUrl(""); setItemPrice(""); setEditingItem(null); setPrepMinutes("10"); setModal(null);
+    setItemName(""); setItemDescription(""); setItemImageUrl(""); setItemImageFile(null); setItemPrice(""); setEditingItem(null); setPrepMinutes("10"); setModal(null);
     setNotice(wasEditing ? "Menu item updated." : "Menu item added.");
     await loadMenu();
   }
@@ -359,11 +375,13 @@ export default function MenuManagementPage() {
           <label>Item name<input required maxLength={100} value={itemName} onChange={event => setItemName(event.target.value)} placeholder="e.g. Paneer Tikka"/></label>
           <label>Description<textarea maxLength={500} value={itemDescription} onChange={event => setItemDescription(event.target.value)} placeholder="A short description of the dish"/></label>
           <label>Dish image URL (HTTPS)<input type="url" maxLength={2048} value={itemImageUrl} onChange={event => setItemImageUrl(event.target.value)} placeholder="https://example.com/dish-photo.jpg"/><small>Use a direct HTTPS image link. Leave blank to use the menu placeholder.</small></label>
+          <label>Or upload a dish image<input type="file" accept="image/jpeg,image/png,image/webp,image/avif" onChange={event => setItemImageFile(event.target.files?.[0] ?? null)}/><small>JPG, PNG, WEBP or AVIF · maximum 5 MB. Uploaded to your restaurant menu image storage.</small></label>
+          {itemImageFile && <div className="menu-image-preview"><img src={URL.createObjectURL(itemImageFile)} alt="Selected dish preview"/><span>{itemImageFile.name}</span></div>}
           {itemImageUrl.trim().startsWith("https://") && <div className="menu-image-preview"><img src={itemImageUrl.trim()} alt="Dish preview" onError={event => { event.currentTarget.style.visibility = "hidden"; }}/><span>Image preview</span></div>}
           <div className="menu-form-grid"><label>Price (₹)<input required type="number" min="0" step="0.01" value={itemPrice} onChange={event => setItemPrice(event.target.value)} placeholder="249"/></label><label>Category<select required value={itemCategory} onChange={event => setItemCategory(event.target.value)}><option value="">Choose category</option>{categories.map(category => <option key={category.id} value={category.id}>{category.name}</option>)}</select></label><label>Prep time (minutes)<input required type="number" min="0" max="1440" step="1" value={prepMinutes} onChange={event => setPrepMinutes(event.target.value)}/></label></div>
         </> : <label>Category name<input required maxLength={80} value={categoryName} onChange={event => setCategoryName(event.target.value)} placeholder="e.g. Starters"/></label>}
         {notice && <div className="menu-notice">{notice}</div>}
-        <button className="menu-primary menu-form-submit" disabled={saving}>{saving ? "Saving…" : modal === "category" ? "Create category" : editingItem ? "Save changes" : "Save menu item"} <Check size={16}/></button>
+        <button className="menu-primary menu-form-submit" disabled={saving || imageUploading}>{saving || imageUploading ? "Saving…" : modal === "category" ? "Create category" : editingItem ? "Save changes" : "Save menu item"} <Check size={16}/></button>
       </form>
     </section></div>}
   <PortalMobileNav />
