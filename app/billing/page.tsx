@@ -3,7 +3,7 @@ import { FormEvent,useCallback,useEffect,useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeft,CheckCircle2,Clock3,CreditCard,LoaderCircle,RefreshCw,MessageCircle,ShieldCheck,Upload,Wallet } from "lucide-react";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
-type Membership={restaurant_id:string;name:string;role:string};
+type Membership={restaurant_id:string;name:string;role:string;subscription_active?:boolean};
 type Plan={id:string;code:string;name:string;description:string;price_paise:number;billing_interval:string;features:string[];limits:Record<string,number>};
 type Subscription={id:string;status:string;starts_at:string;current_period_end:string|null;subscription_plans:Plan|null};
 type BillingSettings={whatsapp_number:string;qr_image_url:string;payment_instructions:string};
@@ -18,7 +18,7 @@ export default function BillingPage(){
  const [selectedPlan,setSelectedPlan]=useState<Plan|null>(null);const [utr,setUtr]=useState("");const [proofUrl,setProofUrl]=useState("");const [customerNote,setCustomerNote]=useState("");
  const load=useCallback(async()=>{
   const s=getSupabaseBrowserClient();if(!s){router.replace("/login");return;}setLoading(true);setError("");
-  const {data:ctx,error:ctxErr}=await s.rpc("get_my_tapmenu_context");if(ctxErr){setError(ctxErr.message);setLoading(false);return;}
+  const {data:ctx,error:ctxErr}=await s.rpc("get_my_billing_context");if(ctxErr){setError(ctxErr.message);setLoading(false);return;}
   const c=(ctx??{}) as {memberships?:Membership[];is_platform_admin?:boolean};if(c.is_platform_admin&&!c.memberships?.length){router.replace("/platform");return;}
   const m=c.memberships?.[0];if(!m){router.replace("/onboarding");return;}setMembership(m);
   const [sub,plan,config,history]=await Promise.all([
