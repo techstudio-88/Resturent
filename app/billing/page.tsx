@@ -18,7 +18,7 @@ export default function BillingPage(){
  const [loading,setLoading]=useState(true);const [busy,setBusy]=useState(false);const [error,setError]=useState("");const [notice,setNotice]=useState("");const [paymentFilter,setPaymentFilter]=useState("all");const [paymentQuery,setPaymentQuery]=useState("");
  const [selectedPlan,setSelectedPlan]=useState<Plan|null>(null);const [utr,setUtr]=useState("");const [proofUrl,setProofUrl]=useState("");const [proofFile,setProofFile]=useState<File|null>(null);const [customerNote,setCustomerNote]=useState("");
  const load=useCallback(async()=>{
-  const s=getSupabaseBrowserClient();if(!s){router.replace("/login");return;}setLoading(true);setError("");
+  const s=getSupabaseBrowserClient();if(!s){router.replace("/login");return;}const {data:auth}=await s.auth.getSession();if(!auth.session){router.replace("/login");return;}setLoading(true);setError("");
   const {data:ctx,error:ctxErr}=await s.rpc("get_my_billing_context");if(ctxErr){setError(ctxErr.message);setLoading(false);return;}
   const c=(ctx??{}) as {memberships?:Membership[];is_platform_admin?:boolean};if(c.is_platform_admin&&!c.memberships?.length){router.replace("/platform");return;}
   const m=c.memberships?.[0];if(!m){router.replace("/onboarding");return;}setMembership(m);
