@@ -122,6 +122,23 @@ export default function OrdersPage() {
     await loadOrders();
   }
 
+  async function cancelOrder(order: OrderRow) {
+    const supabase = getSupabaseBrowserClient();
+    if (!supabase || !["owner", "manager"].includes(restaurant?.role ?? "") || ["completed", "cancelled"].includes(order.status)) return;
+    if (!window.confirm(`Cancel order #${order.order_no}? If recipe stock was already consumed, it will be restored automatically.`)) return;
+    setBusyId(order.id); setMessage(""); setError("");
+    const { data, error: actionError } = await supabase.rpc("staff_change_order_status", {
+      p_order_id: order.id,
+      p_to_status: "cancelled",
+      p_note: "Cancelled by restaurant management",
+    });
+    setBusyId("");
+    if (actionError) { setError(actionError.message); return; }
+    if (!(data as { ok?: boolean } | null)?.ok) { setError("The order could not be cancelled."); return; }
+    setMessage(`Order #${order.order_no} cancelled. Any consumed recipe stock has been restored.`);
+    await loadOrders();
+  }
+
   async function markPaid(order: OrderRow) {
     const supabase = getSupabaseBrowserClient();
     if (!supabase || !["owner", "manager", "cashier"].includes(restaurant?.role ?? "") || order.payment_status === "paid") return;
@@ -190,7 +207,7 @@ export default function OrdersPage() {
               <div className="order-card-middle"><div className="order-table-label">{order.table_code ? `TABLE ${order.table_code}` : "TAKEAWAY"}</div><strong>{amount(order.total_paise)}</strong></div>
               <div className="order-card-items">{orderItems.length ? orderItems.map(item => `${item.quantity}× ${item.name_snapshot}`).join(" · ") : "Item details unavailable"}</div>
               {order.notes && <div className="order-card-note">Note: {order.notes}</div>}
-              <div className="order-card-bottom"><span>Payment · {order.payment_status || "pending"}</span>{["owner","manager","cashier"].includes(restaurant?.role ?? "") && order.payment_status !== "paid" && <button onClick={() => void markPaid(order)} disabled={paymentBusyId===order.id}>{paymentBusyId===order.id ? <LoaderCircle className="orders-spin" size={14}/> : <Wallet size={14}/>} {paymentBusyId===order.id ? "Saving…" : "Mark paid"}</button>}{transition && <button onClick={() => void changeStatus(order)} disabled={busyId===order.id}>{busyId===order.id ? <LoaderCircle className="orders-spin" size={14}/> : <CheckCircle2 size={14}/>} {transition.label}</button>}{!transition && <span className="order-closed"><XCircle size={13}/> Closed</span>}</div>
+              <div className="order-card-bottom"><span>Payment · {order.payment_status || "pending"}</span>{["owner","manager","cashier"].includes(restaurant?.role ?? "") && order.payment_status !== "paid" && <button onClick={() => void markPaid(order)} disabled={paymentBusyId===order.id}>{paymentBusyId===order.id ? <LoaderCircle className="orders-spin" size={14}/> : <Wallet size={14}/>} {paymentBusyId===order.id ? "Saving…" : "Mark paid"}</button>}{transition && <button onClick={() => void changeStatus(order)} disabled={busyId===order.id}>{busyId===order.id ? <LoaderCircle className="orders-spin" size={14}/> : <CheckCircle2 size={14}/>} {transition.label}</button>}{["owner","manager"].includes(restaurant?.role ?? "") && !["completed","cancelled"].includes(order.status) && <button className="order-cancel-action" onClick={() => void cancelOrder(order)} disabled={busyId===order.id}>{busyId===order.id ? <LoaderCircle className="orders-spin" size={14}/> : <XCircle size={14}/>} Cancel</button>}{!transition && <span className="order-closed"><XCircle size={13}/> Closed</span>}</div>
             </article>;
           })}</div>
         }
