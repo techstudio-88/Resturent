@@ -99,7 +99,7 @@ export default function ServiceRequestsPage() {
   }
 
   return <main className="app-shell">
-    <header className="app-topbar"><div><span className="app-eyebrow">GUEST EXPERIENCE</span><h1>Service requests</h1><p>Live waiter calls and table assistance</p></div><button className="floor-toggle" onClick={() => void load()}><RefreshCw size={14}/> Refresh</button></header>
+    <header className="service-requests-topbar"><div className="service-requests-heading"><span className="app-eyebrow">GUEST EXPERIENCE</span><h1>Service requests</h1><p>Live waiter calls and table assistance</p></div><button className="floor-toggle" type="button" onClick={() => void load()} disabled={loading} aria-label="Refresh service requests"><RefreshCw size={14} className={loading ? "service-refresh-spin" : ""}/> <span>Refresh</span></button></header>
     <section className="content-wrap service-requests-page">
       <div className="service-request-summary"><div><BellRing size={18}/><strong>{rows.filter(row => openStatuses.includes(row.status)).length}</strong><span>Open requests</span></div><div><Check size={18}/><strong>{rows.filter(row => row.status === "resolved").length}</strong><span>Resolved</span></div></div>
       <div className="service-request-toolbar"><div><h2>Table assistance inbox</h2><p>{restaurant?.name ?? "Workspace"} · Live updates</p></div><div className="service-request-filters"><button className={filter === "open" ? "active" : ""} onClick={() => setFilter("open")}>Open</button><button className={filter === "resolved" ? "active" : ""} onClick={() => setFilter("resolved")}>Resolved</button><button className={filter === "all" ? "active" : ""} onClick={() => setFilter("all")}>All</button></div></div>
