@@ -22,12 +22,15 @@ begin
   select coalesce(jsonb_agg(jsonb_build_object(
     'user_id',pa.user_id,
     'email',u.email,
+    'email_verified',u.email_confirmed_at is not null,
+    'account_enabled',coalesce(p.disabled_at is null,false),
     'created_at',pa.created_at,
     'created_by',pa.created_by
   ) order by pa.created_at asc),'[]'::jsonb)
   into result
   from tapmenu_private.platform_admins pa
-  left join auth.users u on u.id=pa.user_id;
+  left join auth.users u on u.id=pa.user_id
+  left join public.profiles p on p.id=pa.user_id;
   return result;
 end;
 $$;
