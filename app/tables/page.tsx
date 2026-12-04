@@ -34,6 +34,7 @@ export default function TablesPage() {
   const [filter, setFilter] = useState("all");
   const [copiedTable, setCopiedTable] = useState("");
   const [qrTable, setQrTable] = useState<DiningTable | null>(null);
+  const [realtimeStatus, setRealtimeStatus] = useState<"connecting" | "live" | "offline">("connecting");
 
   const canManage = ["owner", "manager"].includes(restaurant?.role ?? "");
   const loadFloor = useCallback(async () => {
@@ -75,6 +76,20 @@ export default function TablesPage() {
     });
     return () => subscription.unsubscribe();
   }, [loadFloor, router]);
+
+  useEffect(() => {
+    const supabase = getSupabaseBrowserClient();
+    const restaurantId = restaurant?.restaurant_id;
+    if (!supabase || !restaurantId) return;
+    setRealtimeStatus("connecting");
+    const channel = supabase.channel(`floor-live-${restaurantId}`)
+      .on("postgres_changes", { event: "*", schema: "public", table: "orders", filter: `restaurant_id=eq.${restaurantId}` }, () => { void loadFloor(); })
+      .on("postgres_changes", { event: "*", schema: "public", table: "tables", filter: `restaurant_id=eq.${restaurantId}` }, () => { void loadFloor(); })
+      .subscribe(status => {
+        setRealtimeStatus(status === "SUBSCRIBED" ? "live" : status === "CHANNEL_ERROR" || status === "TIMED_OUT" ? "offline" : "connecting");
+      });
+    return () => { void supabase.removeChannel(channel); };
+  }, [restaurant?.restaurant_id, loadFloor]);
 
   const activeOrders = useMemo(() => orders.filter(order => !terminal.includes(order.status)), [orders]);
   const occupiedIds = useMemo(() => new Set(activeOrders.map(order => order.table_id).filter(Boolean)), [activeOrders]);
@@ -134,7 +149,7 @@ export default function TablesPage() {
   return <main className="floor-page">
     <header className="floor-topbar"><button onClick={() => router.push("/")}><ArrowLeft size={17}/> Workspace</button><div className="floor-brand"><span><Utensils size={16}/></span> tapmenu<span>.</span></div><div className="floor-restaurant">{restaurant?.name ?? "Restaurant workspace"}</div></header>
     <div className="floor-content">
-      <div className="floor-heading"><div><div className="floor-eyebrow">WORKSPACE / FLOOR MANAGEMENT</div><h1>Your floor, <em>beautifully organised.</em></h1><p>Manage branches, dining tables and live occupancy in one place.</p></div><button className="floor-refresh" onClick={() => void loadFloor()} disabled={loading}><RefreshCw size={15}/> Refresh</button></div>
+      <div className="floor-heading"><div><div className="floor-eyebrow">WORKSPACE / FLOOR MANAGEMENT</div><h1>Your floor, <em>beautifully organised.</em></h1><p>Manage branches and dining tables · {realtimeStatus === "live" ? "Live occupancy connected" : realtimeStatus === "offline" ? "Live updates unavailable · use refresh" : "Connecting live occupancy…"}</p></div><button className="floor-refresh" onClick={() => void loadFloor()} disabled={loading}><RefreshCw size={15}/> Refresh</button></div>
       {error && <div className="floor-alert error">{error}</div>}
       {notice && <div className="floor-alert success"><Check size={15}/>{notice}</div>}
       <div className="floor-stats">
