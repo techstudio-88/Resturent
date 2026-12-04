@@ -15,7 +15,7 @@ export default function BillingPage(){
  const [membership,setMembership]=useState<Membership|null>(null);const [subscription,setSubscription]=useState<Subscription|null>(null);
  const [plans,setPlans]=useState<Plan[]>([]);const [settings,setSettings]=useState<BillingSettings|null>(null);const [payments,setPayments]=useState<PaymentSubmission[]>([]);
  const [loading,setLoading]=useState(true);const [busy,setBusy]=useState(false);const [error,setError]=useState("");const [notice,setNotice]=useState("");
- const [selectedPlan,setSelectedPlan]=useState<Plan|null>(null);const [utr,setUtr]=useState("");const [proofUrl,setProofUrl]=useState("");const [customerNote,setCustomerNote]=useState("");
+ const [selectedPlan,setSelectedPlan]=useState<Plan|null>(null);const [utr,setUtr]=useState("");const [proofUrl,setProofUrl]=useState("");const [proofFile,setProofFile]=useState<File|null>(null);const [customerNote,setCustomerNote]=useState("");
  const load=useCallback(async()=>{
   const s=getSupabaseBrowserClient();if(!s){router.replace("/login");return;}setLoading(true);setError("");
   const {data:ctx,error:ctxErr}=await s.rpc("get_my_billing_context");if(ctxErr){setError(ctxErr.message);setLoading(false);return;}
@@ -32,9 +32,18 @@ export default function BillingPage(){
   setSettings(config.data as BillingSettings|null);setPayments((history.data??[]) as unknown as PaymentSubmission[]);setLoading(false);
  },[router]);
  useEffect(()=>{void load();},[load]);
- async function submitPayment(e:FormEvent){e.preventDefault();const s=getSupabaseBrowserClient();if(!s||!selectedPlan)return;setBusy(true);setError("");setNotice("");
-  const {error:e2}=await s.rpc("create_billing_payment_submission",{p_plan_id:selectedPlan.id,p_utr_reference:utr.trim(),p_proof_url:proofUrl.trim(),p_customer_note:customerNote.trim()});
-  setBusy(false);if(e2){setError(e2.message);return;}setNotice("Payment details submitted. Your subscription will activate only after TapMenu verifies your payment.");setSelectedPlan(null);setUtr("");setProofUrl("");setCustomerNote("");await load();
+ async function submitPayment(e:FormEvent){e.preventDefault();const s=getSupabaseBrowserClient();if(!s||!selectedPlan||!membership)return;setBusy(true);setError("");setNotice("");
+  let uploadedProofPath="";
+  if(proofFile){
+   const extensions:Record<string,string>={"image/jpeg":"jpg","image/png":"png","image/webp":"webp","application/pdf":"pdf"};
+   const extension=extensions[proofFile.type];
+   if(!extension||proofFile.size>5*1024*1024){setBusy(false);setError("Upload a JPG, PNG, WebP or PDF file up to 5 MB.");return;}
+   uploadedProofPath=membership.restaurant_id+"/proofs/"+crypto.randomUUID()+"."+extension;
+   const {error:uploadError}=await s.storage.from("tapmenu-payment-proofs").upload(uploadedProofPath,proofFile,{contentType:proofFile.type,upsert:false});
+   if(uploadError){setBusy(false);setError(uploadError.message);return;}
+  }
+  const {error:e2}=await s.rpc("create_billing_payment_submission",{p_plan_id:selectedPlan.id,p_utr_reference:utr.trim(),p_proof_url:uploadedProofPath||proofUrl.trim(),p_customer_note:customerNote.trim()});
+  setBusy(false);if(e2){if(uploadedProofPath)await s.storage.from("tapmenu-payment-proofs").remove([uploadedProofPath]);setError(e2.message);return;}setNotice("Payment details submitted. Your subscription will activate only after TapMenu verifies your payment.");setSelectedPlan(null);setUtr("");setProofUrl("");setProofFile(null);setCustomerNote("");await load();
  }
  const isActive=Boolean(subscription&&(subscription.status==="active"||subscription.status==="trialing")&&(!subscription.current_period_end||new Date(subscription.current_period_end)>new Date()));
  const whatsapp=settings?.whatsapp_number?.replace(/[^0-9]/g,"")??"";
@@ -60,6 +69,6 @@ export default function BillingPage(){
  <p className="saas-note" style={{marginTop:18}}>Your plan becomes active only after a TapMenu administrator verifies the payment. Do not share OTPs, UPI PINs or banking passwords with anyone.</p>
  </div>
  {selectedPlan&&<div style={{position:"fixed",inset:0,zIndex:50,background:"#160c11bb",display:"grid",placeItems:"center",padding:14}}><section className="platform-panel" style={{width:"min(500px,100%)",maxHeight:"92vh",overflow:"auto",boxShadow:"0 25px 80px #0004"}}><div className="platform-panel-head"><div><span className="saas-eyebrow">PAYMENT CONFIRMATION</span><h2 style={{marginTop:5}}>{selectedPlan.name} · {money(selectedPlan.price_paise)}</h2></div><button className="saas-button secondary" onClick={()=>setSelectedPlan(null)}>Close</button></div>
- <form className="saas-form" onSubmit={submitPayment}><p className="saas-note">Pay using the QR code above, then enter the transaction reference from your UPI/bank app. Submission does not activate the plan automatically.</p><label>UTR / transaction reference<input required minLength={6} maxLength={40} pattern="[A-Za-z0-9-]+" value={utr} onChange={e=>setUtr(e.target.value)} placeholder="Enter UTR / reference number"/></label><label>Payment screenshot link (optional)<input type="url" value={proofUrl} onChange={e=>setProofUrl(e.target.value)} placeholder="https://…"/></label><label>Note (optional)<textarea value={customerNote} onChange={e=>setCustomerNote(e.target.value)} placeholder="Any additional payment details"/></label><div className="saas-form-actions"><button className="saas-button" disabled={busy}>{busy?<><LoaderCircle size={14}/> Submitting…</>:<>Submit for verification <Upload size={13}/></>}</button><button type="button" className="saas-button secondary" onClick={()=>setSelectedPlan(null)}>Cancel</button></div></form></section></div>}
+ <form className="saas-form" onSubmit={submitPayment}><p className="saas-note">Pay using the QR code above, then enter the transaction reference from your UPI/bank app. Submission does not activate the plan automatically.</p><label>UTR / transaction reference<input required minLength={6} maxLength={40} pattern="[A-Za-z0-9-]+" value={utr} onChange={e=>setUtr(e.target.value)} placeholder="Enter UTR / reference number"/></label><label>Payment screenshot / receipt (optional)<input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" onChange={e=>setProofFile(e.target.files?.[0]??null)}/><small style={{color:"#9a8c92",fontSize:9}}>JPG, PNG, WebP or PDF · up to 5 MB {proofFile?`· ${proofFile.name}`:""}</small></label><label>Or paste a secure proof link (optional)<input type="url" value={proofUrl} onChange={e=>setProofUrl(e.target.value)} placeholder="https://…"/></label><label>Note (optional)<textarea value={customerNote} onChange={e=>setCustomerNote(e.target.value)} placeholder="Any additional payment details"/></label><div className="saas-form-actions"><button className="saas-button" disabled={busy}>{busy?<><LoaderCircle size={14}/> Submitting…</>:<>Submit for verification <Upload size={13}/></>}</button><button type="button" className="saas-button secondary" onClick={()=>setSelectedPlan(null)}>Cancel</button></div></form></section></div>}
  </main>;
 }
