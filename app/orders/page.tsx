@@ -7,7 +7,7 @@ import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 
 type Membership = { restaurant_id: string; name: string; role: string };
 type OrderRow = { id: string; order_no: number; status: string; total_paise: number; table_code: string | null; created_at: string; payment_status: string; notes: string | null };
-type OrderItemRow = { order_id: string; name_snapshot: string; quantity: number };
+type OrderItemRow = { order_id: string; name_snapshot: string; quantity: number; variant_name_snapshot: string | null; instructions: string | null };
 
 const amount = (paise: number) => new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format(paise / 100);
 const nextStatus: Record<string, { status: string; label: string }> = {
@@ -56,7 +56,7 @@ export default function OrdersPage() {
     const ids = rows.map(row => row.id);
     if (ids.length) {
       const { data: itemData, error: itemError } = await supabase.from("order_items")
-        .select("order_id,name_snapshot,quantity").in("order_id", ids);
+        .select("order_id,name_snapshot,quantity,variant_name_snapshot,instructions").in("order_id", ids);
       if (itemError) setMessage("Some order item details could not be loaded.");
       setItems((itemData ?? []) as OrderItemRow[]);
     } else setItems([]);
@@ -158,7 +158,7 @@ export default function OrdersPage() {
       "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
     })[char] ?? char);
     const itemRows = lines.map(item =>
-      `<tr><td>${escapeHtml(item.name_snapshot)}</td><td>${item.quantity}</td></tr>`
+      `<tr><td>${escapeHtml(item.name_snapshot)}${item.variant_name_snapshot ? `<small>${escapeHtml(item.variant_name_snapshot)}</small>` : ""}${item.instructions ? `<small>Note: ${escapeHtml(item.instructions)}</small>` : ""}</td><td>${item.quantity}</td></tr>`
     ).join("");
     const popup = window.open("", "_blank", "width=420,height=720");
     if (!popup) { setError("Allow pop-ups to print an order ticket."); return; }
@@ -239,7 +239,7 @@ export default function OrdersPage() {
             return <article className="order-card" key={order.id}>
               <div className="order-card-top"><div><strong>#{order.order_no}</strong><span className={`order-status ${statusClass(order.status)}`}>{order.status.replaceAll("_"," ")}</span></div><time><Clock3 size={13}/>{new Date(order.created_at).toLocaleString("en-IN",{day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"})}</time></div>
               <div className="order-card-middle"><div className="order-table-label">{order.table_code ? `TABLE ${order.table_code}` : "TAKEAWAY"}</div><strong>{amount(order.total_paise)}</strong></div>
-              <div className="order-card-items">{orderItems.length ? orderItems.map(item => `${item.quantity}× ${item.name_snapshot}`).join(" · ") : "Item details unavailable"}</div>
+              <div className="order-card-items">{orderItems.length ? orderItems.map((item,index) => <span key={`${order.id}-${index}`}><b>{item.quantity}×</b> {item.name_snapshot}{item.variant_name_snapshot&&<small>{item.variant_name_snapshot}</small>}{item.instructions&&<small className="order-item-note">Note: {item.instructions}</small>}</span>) : "Item details unavailable"}</div>
               {order.notes && <div className="order-card-note">Note: {order.notes}</div>}
               <div className="order-card-bottom"><span>Payment · {order.payment_status || "pending"}</span><button onClick={() => printOrder(order)}><Printer size={14}/> Print</button>{["owner","manager","cashier"].includes(restaurant?.role ?? "") && order.payment_status !== "paid" && <button onClick={() => void markPaid(order)} disabled={paymentBusyId===order.id}>{paymentBusyId===order.id ? <LoaderCircle className="orders-spin" size={14}/> : <Wallet size={14}/>} {paymentBusyId===order.id ? "Saving…" : "Mark paid"}</button>}{transition && <button onClick={() => void changeStatus(order)} disabled={busyId===order.id}>{busyId===order.id ? <LoaderCircle className="orders-spin" size={14}/> : <CheckCircle2 size={14}/>} {transition.label}</button>}{["owner","manager"].includes(restaurant?.role ?? "") && !["completed","cancelled"].includes(order.status) && <button className="order-cancel-action" onClick={() => void cancelOrder(order)} disabled={busyId===order.id}>{busyId===order.id ? <LoaderCircle className="orders-spin" size={14}/> : <XCircle size={14}/>} Cancel</button>}{!transition && <span className="order-closed"><XCircle size={13}/> Closed</span>}</div>
             </article>;
