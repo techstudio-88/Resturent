@@ -130,21 +130,37 @@ with expected(table_name,trigger_name) as (
     ('orders','order_cancel_restores_recipe_stock'),
     ('order_items','snapshot_recipe_on_order_item_insert'),
     ('kitchen_order_items','kitchen_item_start_consumes_recipe_stock'),
-    ('orders','tenant_active_write_guard'),
-    ('order_items','tenant_active_write_guard'),
-    ('kitchen_order_items','tenant_active_write_guard'),
-    ('kitchen_stations','tenant_active_write_guard'),
-    ('tables','tenant_active_write_guard'),
-    ('menu_categories','tenant_active_write_guard'),
-    ('menu_items','tenant_active_write_guard'),
-    ('menu_item_recipes','tenant_active_write_guard'),
+    ('assistance_requests','tenant_active_write_guard'),
+    ('branches','tenant_active_write_guard'),
+    ('coupons','tenant_active_write_guard'),
+    ('customer_feedback','tenant_active_write_guard'),
+    ('customization_groups','tenant_active_write_guard'),
+    ('customization_options','tenant_active_write_guard'),
+    ('employee_assignments','tenant_active_write_guard'),
+    ('employees','tenant_active_write_guard'),
+    ('food_assets','tenant_active_write_guard'),
     ('inventory_items','tenant_active_write_guard'),
     ('inventory_movements','tenant_active_write_guard'),
     ('inventory_order_consumption','tenant_active_write_guard'),
+    ('kitchen_order_items','tenant_active_write_guard'),
+    ('kitchen_stations','tenant_active_write_guard'),
+    ('menu_categories','tenant_active_write_guard'),
+    ('menu_item_customization_groups','tenant_active_write_guard'),
+    ('menu_item_recipes','tenant_active_write_guard'),
+    ('menu_item_variants','tenant_active_write_guard'),
+    ('menu_items','tenant_active_write_guard'),
+    ('nfc_cards','tenant_active_write_guard'),
+    ('notifications','tenant_active_write_guard'),
+    ('order_item_customizations','tenant_active_write_guard'),
     ('order_item_recipe_snapshots','tenant_active_write_guard'),
-    ('customer_feedback','tenant_active_write_guard'),
+    ('order_status_history','tenant_active_write_guard'),
+    ('orders','tenant_active_write_guard'),
+    ('order_items','tenant_active_write_guard'),
+    ('payment_records','tenant_active_write_guard'),
+    ('restaurant_invites','tenant_active_write_guard'),
+    ('restaurant_members','tenant_active_write_guard'),
     ('restaurant_settings','tenant_active_write_guard'),
-    ('restaurant_members','tenant_active_write_guard')
+    ('tables','tenant_active_write_guard')
 )
 select
   e.table_name,
@@ -162,10 +178,15 @@ order by e.table_name,e.trigger_name;
 -- when that table exists and carries restaurant_id. Missing table triggers need review.
 with expected(table_name) as (
   values
-    ('orders'),('order_items'),('kitchen_order_items'),('kitchen_stations'),
-    ('tables'),('menu_categories'),('menu_items'),('menu_item_recipes'),
-    ('inventory_items'),('inventory_movements'),('inventory_order_consumption'),
-    ('order_item_recipe_snapshots'),('customer_feedback'),('restaurant_settings'),('restaurant_members')
+    ('assistance_requests'),('branches'),('coupons'),('customer_feedback'),
+    ('customization_groups'),('customization_options'),('employee_assignments'),
+    ('employees'),('food_assets'),('inventory_items'),('inventory_movements'),
+    ('inventory_order_consumption'),('kitchen_order_items'),('kitchen_stations'),
+    ('menu_categories'),('menu_item_customization_groups'),('menu_item_recipes'),
+    ('menu_item_variants'),('menu_items'),('nfc_cards'),('notifications'),
+    ('order_item_customizations'),('order_item_recipe_snapshots'),
+    ('order_status_history'),('order_items'),('orders'),('payment_records'),
+    ('restaurant_invites'),('restaurant_members'),('restaurant_settings'),('tables')
 )
 select
   e.table_name,
@@ -247,7 +268,7 @@ select
     where t.tgrelid=tt.oid
       and not t.tgisinternal
       and t.tgname='tenant_active_write_guard'
-      and t.tgenabled <> 'D'
+      and t.tgenabled in ('O','A')
   ) as suspension_write_guard_enabled,
   tt.relname in (
     'subscriptions','billing_payment_submissions','support_requests','platform_audit_logs'
