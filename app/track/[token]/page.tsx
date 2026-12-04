@@ -1,7 +1,7 @@
 "use client";
 import { useCallback,useEffect,useState } from "react";
 import { useParams } from "next/navigation";
-import { Check,ChefHat,Clock3,LoaderCircle,RefreshCw,Star,Utensils } from "lucide-react";
+import { Check,ChefHat,LoaderCircle,RefreshCw,Star,Utensils } from "lucide-react";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 type GuestOrder={id:string;order_no:number;status:string;payment_status:string;total_paise:number;currency:string;payment_method:string;table_code:string;notes:string;created_at:string;items:{id:string;name:string;quantity:number;unit_price_paise:number;line_total_paise:number;instructions:string;status:string}[]};
 type Payload={order:GuestOrder;feedback:{rating:number;comment:string}|null;restaurant:{name:string;slug:string;primary_color:string;accent_color:string}|null};
@@ -12,7 +12,7 @@ export default function TrackOrderPage(){
  const params=useParams<{token:string}>();const token=String(params.token??"");
  const [data,setData]=useState<Payload|null>(null);const [loading,setLoading]=useState(true);const [error,setError]=useState("");const [rating,setRating]=useState(5);const [comment,setComment]=useState("");const [sending,setSending]=useState(false);const [notice,setNotice]=useState("");
  const load=useCallback(async()=>{const s=getSupabaseBrowserClient();if(!s){setError("Order tracking is unavailable.");setLoading(false);return;}setError("");const {data:d,error:e}=await s.rpc("get_guest_order_status",{p_public_token:token});if(e||!d){setError(e?.message??"This order link is invalid or has expired.");setLoading(false);return;}setData(d as unknown as Payload);setLoading(false);},[token]);
- useEffect(()=>{if(token)void load();},[token,load]);
+ useEffect(()=>{if(token)void load();},[token,load]);\n useEffect(()=>{if(!token)return;const timer=window.setInterval(()=>{void load();},15000);return()=>window.clearInterval(timer);},[token,load]);
  async function sendFeedback(){const s=getSupabaseBrowserClient();if(!s)return;setSending(true);setError("");const {error:e}=await s.rpc("submit_guest_feedback",{p_public_token:token,p_rating:rating,p_comment:comment.trim()});setSending(false);if(e){setError(e.message);return;}setNotice("Thank you for your feedback.");await load();}
  const order=data?.order;const activeStep=steps.indexOf(order?.status??"placed");
  if(loading)return <main className="guest-page"><div className="guest-loading"><LoaderCircle/> Loading your order…</div></main>;
