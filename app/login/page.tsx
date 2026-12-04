@@ -11,7 +11,8 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");\n  const [welcome, setWelcome] = useState(false);
+  const [error, setError] = useState("");
+  const [welcome, setWelcome] = useState(false);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
