@@ -378,3 +378,5 @@
 .kds-print:hover,.kds-print-station:hover{background:#f8eff2}
 .kds-print-station{margin-left:auto;padding:5px 7px}
 @media(max-width:520px){.kds-ticket-head{align-items:flex-start;gap:8px}.kds-ticket-head-actions{align-items:flex-end;flex-direction:column;gap:5px}.kds-ticket-head-actions .kds-ticket-time{font-size:10px}}
+
+.order-card-items{display:flex;flex-wrap:wrap;gap:7px 13px}.order-card-items>span{display:inline-flex;align-items:baseline;gap:4px;flex-wrap:wrap}.order-card-items>span>small{font-size:9px;color:#8e7b83}.order-card-items>span>small.order-item-note{color:#9b4358;font-weight:700}
