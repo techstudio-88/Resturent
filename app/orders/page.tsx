@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, CheckCircle2, Clock3, Download, Filter, LoaderCircle, Printer, RefreshCw, Search, Utensils, Wallet, XCircle } from "lucide-react";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
+import { PortalMobileNav } from "@/components/portal-navigation";
 
 type Membership = { restaurant_id: string; name: string; role: string };
 type OrderRow = { id: string; order_no: number; status: string; total_paise: number; table_code: string | null; created_at: string; payment_status: string; payment_method: string | null; notes: string | null; branch_id: string | null };
@@ -327,5 +328,6 @@ export default function OrdersPage() {
       </section>
       <footer className="orders-footer"><span>TapMenu · Restaurant OS</span><span>Order transitions are validated by your Supabase backend.</span></footer>
     </div>
+  <PortalMobileNav />
   </main>;
 }
