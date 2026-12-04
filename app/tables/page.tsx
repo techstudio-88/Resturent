@@ -153,9 +153,11 @@ export default function TablesPage() {
     );
     if (duplicateTable) { setError("This table code is already used in the selected branch."); return; }
     setSaving(true); setError(""); setNotice("");
+    const seatCount = Number(seats);
+    if (!Number.isInteger(seatCount) || seatCount < 1 || seatCount > 30) { setError("Seats must be a whole number between 1 and 30."); return; }
     const values = {
       code, label: tableLabel.trim() || `Table ${code}`,
-      seats: Math.max(1, Math.min(30, Number(seats) || 4)),
+      seats: seatCount,
     };
     const result = editingTable
       ? await supabase.from("tables").update(values).eq("id", editingTable.id).eq("restaurant_id", restaurant.restaurant_id).select("*").single()
@@ -173,11 +175,12 @@ export default function TablesPage() {
     const supabase = getSupabaseBrowserClient();
     if (!supabase || !canManage) return;
     setSaving(true); setError(""); setNotice("");
-    const { error: updateError } = await supabase.from("tables").update({ active: !table.active }).eq("id", table.id).eq("restaurant_id", restaurant?.restaurant_id ?? "");
+    const { data, error: updateError } = await supabase.from("tables").update({ active: !table.active }).eq("id", table.id).eq("restaurant_id", restaurant?.restaurant_id ?? "").select("id,active").maybeSingle();
     setSaving(false);
     if (updateError) { setError(updateError.message); return; }
-    setTables(current => current.map(row => row.id === table.id ? { ...row, active: !row.active } : row));
-    setNotice(`${table.label || table.code} ${table.active ? "paused" : "activated"}.`);
+    if (!data) { setError("No table was updated. Your account may not have permission to change this table."); return; }
+    setTables(current => current.map(row => row.id === table.id ? { ...row, active: data.active } : row));
+    setNotice(`${table.label || table.code} ${data.active ? "activated" : "paused"}.`);
   }
 
   return <main className="floor-page">
