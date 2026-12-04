@@ -32,7 +32,14 @@ export default function BillingPage(){
   setSettings(config.data as BillingSettings|null);setPayments((history.data??[]) as unknown as PaymentSubmission[]);setLoading(false);
  },[router]);
  useEffect(()=>{void load();},[load]);\n const filteredPayments=useMemo(()=>payments.filter(p=>(paymentFilter==="all"||p.status===paymentFilter)&&(p.utr_reference+" "+(p.subscription_plans?.name??"")+" "+p.status).toLowerCase().includes(paymentQuery.trim().toLowerCase())),[payments,paymentFilter,paymentQuery]);
- function exportPaymentHistory(){const headers=["Plan","Billing interval","Amount INR","UTR / reference","Status","Submitted at","Admin note"];const cell=(value:unknown)=>{let valueText=String(value??"");if(/^[=+@\\-\\t\\r]/.test(valueText))valueText="\\u0027"+valueText;return '"' + valueText.replace(/"/g,'""') + '"';};const rows=filteredPayments.map(p=>[p.subscription_plans?.name??"Plan",p.subscription_plans?.billing_interval??"",((p.amount_paise||0)/100).toFixed(2),p.utr_reference,p.status,p.created_at,p.admin_note]);const csv="\\uFEFF"+[headers,...rows].map(row=>row.map(cell).join(",")).join("\\r\\n");const url=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8;"}));const a=document.createElement("a");a.href=url;a.download="tapmenu-my-payment-history.csv";a.click();URL.revokeObjectURL(url);}\n async function submitPayment(e:FormEvent){e.preventDefault();const s=getSupabaseBrowserClient();if(!s||!selectedPlan||!membership)return;setBusy(true);setError("");setNotice("");
+ function exportPaymentHistory(){
+  const headers=["Plan","Billing interval","Amount INR","UTR / reference","Status","Submitted at","Admin note"];
+  const cell=(value:unknown)=>{let valueText=String(value??"");const first=valueText.charAt(0);if(["=","+","-","@"].includes(first)||valueText.charCodeAt(0)===9||valueText.charCodeAt(0)===13)valueText=String.fromCharCode(39)+valueText;return '"'+valueText.replace(/"/g,'""')+'"';};
+  const rows=filteredPayments.map(p=>[p.subscription_plans?.name??"Plan",p.subscription_plans?.billing_interval??"",((p.amount_paise||0)/100).toFixed(2),p.utr_reference,p.status,p.created_at,p.admin_note]);
+  const csv=String.fromCharCode(65279)+[headers,...rows].map(row=>row.map(cell).join(",")).join(String.fromCharCode(13,10));
+  const url=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8;"}));const a=document.createElement("a");a.href=url;a.download="tapmenu-my-payment-history.csv";a.click();URL.revokeObjectURL(url);
+ }
+ async function submitPayment(e:FormEvent){e.preventDefault();const s=getSupabaseBrowserClient();if(!s||!selectedPlan||!membership)return;setBusy(true);setError("");setNotice("");
   let uploadedProofPath="";
   if(proofFile){
    const extensions:Record<string,string>={"image/jpeg":"jpg","image/png":"png","image/webp":"webp","application/pdf":"pdf"};
