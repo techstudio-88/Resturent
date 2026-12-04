@@ -2,7 +2,7 @@
 
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Check, ChefHat, CirclePlus, Download, LoaderCircle, Pencil, Plus, Search, SlidersHorizontal, Utensils, X } from "lucide-react";
+import { ArrowLeft, Check, ChefHat, CirclePlus, Download, Pencil, Plus, Search, SlidersHorizontal, Utensils, X } from "lucide-react";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import type { Tables } from "@/types/database";
 import { PortalMobileNav } from "@/components/portal-navigation";
