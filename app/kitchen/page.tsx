@@ -129,10 +129,11 @@ export default function KitchenDisplayPage() {
     const term = kitchenSearch.trim().toLowerCase();
     const matchesBranch = branchFilter === "all" || (branchFilter === "unassigned" ? !order.branch_id : order.branch_id === branchFilter);
     const matchesStation = stationFilter === "all" || orderItems.some(item => item.station_id === stationFilter || kitchenStatuses.some(row => row.order_item_id === item.id && row.station_id === stationFilter));
-    const matchesSearch = !term || ` ${order.order_no} ${order.table_code ?? ""} ${order.notes ?? ""} `.toLowerCase().includes(term) ||
+    const branchName = order.branch_id ? branches.find(branch => branch.id === order.branch_id)?.name ?? "" : "unassigned";
+    const matchesSearch = !term || ` ${order.order_no} ${order.table_code ?? ""} ${order.notes ?? ""} ${branchName} `.toLowerCase().includes(term) ||
       orderItems.some(item => ` ${item.name_snapshot} ${item.variant_name_snapshot ?? ""} ${item.instructions ?? ""} `.toLowerCase().includes(term));
     return matchesBranch && matchesStation && matchesSearch && (!priorityOnly || order.priority);
-  }), [orders, items, stationFilter, kitchenStatuses, kitchenSearch, priorityOnly, branchFilter]);
+  }), [orders, items, stationFilter, kitchenStatuses, kitchenSearch, priorityOnly, branchFilter, branches]);
 
   const branchScopedOrders = useMemo(() => orders.filter(order => branchFilter === "all" || (branchFilter === "unassigned" ? !order.branch_id : order.branch_id === branchFilter)), [orders, branchFilter]);
   const branchScopedIds = useMemo(() => new Set(branchScopedOrders.map(order => order.id)), [branchScopedOrders]);
