@@ -8,7 +8,7 @@ export const metadata: Metadata = {
   description: "The operating system for modern restaurants.",
   applicationName: "TapMenu",
   manifest: "/manifest.webmanifest",
-  icons: { icon: [{ url: "/icons/icon.svg", type: "image/svg+xml" }], apple: [{ url: "/icons/icon.svg", type: "image/svg+xml" }] },
+  icons: { icon: [{ url: "/icons/icon.svg", type: "image/svg+xml" }], apple: [{ url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" }] },
   appleWebApp: { capable: true, statusBarStyle: "black-translucent", title: "TapMenu" },
   formatDetection: { telephone: false },
 };

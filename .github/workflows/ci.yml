@@ -20,5 +20,7 @@ jobs:
         run: npm install --no-audit --no-fund
       - name: Type-check
         run: npm run typecheck
+      - name: Verify PWA installability and cache safety
+        run: npm run verify:pwa
       - name: Build Next.js app
         run: npm run build

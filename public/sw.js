@@ -3,7 +3,7 @@ const CACHE_NAME = "tapmenu-static-v1";
 const OFFLINE_URL = "/offline";
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(CACHE_NAME)
-    .then((cache) => cache.addAll([OFFLINE_URL, "/icons/icon.svg"]))
+    .then((cache) => cache.addAll([OFFLINE_URL, "/icons/icon.svg", "/icons/icon-192.png", "/icons/icon-512.png"]))
     .then(() => self.skipWaiting()));
 });
 self.addEventListener("activate", (event) => {
