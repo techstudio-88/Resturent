@@ -37,7 +37,13 @@ export default function KitchenDisplayPage() {
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const [realtimeStatus, setRealtimeStatus] = useState<"connecting" | "live" | "offline">("connecting");
+  const [clockNow, setClockNow] = useState(() => Date.now());
   const canManage = ["owner", "manager"].includes(restaurant?.role ?? "");
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setClockNow(Date.now()), 30000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   const loadKitchen = useCallback(async (silent = false) => {
     const supabase = getSupabaseBrowserClient();
@@ -224,7 +230,7 @@ export default function KitchenDisplayPage() {
         const orderItems=items.filter(item=>item.order_id===order.id);
         const stationsForOrder=stations.filter(station=>orderItems.some(item=>item.station_id===station.id || kitchenStatuses.some(row=>row.order_item_id===item.id && row.station_id===station.id)));
         return <article className={`kds-ticket ${order.priority?"priority":""}`} key={order.id}>
-          <div className="kds-ticket-head"><div><span className="kds-ticket-number">#{order.order_no}</span>{order.priority&&<i className="kds-priority">PRIORITY</i>}</div><div className="kds-ticket-head-actions"><span className="kds-ticket-time"><Clock3 size={13}/>{elapsed(order.created_at)}</span><button className="kds-print" onClick={()=>printKitchenTicket(order)}><Printer size={13}/> Print all</button></div></div>
+          <div className="kds-ticket-head"><div><span className="kds-ticket-number">#{order.order_no}</span>{order.priority&&<i className="kds-priority">PRIORITY</i>}</div><div className="kds-ticket-head-actions"><span className={`kds-ticket-time ${clockNow-Date.parse(order.created_at)>=20*60*1000?"waiting":""}`} title="Time since order was placed"><Clock3 size={13}/>{elapsed(order.created_at)}{clockNow-Date.parse(order.created_at)>=20*60*1000&&<b>WAITING 20M+</b>}</span><button className="kds-print" onClick={()=>printKitchenTicket(order)}><Printer size={13}/> Print all</button></div></div>
           <div className="kds-ticket-table">{order.table_code ? `TABLE ${order.table_code}` : "TAKEAWAY"} <small>{order.branch_id ? branches.find(branch=>branch.id===order.branch_id)?.name ?? "Other branch" : "Unassigned branch"}</small></div>
           <div className="kds-ticket-items">{orderItems.map(item=><div className="kds-line" key={item.id}><strong>{item.quantity}×</strong><div><b>{item.name_snapshot}</b>{item.variant_name_snapshot&&<small>{item.variant_name_snapshot}</small>}{item.instructions&&<small className="kds-instructions">Note: {item.instructions}</small>}</div><span>{item.station_name || "Kitchen"}</span></div>)}</div>
           {order.notes&&<div className="kds-ticket-note">Order note: {order.notes}</div>}
