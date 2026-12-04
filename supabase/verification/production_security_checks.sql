@@ -10,6 +10,7 @@ with expected(schema_name,function_name) as (
     ('public','staff_sync_kitchen_order_items'),
     ('public','staff_adjust_inventory'),
     ('public','staff_save_menu_recipe'),
+    ('public','get_inventory_movements'),
     ('public','get_my_billing_context'),
     ('public','create_restaurant_workspace'),
     ('public','platform_upsert_plan'),
@@ -22,7 +23,12 @@ with expected(schema_name,function_name) as (
     ('tapmenu_private','is_platform_admin'),
     ('tapmenu_private','guard_active_restaurant_order_insert'),
     ('tapmenu_private','assert_restaurant_active'),
-    ('tapmenu_private','guard_active_restaurant_write')
+    ('tapmenu_private','guard_active_restaurant_write'),
+    ('tapmenu_private','consume_order_recipe_stock'),
+    ('tapmenu_private','restore_order_recipe_stock'),
+    ('tapmenu_private','on_kitchen_item_start_consume_stock'),
+    ('tapmenu_private','on_order_cancel_restore_stock'),
+    ('tapmenu_private','snapshot_order_item_recipe')
 )
 select
   e.schema_name,
@@ -102,7 +108,44 @@ select
   ) as trigger_definition;
 
 
--- 5) Operational tenant-write guards. Every listed table should show an enabled trigger
+
+-- 5) Business-critical automation triggers: order-item recipe snapshots, stock consumption,
+-- cancellation restoration, and tenant write protection. Missing triggers remain visible.
+with expected(table_name,trigger_name) as (
+  values
+    ('orders','orders_require_active_restaurant'),
+    ('orders','order_cancel_restores_recipe_stock'),
+    ('order_items','snapshot_recipe_on_order_item_insert'),
+    ('kitchen_order_items','kitchen_item_start_consumes_recipe_stock'),
+    ('orders','tenant_active_write_guard'),
+    ('order_items','tenant_active_write_guard'),
+    ('kitchen_order_items','tenant_active_write_guard'),
+    ('kitchen_stations','tenant_active_write_guard'),
+    ('tables','tenant_active_write_guard'),
+    ('menu_categories','tenant_active_write_guard'),
+    ('menu_items','tenant_active_write_guard'),
+    ('menu_item_recipes','tenant_active_write_guard'),
+    ('inventory_items','tenant_active_write_guard'),
+    ('inventory_movements','tenant_active_write_guard'),
+    ('inventory_order_consumption','tenant_active_write_guard'),
+    ('order_item_recipe_snapshots','tenant_active_write_guard'),
+    ('customer_feedback','tenant_active_write_guard'),
+    ('restaurant_settings','tenant_active_write_guard'),
+    ('restaurant_members','tenant_active_write_guard')
+)
+select
+  e.table_name,
+  e.trigger_name,
+  c.oid is not null as table_exists,
+  t.oid is not null as trigger_exists,
+  t.tgenabled as enabled_state,
+  case when t.oid is not null then pg_get_triggerdef(t.oid) end as trigger_definition
+from expected e
+left join pg_class c on c.oid=to_regclass('public.' || e.table_name)
+left join pg_trigger t on t.tgrelid=c.oid and not t.tgisinternal and t.tgname=e.trigger_name
+order by e.table_name,e.trigger_name;
+
+-- 6) Operational tenant-write guards. Every listed table should show an enabled trigger
 -- when that table exists and carries restaurant_id. Missing table triggers need review.
 with expected(table_name) as (
   values
@@ -131,7 +174,7 @@ left join pg_trigger t on t.tgrelid=c.oid
   and t.tgname='tenant_active_write_guard'
 order by e.table_name;
 
--- 6) Platform administrator table presence and count from catalogs (no email/PII returned).
+-- 7) Platform administrator table presence and count from catalogs (no email/PII returned).
 select
   to_regclass('tapmenu_private.platform_admins') as platform_admins_table,
   (select count(*) from pg_class c
@@ -139,14 +182,14 @@ select
    where n.nspname='tapmenu_private' and c.relname='platform_admins'
      and c.relkind in ('r','p')) as platform_admins_relation_count;
 
--- 7) Restaurant status constraints. Confirm the definition explicitly allows 'suspended'.
+-- 8) Restaurant status constraints. Confirm the definition explicitly allows 'suspended'.
 select conname,pg_get_constraintdef(oid) as definition
 from pg_constraint
 where conrelid=to_regclass('public.restaurants')
   and contype='c'
   and pg_get_constraintdef(oid) ilike '%status%';
 
--- 8) Payment-proof bucket presence/privacy and storage object policies.
+-- 9) Payment-proof bucket presence/privacy and storage object policies.
 select
   exists(select 1 from storage.buckets where id='tapmenu-payment-proofs') as bucket_exists,
   (select public from storage.buckets where id='tapmenu-payment-proofs') as bucket_is_public,
@@ -158,7 +201,7 @@ from pg_policies
 where schemaname='storage' and tablename='objects'
 order by policyname;
 
--- 9) Important uniqueness and lookup indexes.
+-- 10) Important uniqueness and lookup indexes.
 select schemaname,tablename,indexname,indexdef
 from pg_indexes
 where schemaname='public'
