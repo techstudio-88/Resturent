@@ -28,6 +28,7 @@ export default function OrdersPage() {
   const [items, setItems] = useState<OrderItemRow[]>([]);
   const [filter, setFilter] = useState("all");
   const [paymentFilter, setPaymentFilter] = useState("all");
+  const [ageFilter, setAgeFilter] = useState<"all" | "24h" | "7d">("all");
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState("");
@@ -103,11 +104,14 @@ export default function OrdersPage() {
 
   const visibleOrders = useMemo(() => orders.filter(order => {
     const term = search.trim().toLowerCase();
+    const createdAt = Date.parse(order.created_at);
+    const cutoff = ageFilter === "24h" ? Date.now() - 24 * 60 * 60 * 1000 : ageFilter === "7d" ? Date.now() - 7 * 24 * 60 * 60 * 1000 : 0;
+    const matchesAge = ageFilter === "all" || (Number.isFinite(createdAt) && createdAt >= cutoff);
     const matchesText = !term || ` ${order.order_no} ${order.table_code ?? ""} ${order.status} ${order.payment_status} ${order.payment_method ?? ""} ${order.notes ?? ""} `.toLowerCase().includes(term) ||
       items.some(item => item.order_id === order.id && ` ${item.name_snapshot} ${item.variant_name_snapshot ?? ""} ${item.instructions ?? ""} `.toLowerCase().includes(term));
     return (filter === "all" || order.status === filter) &&
-      (paymentFilter === "all" || (paymentFilter === "paid" ? order.payment_status === "paid" : order.payment_status !== "paid")) && matchesText;
-  }), [orders, items, filter, paymentFilter, search]);
+      (paymentFilter === "all" || (paymentFilter === "paid" ? order.payment_status === "paid" : order.payment_status !== "paid")) && matchesAge && matchesText;
+  }), [orders, items, filter, paymentFilter, ageFilter, search]);
 
   async function changeStatus(order: OrderRow) {
     const transition = nextStatus[order.status];
@@ -232,9 +236,10 @@ export default function OrdersPage() {
         <div><span>READY</span><strong>{loading ? "—" : counts.ready}</strong></div>
       </div>
       <section className="orders-board">
-        <div className="orders-board-head"><div><h2>Order queue</h2><p>Latest 100 orders · {realtimeStatus === "live" ? "Live updates connected" : realtimeStatus === "offline" ? "Live updates unavailable · use refresh" : "Connecting live updates…"}</p></div><div className="orders-search"><Search size={15}/><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Search order, dish, note or payment"/></div></div>
+        <div className="orders-board-head"><div><h2>Order queue</h2><p>Latest 100 orders · {visibleOrders.length} shown · {realtimeStatus === "live" ? "Live updates connected" : realtimeStatus === "offline" ? "Live updates unavailable · use refresh" : "Connecting live updates…"}</p></div><div className="orders-search"><Search size={15}/><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Search order, dish, note or payment"/></div></div>
         <div className="orders-filters"><Filter size={14}/>{[["all","All orders"],["placed","New"],["accepted","Accepted"],["preparing","Preparing"],["ready","Ready"],["served","Served"],["completed","Completed"],["cancelled","Cancelled"]].map(([value,label]) => <button key={value} className={filter===value?"active":""} onClick={() => setFilter(value)}>{label}</button>)}</div>
         <div className="orders-payment-filters"><span>PAYMENT</span>{[["all","All payments"],["unpaid","Pending / unpaid"],["paid","Paid"]].map(([value,label]) => <button key={value} className={paymentFilter===value?"active":""} onClick={() => setPaymentFilter(value)}>{label}</button>)}</div>
+        <div className="orders-payment-filters"><span>TIME</span>{[["all","Any time"],["24h","Last 24 hours"],["7d","Last 7 days"]].map(([value,label]) => <button key={value} className={ageFilter===value?"active":""} aria-pressed={ageFilter===value} onClick={() => setAgeFilter(value as "all"|"24h"|"7d")}>{label}</button>)}</div>
         {message && <div className="orders-message">{message}</div>}
         {error && <div className="orders-error">{error}</div>}
         {loading ? <div className="orders-empty"><LoaderCircle className="orders-spin" size={22}/> Loading orders…</div> :
