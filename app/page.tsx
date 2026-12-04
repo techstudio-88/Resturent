@@ -23,6 +23,7 @@ const startOfTodayInZone = (timeZone: string, now: Date) => {
   const minutes = match ? (match[1] === "+" ? 1 : -1) * (Number(match[2]) * 60 + Number(match[3])) : 0;
   return new Date(Date.parse(`${date}T00:00:00Z`) - minutes * 60000).toISOString();
 };
+const hourInZone = (value: string, timeZone: string) => Number(new Intl.DateTimeFormat("en-GB", { timeZone, hour: "2-digit", hourCycle: "h23" }).format(new Date(value)));
 const timeAgo = (value: string) => {
   const minutes = Math.max(0, Math.floor((Date.now() - new Date(value).getTime()) / 60000));
   if (minutes < 1) return "Just now";
@@ -127,7 +128,7 @@ export default function DashboardPage() {
       setTodayRevenue(paidOrders.reduce((sum, row) => sum + (row.total_paise || 0), 0));
       const buckets = Array(24).fill(0) as number[];
       let dineIn = 0;
-      paidOrders.forEach(row => { buckets[new Date(row.created_at).getHours()] += (row.total_paise || 0) / 100; });
+      paidOrders.forEach(row => { buckets[hourInZone(row.created_at, restaurantTimeZone)] += (row.total_paise || 0) / 100; });
       allOrders.forEach(row => { if (row.table_id) dineIn += 1; });
       setHourlyRevenue(buckets);
       setDineInOrders(dineIn);
