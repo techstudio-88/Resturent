@@ -7,7 +7,10 @@ import { PortalMobileNav } from "@/components/portal-navigation";
 type Workspace={restaurant_id:string;name:string;slug:string;role:string};
 type Restaurant={name:string;tagline:string;primary_color:string;accent_color:string;default_language:string;timezone:string;currency:string};
 type Settings={currency:string;timezone:string;tax_rate_bps:number;tax_label:string;service_charge_bps:number;fee_paise:number;fee_label:string;auto_discount_bps:number;payment_methods:Record<string,boolean>;ordering_enabled:boolean;sound_enabled:boolean;auto_accept:boolean;new_order_sound:string};
-const NOTIFICATION_PREF_KEY="tapmenu:staff-notification-preferences";\ntype NotificationPreferences={browser:boolean;newOrders:boolean;serviceRequests:boolean};\nconst defaultNotificationPreferences:NotificationPreferences={browser:true,newOrders:true,serviceRequests:true};\nconst zones=["Asia/Kolkata","Asia/Dubai","Asia/Singapore","Europe/London","America/New_York"];
+const NOTIFICATION_PREF_KEY="tapmenu:staff-notification-preferences";
+type NotificationPreferences={browser:boolean;newOrders:boolean;serviceRequests:boolean};
+const defaultNotificationPreferences:NotificationPreferences={browser:true,newOrders:true,serviceRequests:true};
+const zones=["Asia/Kolkata","Asia/Dubai","Asia/Singapore","Europe/London","America/New_York"];
 export default function SettingsPage(){
  const router=useRouter();const [workspace,setWorkspace]=useState<Workspace|null>(null);const [restaurant,setRestaurant]=useState<Restaurant|null>(null);const [settings,setSettings]=useState<Settings|null>(null);
  const [loading,setLoading]=useState(true);const [saving,setSaving]=useState(false);const [error,setError]=useState("");const [notice,setNotice]=useState("");const [notificationPrefs,setNotificationPrefs]=useState<NotificationPreferences>(defaultNotificationPreferences);const [notificationPermission,setNotificationPermission]=useState("default");
