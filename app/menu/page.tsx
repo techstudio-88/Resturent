@@ -38,6 +38,7 @@ export default function MenuManagementPage() {
   const [modal, setModal] = useState<"item" | "category" | "edit" | null>(null);
   const [itemName, setItemName] = useState("");
   const [itemDescription, setItemDescription] = useState("");
+  const [itemImageUrl, setItemImageUrl] = useState("");
   const [itemPrice, setItemPrice] = useState("");
   const [itemCategory, setItemCategory] = useState("");
   const [categoryName, setCategoryName] = useState("");
@@ -198,6 +199,7 @@ export default function MenuManagementPage() {
     setEditingItem(item);
     setItemName(item.name);
     setItemDescription(item.description ?? "");
+    setItemImageUrl(item.image_url ?? "");
     setItemPrice((item.base_price_paise / 100).toFixed(2));
     setItemCategory(item.category_id);
     setPrepMinutes(String(item.prep_minutes ?? 10));
@@ -213,13 +215,23 @@ export default function MenuManagementPage() {
     const prep = Number(prepMinutes);
     if (!itemCategory) { setNotice("Choose a category before saving the menu item."); return; }
     if (!itemName.trim()) { setNotice("Enter a menu item name."); return; }
+    const imageUrl = itemImageUrl.trim();
+    if (imageUrl) {
+      try {
+        const parsedImageUrl = new URL(imageUrl);
+        if (parsedImageUrl.protocol !== "https:" || !parsedImageUrl.hostname || parsedImageUrl.username || parsedImageUrl.password) throw new Error("Invalid image URL");
+      } catch {
+        setNotice("Use a valid HTTPS image URL, or leave the image field empty.");
+        return;
+      }
+    }
     const duplicateItem = items.some(row => row.id !== editingItem?.id && row.category_id === itemCategory && row.name.trim().toLocaleLowerCase() === itemName.trim().toLocaleLowerCase());
     if (duplicateItem) { setNotice("This menu category already contains an item with that name."); return; }
     if (!Number.isFinite(price) || price < 0 || price > 1000000 || !Number.isInteger(prep) || prep < 0 || prep > 1440) {
       setNotice("Enter a valid price and preparation time."); return;
     }
     setSaving(true); setNotice("");
-    const payload = { category_id:itemCategory, name:itemName.trim(), description:itemDescription.trim(), base_price_paise:Math.round(price*100), prep_minutes:prep };
+    const payload = { category_id:itemCategory, name:itemName.trim(), description:itemDescription.trim(), image_url:imageUrl || null, base_price_paise:Math.round(price*100), prep_minutes:prep };
     const result = editingItem
       ? await supabase.from("menu_items").update(payload).eq("id",editingItem.id).eq("restaurant_id",restaurant.restaurant_id).select("id").maybeSingle()
       : await supabase.from("menu_items").insert({...payload,restaurant_id:restaurant.restaurant_id,available:true}).select("id").single();
@@ -227,7 +239,7 @@ export default function MenuManagementPage() {
     if (result.error) { setNotice(result.error.message); return; }
     if (!result.data) { setNotice("This account cannot edit that menu item."); return; }
     const wasEditing = Boolean(editingItem);
-    setItemName(""); setItemDescription(""); setItemPrice(""); setEditingItem(null); setPrepMinutes("10"); setModal(null);
+    setItemName(""); setItemDescription(""); setItemImageUrl(""); setItemPrice(""); setEditingItem(null); setPrepMinutes("10"); setModal(null);
     setNotice(wasEditing ? "Menu item updated." : "Menu item added.");
     await loadMenu();
   }
@@ -261,7 +273,7 @@ export default function MenuManagementPage() {
     <div className="menu-content">
       <div className="menu-heading">
         <div><div className="menu-eyebrow">MENU MANAGEMENT / CATALOG</div><h1>Your menu, <em>your way.</em></h1><p>Manage categories, keep availability current and shape what guests see.</p></div>
-        <div className="menu-actions"><button className="menu-secondary" onClick={exportMenu} disabled={!visibleItems.length}><Download size={15}/> Export CSV</button>{canManage&&<><button className="menu-secondary" onClick={() => { setCategoryName(""); setModal("category"); }}><CirclePlus size={15}/> Add category</button><button className="menu-primary" onClick={() => { setEditingItem(null); setItemName(""); setItemDescription(""); setItemPrice(""); setItemCategory(categories[0]?.id ?? ""); setPrepMinutes("10"); setNotice(""); setModal("item"); }}><Plus size={16}/> Add menu item</button></>}</div>
+        <div className="menu-actions"><button className="menu-secondary" onClick={exportMenu} disabled={!visibleItems.length}><Download size={15}/> Export CSV</button>{canManage&&<><button className="menu-secondary" onClick={() => { setCategoryName(""); setModal("category"); }}><CirclePlus size={15}/> Add category</button><button className="menu-primary" onClick={() => { setEditingItem(null); setItemName(""); setItemDescription(""); setItemImageUrl(""); setItemPrice(""); setItemCategory(categories[0]?.id ?? ""); setPrepMinutes("10"); setNotice(""); setModal("item"); }}><Plus size={16}/> Add menu item</button></>}</div>
       </div>
       <div className="menu-stats">
         <div><span>MENU ITEMS</span><strong>{loading ? "—" : items.length}</strong><small>Across all categories</small></div>
@@ -321,6 +333,8 @@ export default function MenuManagementPage() {
         {modal !== "category" ? <>
           <label>Item name<input required maxLength={100} value={itemName} onChange={event => setItemName(event.target.value)} placeholder="e.g. Paneer Tikka"/></label>
           <label>Description<textarea maxLength={500} value={itemDescription} onChange={event => setItemDescription(event.target.value)} placeholder="A short description of the dish"/></label>
+          <label>Dish image URL (HTTPS)<input type="url" maxLength={2048} value={itemImageUrl} onChange={event => setItemImageUrl(event.target.value)} placeholder="https://example.com/dish-photo.jpg"/><small>Use a direct HTTPS image link. Leave blank to use the menu placeholder.</small></label>
+          {itemImageUrl.trim().startsWith("https://") && <div className="menu-image-preview"><img src={itemImageUrl.trim()} alt="Dish preview" onError={event => { event.currentTarget.style.visibility = "hidden"; }}/><span>Image preview</span></div>}
           <div className="menu-form-grid"><label>Price (₹)<input required type="number" min="0" step="0.01" value={itemPrice} onChange={event => setItemPrice(event.target.value)} placeholder="249"/></label><label>Category<select required value={itemCategory} onChange={event => setItemCategory(event.target.value)}><option value="">Choose category</option>{categories.map(category => <option key={category.id} value={category.id}>{category.name}</option>)}</select></label><label>Prep time (minutes)<input required type="number" min="0" max="1440" step="1" value={prepMinutes} onChange={event => setPrepMinutes(event.target.value)}/></label></div>
         </> : <label>Category name<input required maxLength={80} value={categoryName} onChange={event => setCategoryName(event.target.value)} placeholder="e.g. Starters"/></label>}
         {notice && <div className="menu-notice">{notice}</div>}
