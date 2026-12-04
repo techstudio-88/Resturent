@@ -1,7 +1,7 @@
 "use client";
 import { FormEvent,useCallback,useEffect,useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft,Check,LoaderCircle,Save,Settings2,Store,Utensils,Bell,Volume2 } from "lucide-react";
+import { ArrowLeft,Check,LoaderCircle,Save,Settings2,Store,Utensils,Bell } from "lucide-react";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { PortalMobileNav } from "@/components/portal-navigation";
 type Workspace={restaurant_id:string;name:string;slug:string;role:string};
