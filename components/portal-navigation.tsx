@@ -11,7 +11,8 @@ const ownerItems = [
   { href: "/orders", label: "Orders", icon: ClipboardList },
   { href: "/menu", label: "Menu", icon: UtensilsCrossed },
   { href: "/tables", label: "Tables", icon: QrCode },
-  { href: "/kitchen", label: "Kitchen", icon: ChefHat },\n  { href: "/service-requests", label: "Requests", icon: BellRing },
+  { href: "/kitchen", label: "Kitchen", icon: ChefHat },
+  { href: "/service-requests", label: "Requests", icon: BellRing },
 ];
 const adminPlatformItems = [
   { href: "/platform#overview", label: "Overview", icon: LayoutDashboard },
