@@ -13,6 +13,7 @@ const nav = [
 ];
 type LiveOrder = { id: string; orderNo: number; table: string; items: string; amount: number; createdAt: string; status: string; paymentStatus: string; tableOrder: boolean };
 type LowStockItem = { id:string; name:string; stock:number; low_stock_at:number; unit:string };
+type BranchOption = { id:string; name:string };
 type Membership = { restaurant_id: string; slug: string; name: string; status: string; role: string };
 const currency = (paise: number) => new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format((paise || 0) / 100);
 const statusTone = (status: string) => /ready|served|completed/i.test(status) ? "green" : /new|pending|placed/i.test(status) ? "rose" : /cancel|reject/i.test(status) ? "rose" : "amber";
@@ -45,13 +46,15 @@ export default function DashboardPage() {
   const router = useRouter();
   const [authReady, setAuthReady] = useState(false);
   const [restaurant, setRestaurant] = useState<Membership | null>(null);
+  const [branches, setBranches] = useState<BranchOption[]>([]);
+  const [branchFilter, setBranchFilter] = useState("all");
   const [profileName, setProfileName] = useState("Workspace member");
   const [liveOrders, setLiveOrders] = useState<LiveOrder[]>([]);
   const [todayOrders, setTodayOrders] = useState(0);
   const [todayRevenue, setTodayRevenue] = useState(0);
   const [paidOrderCount, setPaidOrderCount] = useState(0);
   const [averagePrepMinutes, setAveragePrepMinutes] = useState<number | null>(null);
-  const [todayReportRows, setTodayReportRows] = useState<Array<{order_no:number;status:string;payment_status:string;total_paise:number;table_code:string|null;created_at:string}>>([]);
+  const [todayReportRows, setTodayReportRows] = useState<Array<{order_no:number;status:string;payment_status:string;total_paise:number;table_code:string|null;created_at:string;branch_id:string|null}>>([]);
   const [hourlyRevenue, setHourlyRevenue] = useState<number[]>(Array(24).fill(0));
   const [dineInOrders, setDineInOrders] = useState(0);
   const [takeawayOrders, setTakeawayOrders] = useState(0);
@@ -125,18 +128,22 @@ export default function DashboardPage() {
       }
       const { data: restaurantConfig } = await supabase.from("restaurants").select("timezone").eq("id", selected.restaurant_id).maybeSingle();
       const restaurantTimeZone = restaurantConfig?.timezone || "Asia/Kolkata";
+      const { data: branchRows, error: branchError } = await supabase.from("branches").select("id,name").eq("restaurant_id", selected.restaurant_id).order("name");
+      if (cancelled) return;
+      if (branchError) { setDashboardError(branchError.message); setDashboardLoading(false); return; }
+      setBranches((branchRows ?? []) as BranchOption[]);
       const now = new Date();
       const start = startOfTodayInZone(restaurantTimeZone, now);
       const end = startOfTodayInZone(restaurantTimeZone, now, 1);
       const { data: rows, error: ordersError } = await supabase.from("orders")
-        .select("id,order_no,status,total_paise,table_code,table_id,created_at,payment_status")
+        .select("id,order_no,status,total_paise,table_code,table_id,created_at,payment_status,branch_id")
         .eq("restaurant_id", selected.restaurant_id)
         .gte("created_at", start)
         .lt("created_at", end)
         .order("created_at", { ascending: false });
       if (cancelled) return;
       if (ordersError) { setDashboardError(ordersError.message); setDashboardLoading(false); return; }
-      const allOrders = rows ?? [];
+      const allOrders = (rows ?? []).filter(row => branchFilter === "all" || (branchFilter === "unassigned" ? !row.branch_id : row.branch_id === branchFilter));
       setAveragePrepMinutes(null);
       if (allOrders.length) {
         const { data: prepRows } = await supabase.from("kitchen_order_items")
@@ -161,7 +168,7 @@ export default function DashboardPage() {
         setAveragePrepMinutes(durations.length ? Math.round(durations.reduce((sum, minutes) => sum + minutes, 0) / durations.length) : null);
       }
       setTodayOrders(allOrders.length);
-      setTodayReportRows(allOrders.map(row => ({ order_no: Number(row.order_no), status: row.status, payment_status: row.payment_status, total_paise: row.total_paise || 0, table_code: row.table_code, created_at: row.created_at })));
+      setTodayReportRows(allOrders.map(row => ({ order_no: Number(row.order_no), status: row.status, payment_status: row.payment_status, total_paise: row.total_paise || 0, table_code: row.table_code, created_at: row.created_at, branch_id: row.branch_id })));
       const paidOrders = allOrders.filter(row => row.payment_status === "paid" && !["cancelled", "rejected"].includes(row.status));
       setPaidOrderCount(paidOrders.length);
       setTodayRevenue(paidOrders.reduce((sum, row) => sum + (row.total_paise || 0), 0));
@@ -188,7 +195,10 @@ export default function DashboardPage() {
         amount: row.total_paise || 0, createdAt: row.created_at, status: row.status,
         paymentStatus: row.payment_status, tableOrder: Boolean(row.table_id),
       })));
-      const { count: totalTables } = await supabase.from("tables").select("id", { count: "exact", head: true }).eq("restaurant_id", selected.restaurant_id);
+      let tableCountQuery = supabase.from("tables").select("id", { count: "exact", head: true }).eq("restaurant_id", selected.restaurant_id);
+      if (branchFilter === "unassigned") tableCountQuery = tableCountQuery.is("branch_id", null);
+      else if (branchFilter !== "all") tableCountQuery = tableCountQuery.eq("branch_id", branchFilter);
+      const { count: totalTables } = await tableCountQuery;
       if (cancelled) return;
       setTableCount(totalTables ?? 0);
       const { data: stockRows } = await supabase.from("inventory_items")
@@ -206,7 +216,7 @@ export default function DashboardPage() {
       if (!cancelled) { setDashboardError(error instanceof Error ? error.message : "Unable to load workspace data."); setDashboardLoading(false); }
     });
     return () => { cancelled = true; removeRealtime?.(); };
-  }, [authReady]);
+  }, [authReady, branchFilter]);
   const [active, setActive] = useState("Overview");
   const [mobileOpen, setMobileOpen] = useState(false);
   const [notice, setNotice] = useState(false);
@@ -216,8 +226,8 @@ export default function DashboardPage() {
       const protectedValue = /^[=+@\-]/.test(raw) ? `'${raw}` : raw;
       return `"${protectedValue.replace(/"/g, '""')}"`;
     };
-    const rows = [["Order #", "Table", "Status", "Payment", "Total INR", "Created at"],
-      ...todayReportRows.map(row => [row.order_no, row.table_code || "Takeaway", row.status, row.payment_status, (row.total_paise / 100).toFixed(2), new Date(row.created_at).toISOString()])];
+    const rows = [["Order #", "Table", "Branch", "Status", "Payment", "Total INR", "Created at"],
+      ...todayReportRows.map(row => [row.order_no, row.table_code || "Takeaway", row.branch_id ? (branches.find(branch => branch.id === row.branch_id)?.name ?? "Other branch") : "Unassigned", row.status, row.payment_status, (row.total_paise / 100).toFixed(2), new Date(row.created_at).toISOString()])];
     const csv = rows.map(row => row.map(safe).join(",")).join("\r\n");
     const url = URL.createObjectURL(new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" }));
     const link = document.createElement("a");
@@ -240,7 +250,7 @@ export default function DashboardPage() {
     <section className="main-area">
       <header className="topbar"><div className="topbar-left"><button className="icon-btn mobile-menu" onClick={()=>setMobileOpen(true)} aria-label="Open menu"><Menu size={19}/></button><div className="breadcrumb">Workspace <ChevronRight size={14}/> <strong>{active}</strong></div></div><div className="topbar-actions"><div className="search-box"><Search size={16}/><span>Search anything...</span><kbd>⌘ K</kbd></div><button className="icon-btn notification-btn" onClick={()=>setNotice(!notice)} aria-label="Notifications"><Bell size={18}/><i/></button><div className="top-divider"/><button className="top-avatar" title="Sign out" onClick={async()=>{const supabase=getSupabaseBrowserClient();await supabase?.auth.signOut();router.replace("/login");}}>{profileName.slice(0,2).toUpperCase()}</button></div></header>
       {notice&&<div className="notice-pop"><strong>You’re all caught up</strong><span>New order alerts will appear here.</span></div>}
-      <div className="content-wrap"><div className="page-heading"><div><div className="eyebrow"><span className="live-dot"/> LIVE WORKSPACE <span className="eyebrow-sep">/</span> {greeting}</div><h1>Good evening<span>,</span> let’s grow.</h1><p>{restaurant ? `Here’s what’s happening at ${restaurant.name} today.` : "Your restaurant workspace overview."}</p></div><div className="heading-actions"><button className="secondary-btn" onClick={exportDailyReport} disabled={dashboardLoading||todayReportRows.length===0}><Download size={15}/> Export report</button><button className="primary-btn" onClick={()=>router.push("/tables")}><Plus size={17}/> Manage QR tables</button></div></div>
+      <div className="content-wrap"><div className="page-heading"><div><div className="eyebrow"><span className="live-dot"/> LIVE WORKSPACE <span className="eyebrow-sep">/</span> {greeting}</div><h1>Good evening<span>,</span> let’s grow.</h1><p>{restaurant ? `Here’s what’s happening at ${restaurant.name} today.` : "Your restaurant workspace overview."}</p></div><div className="heading-actions"><label className="dashboard-branch-filter">Branch<select value={branchFilter} onChange={event=>setBranchFilter(event.target.value)}><option value="all">All branches</option>{branches.map(branch=><option key={branch.id} value={branch.id}>{branch.name}</option>)}<option value="unassigned">Unassigned</option></select></label><button className="secondary-btn" onClick={exportDailyReport} disabled={dashboardLoading||todayReportRows.length===0}><Download size={15}/> Export report</button><button className="primary-btn" onClick={()=>router.push("/tables")}><Plus size={17}/> Manage QR tables</button></div></div>
       <div className="hero-strip"><div className="hero-copy"><div className="hero-kicker"><Sparkles size={13}/> YOUR DAILY BRIEFING</div><h2>Your workspace, <em>in sync.</em></h2><p>{dashboardLoading ? "Syncing your restaurant data…" : `${todayOrders} orders recorded today. Figures below are loaded from your workspace database.`}</p></div><div className="hero-stats"><div><span>Service health</span><strong><i className="health-dot"/> {dashboardLoading ? "Syncing" : dashboardError ? "Needs attention" : "Connected"}</strong></div><div><span>Avg. prep time</span><strong>{averagePrepMinutes===null?"—":averagePrepMinutes} <small>min</small></strong></div><div><span>Guest satisfaction</span><strong>— <small>not collected</small></strong></div></div><div className="hero-orb orb-one"/><div className="hero-orb orb-two"/></div>
       <div className="section-row"><div><h3>Today at a glance</h3><p>Your restaurant’s key performance indicators</p></div><div className="date-select"><CalendarDays size={15}/>Today · restaurant local time</div></div>
       <div className="metric-grid">{[{label:"Paid revenue",value:dashboardLoading?"—":currency(todayRevenue),change:"Live",up:true,icon:WalletCards,foot:"paid today",color:"violet"},{label:"Total orders",value:dashboardLoading?"—":String(todayOrders),change:"Live",up:true,icon:ShoppingBag,foot:"today",color:"orange"},{label:"Avg. paid order",value:dashboardLoading?"—":currency(averageOrder),change:"Live",up:true,icon:CreditCard,foot:`${paidOrderCount} paid orders`,color:"blue"},{label:"Tables",value:dashboardLoading?"—":String(tableCount ?? "—"),change:"Live",up:true,icon:Users,foot:"configured",color:"green"}].map((m,i)=>{const Icon=m.icon;return <motion.article initial={{opacity:0,y:14}} animate={{opacity:1,y:0}} transition={{delay:i*.07,duration:.4}} className="metric-card" key={m.label}><div className="metric-top"><span>{m.label}</span><div className={`metric-icon ${m.color}`}><Icon size={17}/></div></div><div className="metric-value">{m.value}</div><div className="metric-bottom"><span className={`trend ${m.up?"positive":"negative"}`}>{m.up?<ArrowUpRight size={14}/>:<ArrowDownRight size={14}/>} {m.change}</span><span>{m.foot}</span></div><div className={`metric-spark ${m.color}`}><span style={{height:`${48+i*7}%`}}/><span style={{height:`${68-i*4}%`}}/><span style={{height:`${56+i*6}%`}}/><span style={{height:`${82-i*5}%`}}/><span style={{height:`${63+i*3}%`}}/><span style={{height:`${92-i*4}%`}}/></div></motion.article>})}</div>
