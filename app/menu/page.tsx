@@ -228,7 +228,7 @@ export default function MenuManagementPage() {
     <div className="menu-content">
       <div className="menu-heading">
         <div><div className="menu-eyebrow">MENU MANAGEMENT / CATALOG</div><h1>Your menu, <em>your way.</em></h1><p>Manage categories, keep availability current and shape what guests see.</p></div>
-        <div className="menu-actions">{canManage&&<><button className="menu-secondary" onClick={() => setModal("category")}><CirclePlus size={15}/> Add category</button><button className="menu-primary" onClick={() => { setEditingItem(null); setItemName(""); setItemDescription(""); setItemPrice(""); setItemCategory(categories[0]?.id ?? ""); setPrepMinutes("10"); setNotice(""); setModal("item"); }}><Plus size={16}/> Add menu item</button></>}</div>
+        <div className="menu-actions">{canManage&&<><button className="menu-secondary" onClick={() => { setCategoryName(""); setModal("category"); }}><CirclePlus size={15}/> Add category</button><button className="menu-primary" onClick={() => { setEditingItem(null); setItemName(""); setItemDescription(""); setItemPrice(""); setItemCategory(categories[0]?.id ?? ""); setPrepMinutes("10"); setNotice(""); setModal("item"); }}><Plus size={16}/> Add menu item</button></>}</div>
       </div>
       <div className="menu-stats">
         <div><span>MENU ITEMS</span><strong>{loading ? "—" : items.length}</strong><small>Across all categories</small></div>
@@ -251,8 +251,8 @@ export default function MenuManagementPage() {
               <div className="menu-item-price">{inr(item.base_price_paise)}</div>
               {canManage&&<button type="button" className="menu-edit-button" onClick={() => openEdit(item)} aria-label={`Edit ${item.name}`}><Pencil size={13}/> Edit</button>}
               {canManage&&<button type="button" className="menu-recipe-button" onClick={() => openRecipe(item)}><ChefHat size={13}/> Recipe {recipes.some(row => row.menu_item_id === item.id) ? `· ${inr(recipeCost(item.id))} · ${item.base_price_paise > 0 ? Math.round(recipeCost(item.id) / item.base_price_paise * 100) : 0}%` : ""}</button>}
-              <select className="menu-station-select" aria-label={`Kitchen station for ${item.name}`} value={item.station_id ?? ""} onChange={event => void assignStation(item,event.target.value)}><option value="">No station</option>{stations.map(station=><option key={station.id} value={station.id}>{station.name}</option>)}</select>
-              <button className={item.available ? "availability-toggle on" : "availability-toggle"} onClick={() => void toggleAvailability(item)} aria-label={item.available ? "Mark unavailable" : "Mark available"}><span/>{item.available ? "Available" : "Unavailable"}</button>
+              {canManage&&<><select className="menu-station-select" aria-label={`Kitchen station for ${item.name}`} value={item.station_id ?? ""} onChange={event => void assignStation(item,event.target.value)}><option value="">No station</option>{stations.map(station=><option key={station.id} value={station.id}>{station.name}</option>)}</select>
+              <button className={item.available ? "availability-toggle on" : "availability-toggle"} onClick={() => void toggleAvailability(item)} aria-label={item.available ? "Mark unavailable" : "Mark available"}><span/>{item.available ? "Available" : "Unavailable"}</button></>}
             </article>;
           })}</div>
         }
