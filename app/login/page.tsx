@@ -12,7 +12,9 @@ export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  const [welcome, setWelcome] = useState(false);\n  const [nextPath,setNextPath]=useState("");\n  useEffect(()=>{const value=new URLSearchParams(window.location.search).get("next");if(value&&value.startsWith("/")&&!value.startsWith("//"))setNextPath(value);},[]);
+  const [welcome, setWelcome] = useState(false);
+  const [nextPath,setNextPath]=useState("");
+  useEffect(()=>{const value=new URLSearchParams(window.location.search).get("next");if(value&&value.startsWith("/")&&!value.startsWith("//"))setNextPath(value);},[]);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
