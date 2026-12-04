@@ -1032,3 +1032,75 @@ button,a,[role="button"]{-webkit-tap-highlight-color:transparent}
   *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
   .app-shell .metric-card:hover,.app-shell .panel:hover,.platform-kpi:hover,.platform-panel:hover{transform:none}
 }
+
+
+/* Premium menu catalogue cards, purposeful loading states and platform polish. */
+.menu-page .menu-heading{align-items:flex-end}
+.menu-page .menu-stats>div{position:relative;overflow:hidden;transition:transform .28s var(--tm-ease),box-shadow .28s ease,border-color .28s ease}
+.menu-page .menu-stats>div:after{content:"";position:absolute;right:-22px;bottom:-34px;width:84px;height:84px;border:1px solid rgba(166,45,73,.12);border-radius:50%;box-shadow:0 0 0 12px rgba(166,45,73,.025),0 0 0 24px rgba(166,45,73,.018);pointer-events:none}
+.menu-page .menu-stats>div:hover{transform:translateY(-3px);box-shadow:0 14px 28px rgba(48,17,29,.09);border-color:#e5cbd2}
+.menu-page .menu-catalog{box-shadow:0 12px 35px rgba(48,17,29,.055)}
+.menu-page .menu-item-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px;padding:16px 20px 20px}
+.menu-page .menu-item-card{position:relative;min-width:0;min-height:0;display:grid;grid-template-columns:68px minmax(0,1fr) auto;grid-template-rows:auto auto;align-items:center;gap:10px 13px;padding:14px;border:1px solid #f0e7e9;border-radius:14px;background:linear-gradient(145deg,#fff 0%,#fff 75%,#fcf5f5 100%);box-shadow:0 4px 14px rgba(48,17,29,.035);transition:transform .28s var(--tm-ease),box-shadow .28s ease,border-color .28s ease;animation:tm-card-in .45s var(--tm-ease) both}
+.menu-page .menu-item-card:hover{transform:translateY(-4px);border-color:#e6cbd2;box-shadow:0 16px 32px rgba(48,17,29,.095)}
+.menu-page .menu-item-art{width:68px;height:68px;border-radius:13px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.5)}
+.menu-page .menu-item-art img{transition:transform .55s var(--tm-ease)}
+.menu-page .menu-item-card:hover .menu-item-art img{transform:scale(1.07)}
+.menu-page .menu-item-copy h3{font-size:14px;letter-spacing:-.25px}
+.menu-page .menu-item-copy p{max-width:100%;line-height:1.5}
+.menu-page .menu-item-meta{flex-wrap:wrap;line-height:1.5}
+.menu-page .menu-item-price{align-self:start;min-width:0;padding:7px 9px;border-radius:9px;background:#fbf3f4;color:#842b43;font-size:13px}
+.menu-page .menu-item-controls{grid-column:1/-1;display:flex;align-items:center;gap:7px;flex-wrap:wrap;padding-top:10px;border-top:1px solid #f2eaec}
+.menu-page .menu-item-controls button,.menu-page .menu-item-controls select{min-height:30px;border-radius:8px;font-size:9px}
+.menu-page .menu-featured-button,.menu-page .menu-edit-button,.menu-page .menu-recipe-button{padding:6px 9px}
+.menu-page .menu-station-select{max-width:145px;border:1px solid #eee4e6;background:#fff;color:#75656c;padding:5px 8px}
+.menu-page .availability-toggle{min-width:96px;padding:7px 9px}
+.menu-page .menu-skeleton-grid{align-items:stretch}
+.menu-item-skeleton{pointer-events:none;min-height:138px!important}
+.menu-skeleton-art,.menu-skeleton-copy i,.menu-skeleton-price,.menu-skeleton-controls i{display:block;background:linear-gradient(100deg,#f1eaec 20%,#fff8f8 38%,#f1eaec 58%);background-size:220% 100%;animation:tm-line-sweep 1.5s ease-in-out infinite;border-radius:8px}
+.menu-skeleton-art{width:68px;height:68px;border-radius:13px}
+.menu-skeleton-copy{display:grid;gap:9px}
+.menu-skeleton-copy i{height:8px}
+.menu-skeleton-copy i:first-child{width:44%}
+.menu-skeleton-copy i:nth-child(2){width:88%}
+.menu-skeleton-copy i:nth-child(3){width:65%}
+.menu-skeleton-price{width:58px;height:25px}
+.menu-skeleton-controls{grid-column:1/-1;display:flex;gap:8px;padding-top:10px;border-top:1px solid #f2eaec}
+.menu-skeleton-controls i{width:70px;height:26px}
+.saas-page .saas-title{letter-spacing:-1.4px}
+.saas-page .saas-topbar{box-shadow:0 5px 24px rgba(35,12,22,.08)}
+.saas-page .platform-kpi{min-height:116px;padding:18px 19px}
+.saas-page .platform-kpi span{letter-spacing:1.1px}
+.saas-page .platform-kpi small{display:block;margin-top:7px;line-height:1.45}
+.saas-page .platform-panel{border:1px solid rgba(236,224,228,.95);box-shadow:0 10px 28px rgba(48,17,29,.045)}
+.saas-page .platform-panel-head{padding-bottom:12px}
+.saas-page .saas-empty{border:1px dashed #e9d9de;border-radius:12px;background:linear-gradient(145deg,#fff,#fcf7f6);padding:22px;text-align:center;color:#94828a;line-height:1.6}
+.saas-page .platform-table-wrap{border-radius:11px}
+.saas-page .platform-table thead th{position:sticky;top:0;z-index:1;background:#fbf7f6}
+.saas-page .saas-alert{box-shadow:0 5px 18px rgba(48,17,29,.045)}
+@media(max-width:900px){
+ .menu-page .menu-item-list{grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:760px){
+ .menu-page .menu-heading{gap:16px}
+ .menu-page .menu-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+ .menu-page .menu-actions .menu-primary{grid-column:1/-1}
+ .menu-page .menu-item-list{padding:12px;gap:10px}
+ .menu-page .menu-item-card{grid-template-columns:56px minmax(0,1fr) auto;gap:9px;padding:11px}
+ .menu-page .menu-item-art{width:56px;height:56px}
+ .menu-page .menu-item-price{font-size:12px;padding:6px 7px}
+ .menu-page .menu-item-controls{gap:6px}
+ .menu-page .menu-item-controls button,.menu-page .menu-item-controls select{flex:1 1 auto}
+ .menu-page .menu-station-select{max-width:none}
+}
+@media(max-width:390px){
+ .menu-page .menu-item-card{grid-template-columns:48px minmax(0,1fr) auto;padding:9px;gap:8px}
+ .menu-page .menu-item-art{width:48px;height:48px}
+ .menu-page .menu-item-copy h3{font-size:12px}
+ .menu-page .menu-item-copy p{font-size:8px}
+ .menu-page .menu-item-controls button,.menu-page .menu-item-controls select{font-size:8px;padding-inline:6px}
+}
+@media(prefers-reduced-motion:reduce){
+ .menu-page .menu-stats>div,.menu-page .menu-item-card,.menu-page .menu-item-art img{transition:none!important;animation:none!important}
+ .menu-skeleton-art,.menu-skeleton-copy i,.menu-skeleton-price,.menu-skeleton-controls i{animation:none!important}
+}
