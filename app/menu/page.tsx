@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { ArrowLeft, Check, ChefHat, CirclePlus, Download, LoaderCircle, Pencil, Plus, Search, SlidersHorizontal, Utensils, X } from "lucide-react";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import type { Tables } from "@/types/database";
+import { PortalMobileNav } from "@/components/portal-navigation";
 
 type Category = Tables<"menu_categories">;
 type MenuItem = Tables<"menu_items">;
@@ -363,5 +364,6 @@ export default function MenuManagementPage() {
         <button className="menu-primary menu-form-submit" disabled={saving}>{saving ? "Saving…" : modal === "category" ? "Create category" : editingItem ? "Save changes" : "Save menu item"} <Check size={16}/></button>
       </form>
     </section></div>}
+  <PortalMobileNav />
   </main>;
 }
