@@ -2,7 +2,7 @@
 
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Check, ChefHat, CirclePlus, LoaderCircle, Pencil, Plus, Search, SlidersHorizontal, Utensils, X } from "lucide-react";
+import { ArrowLeft, Check, ChefHat, CirclePlus, Download, LoaderCircle, Pencil, Plus, Search, SlidersHorizontal, Utensils, X } from "lucide-react";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import type { Tables } from "@/types/database";
 
@@ -91,6 +91,27 @@ export default function MenuManagementPage() {
     (activeCategory === "all" || item.category_id === activeCategory) &&
     (item.name.toLowerCase().includes(search.toLowerCase()) || item.description.toLowerCase().includes(search.toLowerCase()))
   ), [items, activeCategory, search]);
+
+  function exportMenu() {
+    const safe = (value: string | number) => {
+      const raw = String(value).replace(/[\\r\\n]+/g, " ");
+      const protectedValue = /^[=+@\\-]/.test(raw) ? `'${raw}` : raw;
+      return `"${protectedValue.replace(/"/g, '""')}"`;
+    };
+    const rows = [["Item", "Description", "Category", "Price INR", "Prep minutes", "Availability", "Kitchen station", "Ingredient cost INR", "Food cost percent"],
+      ...visibleItems.map(item => {
+        const cost = recipeCost(item.id);
+        return [item.name, item.description ?? "", categories.find(row => row.id === item.category_id)?.name ?? "Uncategorised",
+          (item.base_price_paise / 100).toFixed(2), item.prep_minutes, item.available ? "Available" : "Unavailable",
+          stations.find(row => row.id === item.station_id)?.name ?? "Unassigned", (cost / 100).toFixed(2),
+          item.base_price_paise > 0 ? (cost / item.base_price_paise * 100).toFixed(1) : "0"];
+      })];
+    const csv = rows.map(row => row.map(safe).join(",")).join("\\r\\n");
+    const url = URL.createObjectURL(new Blob(["\\uFEFF", csv], { type: "text/csv;charset=utf-8" }));
+    const link = document.createElement("a"); link.href = url;
+    link.download = "tapmenu-menu-catalog.csv"; link.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
 
   async function toggleAvailability(item: MenuItem) {
     const supabase = getSupabaseBrowserClient();
@@ -233,7 +254,7 @@ export default function MenuManagementPage() {
     <div className="menu-content">
       <div className="menu-heading">
         <div><div className="menu-eyebrow">MENU MANAGEMENT / CATALOG</div><h1>Your menu, <em>your way.</em></h1><p>Manage categories, keep availability current and shape what guests see.</p></div>
-        <div className="menu-actions">{canManage&&<><button className="menu-secondary" onClick={() => { setCategoryName(""); setModal("category"); }}><CirclePlus size={15}/> Add category</button><button className="menu-primary" onClick={() => { setEditingItem(null); setItemName(""); setItemDescription(""); setItemPrice(""); setItemCategory(categories[0]?.id ?? ""); setPrepMinutes("10"); setNotice(""); setModal("item"); }}><Plus size={16}/> Add menu item</button></>}</div>
+        <div className="menu-actions"><button className="menu-secondary" onClick={exportMenu} disabled={!visibleItems.length}><Download size={15}/> Export CSV</button>{canManage&&<><button className="menu-secondary" onClick={() => { setCategoryName(""); setModal("category"); }}><CirclePlus size={15}/> Add category</button><button className="menu-primary" onClick={() => { setEditingItem(null); setItemName(""); setItemDescription(""); setItemPrice(""); setItemCategory(categories[0]?.id ?? ""); setPrepMinutes("10"); setNotice(""); setModal("item"); }}><Plus size={16}/> Add menu item</button></>}</div>
       </div>
       <div className="menu-stats">
         <div><span>MENU ITEMS</span><strong>{loading ? "—" : items.length}</strong><small>Across all categories</small></div>
