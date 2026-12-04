@@ -80,13 +80,21 @@ export default function OrdersPage() {
     const restaurantId = restaurant?.restaurant_id;
     if (!supabase || !restaurantId) return;
     setRealtimeStatus("connecting");
+    let refreshTimer: ReturnType<typeof setTimeout> | undefined;
+    const scheduleRefresh = () => {
+      if (refreshTimer) clearTimeout(refreshTimer);
+      refreshTimer = setTimeout(() => { void loadOrders(); }, 180);
+    };
     const channel = supabase.channel(`orders-live-${restaurantId}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "orders", filter: `restaurant_id=eq.${restaurantId}` }, () => { void loadOrders(); })
-      .on("postgres_changes", { event: "*", schema: "public", table: "order_items", filter: `restaurant_id=eq.${restaurantId}` }, () => { void loadOrders(); })
+      .on("postgres_changes", { event: "*", schema: "public", table: "orders", filter: `restaurant_id=eq.${restaurantId}` }, scheduleRefresh)
+      .on("postgres_changes", { event: "*", schema: "public", table: "order_items", filter: `restaurant_id=eq.${restaurantId}` }, scheduleRefresh)
       .subscribe(status => {
         setRealtimeStatus(status === "SUBSCRIBED" ? "live" : status === "CHANNEL_ERROR" || status === "TIMED_OUT" ? "offline" : "connecting");
       });
-    return () => { void supabase.removeChannel(channel); };
+    return () => {
+      if (refreshTimer) clearTimeout(refreshTimer);
+      void supabase.removeChannel(channel);
+    };
   }, [restaurant?.restaurant_id, loadOrders]);
 
   const visibleOrders = useMemo(() => orders.filter(order =>
