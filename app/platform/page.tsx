@@ -11,6 +11,7 @@ type Audit={id:number;action:string;target_type:string;target_id:string|null;cre
 type BillingRequest={id:string;restaurant_id:string;subject:string;message:string;status:string;reply:string;created_at:string;restaurants?:{name:string;slug:string}|null};
 type PaymentSubmission={id:string;restaurant_id:string;plan_id:string;amount_paise:number;utr_reference:string;proof_url:string;proof_view_url?:string;customer_note:string;status:string;admin_note:string;created_at:string;restaurants?:{name:string;slug:string}|null;subscription_plans?:{name:string;billing_interval:string}|null};
 type BillingSettings={whatsapp_number:string;qr_image_url:string;payment_instructions:string};
+type PlatformAdmin={user_id:string;email:string|null;created_at:string;created_by:string|null};
 const money=(paise:number)=>new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR",maximumFractionDigits:0}).format((paise||0)/100);
 const date=(value:string|null)=>value?new Date(value).toLocaleDateString("en-IN",{day:"2-digit",month:"short",year:"numeric"}):"—";
 const emptyForm={id:"",code:"",name:"",description:"",price:"0",interval:"monthly",maxTables:"10",maxBranches:"1",maxEmployees:"5",maxMenuItems:"50",features:"digital_menu, qr_nfc, kitchen_display, guest_order_tracking, counter_pos",active:true};
@@ -18,6 +19,7 @@ const emptyForm={id:"",code:"",name:"",description:"",price:"0",interval:"monthl
 export default function PlatformPage(){
  const router=useRouter();
  const [admin,setAdmin]=useState(false);const [loading,setLoading]=useState(true);const [saving,setSaving]=useState(false);
+ const [platformAdmins,setPlatformAdmins]=useState<PlatformAdmin[]>([]);const [adminAccessAvailable,setAdminAccessAvailable]=useState(false);const [adminEmail,setAdminEmail]=useState("");const [adminBusy,setAdminBusy]=useState("");
  const [error,setError]=useState("");const [notice,setNotice]=useState("");
  const [plans,setPlans]=useState<Plan[]>([]);const [restaurants,setRestaurants]=useState<Restaurant[]>([]);const [subscriptions,setSubscriptions]=useState<Subscription[]>([]);const [audit,setAudit]=useState<Audit[]>([]);const [requests,setRequests]=useState<BillingRequest[]>([]);const [replyDrafts,setReplyDrafts]=useState<Record<string,string>>({});const [requestBusy,setRequestBusy]=useState("");
  const [payments,setPayments]=useState<PaymentSubmission[]>([]);const [paymentNotes,setPaymentNotes]=useState<Record<string,string>>({});const [paymentBusy,setPaymentBusy]=useState("");const [paymentFilter,setPaymentFilter]=useState("pending");const [paymentQuery,setPaymentQuery]=useState("");
@@ -54,6 +56,9 @@ export default function PlatformPage(){
    return {...payment,proof_view_url:proofError?"":(data?.signedUrl??"")};
   }));
   setPayments(paymentRowsWithProof);if(settingsRes.data)setBillingSettings(settingsRes.data as BillingSettings);
+  const {data:adminRows,error:adminRowsError}=await supabase.rpc("platform_list_admins");
+  setAdminAccessAvailable(!adminRowsError);
+  if(!adminRowsError)setPlatformAdmins((Array.isArray(adminRows)?adminRows:[]) as PlatformAdmin[]);
   setLoading(false);
  },[router]);
  useEffect(()=>{void load();},[load]);
@@ -132,6 +137,23 @@ export default function PlatformPage(){
   setNotice(restaurant.name+" is now "+nextStatus+". The action was recorded in the platform audit trail.");
   await load();
  }
+ async function managePlatformAdmin(email:string,grant:boolean){
+  const supabase=getSupabaseBrowserClient();if(!supabase||!admin||adminBusy)return;
+  const reason=window.prompt((grant?"Reason for granting":"Reason for revoking")+" platform admin access (required):");
+  if(reason===null)return;
+  const cleanReason=reason.trim();
+  if(cleanReason.length<5||cleanReason.length>500){setError("Enter an audit reason between 5 and 500 characters.");return;}
+  if(!window.confirm((grant?"Grant":"Revoke")+" Super Admin access for "+email+"?"))return;
+  setAdminBusy(email);setError("");setNotice("");
+  const {data,error:e}=await supabase.rpc("platform_manage_admin",{p_email:email,p_is_admin:grant,p_admin_note:cleanReason});
+  setAdminBusy("");
+  if(e){setError(e.message);return;}
+  const result=(data??{}) as {ok?:boolean;changed?:boolean};
+  if(!result.ok){setError("Platform administrator access was not changed.");return;}
+  setNotice(result.changed?(grant?"Platform administrator access granted.":"Platform administrator access revoked."):"No change was needed.");
+  if(grant)setAdminEmail("");
+  await load();
+ }
  async function updateRequest(request:BillingRequest,status:string){const supabase=getSupabaseBrowserClient();if(!supabase)return;setRequestBusy(request.id);setError("");const reply=replyDrafts[request.id]??request.reply??"";const {error:e}=await supabase.from("support_requests").update({status,reply}).eq("id",request.id);setRequestBusy("");if(e){setError(e.message);return;}setRequests(current=>current.map(row=>row.id===request.id?{...row,status,reply}:row));setNotice("Billing request updated.");}
  if(loading)return <main className="auth-loading"><div className="auth-loading-mark">t.</div><span>Opening TapMenu Control Centre…</span></main>;
  return <main className="saas-page"><header className="saas-topbar"><div className="saas-brand"><span className="saas-brand-mark">t.</span>tapmenu<span className="period">.</span><span style={{fontSize:8,letterSpacing:1.2,color:"#d9b5c0",marginLeft:5}}>CONTROL CENTRE</span></div><div className="saas-top-actions"><button onClick={()=>void load()}><RefreshCw size={13}/> Refresh</button><button onClick={async()=>{await getSupabaseBrowserClient()?.auth.signOut();router.replace("/login");}}><LogOut size={13}/> Sign out</button></div></header>
@@ -177,6 +199,18 @@ export default function PlatformPage(){
   {filteredAudit.length===0?<div className="saas-empty">No platform events match this search.</div>:<div className="platform-table-wrap"><table className="platform-table"><thead><tr><th>EVENT</th><th>OBJECT</th><th>REFERENCE / NOTE</th><th>WHEN</th></tr></thead><tbody>{filteredAudit.map(a=><tr key={a.id}><td><strong>{a.action.replaceAll("."," · ")}</strong></td><td>{a.target_type}</td><td>{a.target_id??"—"}{typeof a.metadata?.admin_note==="string"&&a.metadata.admin_note.trim()&&<small style={{display:"block",maxWidth:240,whiteSpace:"normal"}}>{a.metadata.admin_note}</small>}</td><td>{date(a.created_at)}</td></tr>)}</tbody></table></div>}
  </section>
 
+
+ <section className="platform-panel" style={{marginTop:16}}>
+  <div className="platform-panel-head"><div><h2><Users size={16} style={{verticalAlign:"-3px",marginRight:7}}/>Platform administrator access</h2><p>Grant or revoke control-centre access for existing verified TapMenu accounts</p></div><span className="saas-pill active">{platformAdmins.length} admins</span></div>
+  {!adminAccessAvailable?<div className="saas-alert error">Admin access management migration is not available in the connected database yet. Apply migration 20261204233000 before using this panel.</div>:<>
+   <div style={{display:"grid",gridTemplateColumns:"minmax(180px,1fr) auto",gap:9,alignItems:"end",marginBottom:14}}>
+    <label style={{fontSize:10,color:"#7c6870"}}>Existing verified account email<input type="email" value={adminEmail} onChange={e=>setAdminEmail(e.target.value)} placeholder="admin@example.com" style={{display:"block",width:"100%",height:38,border:"1px solid #eee5e8",borderRadius:8,padding:"0 10px",marginTop:5}}/></label>
+    <button className="saas-button" disabled={!adminEmail.trim()||Boolean(adminBusy)} onClick={()=>void managePlatformAdmin(adminEmail.trim().toLowerCase(),true)}><Plus size={13}/> Grant access</button>
+   </div>
+   <p className="saas-note">The account must already exist, have a verified email and be enabled. New users must sign up and verify their email first. Every change requires a reason and is written to the platform audit trail. The last admin and your own account cannot be removed from this panel.</p>
+   <div className="platform-table-wrap"><table className="platform-table"><thead><tr><th>ADMIN ACCOUNT</th><th>ADDED</th><th>USER ID</th><th>ACCESS</th></tr></thead><tbody>{platformAdmins.map(a=><tr key={a.user_id}><td><strong>{a.email??"Unknown email"}</strong></td><td>{date(a.created_at)}</td><td><small>{a.user_id}</small></td><td><button className="saas-button secondary" disabled={Boolean(adminBusy)||platformAdmins.length<=1} onClick={()=>void managePlatformAdmin(a.email??"",false)}>{adminBusy===a.email?"Saving…":"Revoke"}</button></td></tr>)}</tbody></table>{platformAdmins.length===0&&<div className="saas-empty">No platform administrator accounts were returned.</div>}</div>
+  </>}
+ </section>
 
  <section className="platform-panel" style={{marginTop:16}}><div className="platform-panel-head"><div><h2><QrCode size={16} style={{verticalAlign:"-3px",marginRight:7}}/>Manual payment setup</h2><p>Configure the QR code and WhatsApp contact shown to restaurant owners</p></div><span className="saas-pill">UPI / QR</span></div>
   <div style={{display:"grid",gridTemplateColumns:"minmax(180px,240px) 1fr",gap:18,alignItems:"start"}}>
