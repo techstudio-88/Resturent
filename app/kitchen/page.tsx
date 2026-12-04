@@ -135,14 +135,14 @@ export default function KitchenDisplayPage() {
     popup.document.write(`<!doctype html><html><head><title>Kitchen #${order.order_no}</title>
       <meta name="viewport" content="width=device-width,initial-scale=1">
       <style>
-        *{box-sizing:border-box}body{font:15px/1.4 Arial,sans-serif;color:#111;padding:16px;max-width:360px;margin:auto}
+        *{box-sizing:border-box}@page{size:80mm auto;margin:4mm}body{font:15px/1.4 Arial,sans-serif;color:#111;padding:0;width:72mm;max-width:72mm;margin:auto}
         h1{font-size:23px;margin:0}.station{font-size:13px;font-weight:800;letter-spacing:1px;margin:7px 0 12px}
         .meta{font-size:12px;margin:4px 0}.rule{border-top:2px dashed #555;margin:13px 0}
         ul{list-style:none;padding:0;margin:0}li{padding:10px 0;border-bottom:1px dashed #aaa}
         .item{display:flex;gap:10px;font-size:17px}.item>b{min-width:32px;font-size:20px}
         .item span{font-weight:700}.item small{display:block;font-size:12px;font-weight:400;margin-top:4px}
         .item small.note{font-weight:700}.order-note{font-size:14px;font-weight:700;white-space:pre-wrap;margin-top:12px}
-        @media print{body{padding:0;width:100%;max-width:none}}
+        @media print{body{padding:0;width:100%;max-width:72mm;margin:0}}
       </style></head><body>
       <h1>ORDER #${order.order_no}</h1><div class="station">${escapeHtml(stationName.toUpperCase())}</div>
       <div class="meta">${escapeHtml(order.table_code ? `TABLE ${order.table_code}` : "TAKEAWAY")}</div>
