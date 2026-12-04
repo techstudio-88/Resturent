@@ -6,7 +6,8 @@ import { ArrowLeft, CheckCircle2, Clock3, Download, Filter, LoaderCircle, Printe
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 
 type Membership = { restaurant_id: string; name: string; role: string };
-type OrderRow = { id: string; order_no: number; status: string; total_paise: number; table_code: string | null; created_at: string; payment_status: string; payment_method: string | null; notes: string | null };
+type OrderRow = { id: string; order_no: number; status: string; total_paise: number; table_code: string | null; created_at: string; payment_status: string; payment_method: string | null; notes: string | null; branch_id: string | null };
+type BranchRow = { id: string; name: string };
 type OrderItemRow = { order_id: string; name_snapshot: string; quantity: number; variant_name_snapshot: string | null; instructions: string | null };
 
 const amount = (paise: number) => new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format(paise / 100);
@@ -25,6 +26,8 @@ export default function OrdersPage() {
   const [restaurant, setRestaurant] = useState<Membership | null>(null);
   const [timeZone, setTimeZone] = useState("Asia/Kolkata");
   const [orders, setOrders] = useState<OrderRow[]>([]);
+  const [branches, setBranches] = useState<BranchRow[]>([]);
+  const [branchFilter, setBranchFilter] = useState("all");
   const [items, setItems] = useState<OrderItemRow[]>([]);
   const [filter, setFilter] = useState("all");
   const [paymentFilter, setPaymentFilter] = useState("all");
@@ -49,10 +52,12 @@ export default function OrdersPage() {
     const current = ctx.memberships?.[0] ?? null;
     if (ctx.disabled || !current) { setError("No active restaurant workspace is linked to this account."); setLoading(false); return; }
     setRestaurant(current);
+    const { data: branchRows } = await supabase.from("branches").select("id,name").eq("restaurant_id", current.restaurant_id).order("name");
+    setBranches((branchRows ?? []) as BranchRow[]);
     const { data: restaurantConfig } = await supabase.from("restaurants").select("timezone").eq("id", current.restaurant_id).maybeSingle();
     setTimeZone(restaurantConfig?.timezone || "Asia/Kolkata");
     const { data, error: queryError } = await supabase.from("orders")
-      .select("id,order_no,status,total_paise,table_code,created_at,payment_status,payment_method,notes")
+      .select("id,order_no,status,total_paise,table_code,created_at,payment_status,payment_method,notes,branch_id")
       .eq("restaurant_id", current.restaurant_id)
       .order("created_at", { ascending: false })
       .limit(100);
@@ -113,8 +118,9 @@ export default function OrdersPage() {
     const matchesText = !term || ` ${order.order_no} ${order.table_code ?? ""} ${order.status} ${order.payment_status} ${order.payment_method ?? ""} ${order.notes ?? ""} `.toLowerCase().includes(term) ||
       items.some(item => item.order_id === order.id && ` ${item.name_snapshot} ${item.variant_name_snapshot ?? ""} ${item.instructions ?? ""} `.toLowerCase().includes(term));
     return (filter === "all" || order.status === filter) &&
-      (paymentFilter === "all" || (paymentFilter === "paid" ? order.payment_status === "paid" : order.payment_status !== "paid")) && matchesAge && matchesText;
-  }), [orders, items, filter, paymentFilter, ageFilter, search]);
+      (paymentFilter === "all" || (paymentFilter === "paid" ? order.payment_status === "paid" : order.payment_status !== "paid")) &&
+      (branchFilter === "all" || (branchFilter === "unassigned" ? !order.branch_id : order.branch_id === branchFilter)) && matchesAge && matchesText;
+  }), [orders, items, filter, paymentFilter, ageFilter, search, branchFilter]);
 
 
   async function loadMoreOrders() {
@@ -234,7 +240,7 @@ export default function OrdersPage() {
     const rows = visibleOrders.map(order => {
       const orderItems = items.filter(item => item.order_id === order.id)
         .map(item => `${item.quantity} x ${item.name_snapshot}${item.variant_name_snapshot ? ` (${item.variant_name_snapshot})` : ""}${item.instructions ? ` [Note: ${item.instructions}]` : ""}`).join("; ");
-      return [order.order_no, order.table_code ?? "Takeaway", order.status, order.payment_status || "pending",
+      return [order.order_no, order.table_code ?? "Takeaway", order.branch_id ? (branches.find(branch => branch.id === order.branch_id)?.name ?? "Other branch") : "Unassigned", order.status, order.payment_status || "pending",
         order.payment_method || "not recorded", (order.total_paise / 100).toFixed(2),
         new Date(order.created_at).toISOString(), orderItems, order.notes ?? ""];
     });
@@ -243,7 +249,7 @@ export default function OrdersPage() {
       const protectedValue = /^[=+@\-]/.test(raw) ? `'${raw}` : raw;
       return `"${protectedValue.replace(/"/g, '""')}"`;
     };
-    const csv = [["Order #","Table","Order status","Payment status","Payment method","Total INR","Created at","Items","Notes"], ...rows]
+    const csv = [["Order #","Table","Branch","Order status","Payment status","Payment method","Total INR","Created at","Items","Notes"], ...rows]
       .map(row => row.map(safe).join(",")).join("\r\n");
     const url = URL.createObjectURL(new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" }));
     const link = document.createElement("a");
@@ -274,6 +280,7 @@ export default function OrdersPage() {
         <div className="orders-board-head"><div><h2>Order queue</h2><p>Latest 100 orders · {visibleOrders.length} shown · {realtimeStatus === "live" ? "Live updates connected" : realtimeStatus === "offline" ? "Live updates unavailable · use refresh" : "Connecting live updates…"}</p></div><div className="orders-search"><Search size={15}/><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Search order, dish, note or payment"/></div></div>
         <div className="orders-filters"><Filter size={14}/>{[["all","All orders"],["placed","New"],["accepted","Accepted"],["preparing","Preparing"],["ready","Ready"],["served","Served"],["completed","Completed"],["cancelled","Cancelled"]].map(([value,label]) => <button key={value} className={filter===value?"active":""} onClick={() => setFilter(value)}>{label}</button>)}</div>
         <div className="orders-payment-filters"><span>PAYMENT</span>{[["all","All payments"],["unpaid","Pending / unpaid"],["paid","Paid"]].map(([value,label]) => <button key={value} className={paymentFilter===value?"active":""} onClick={() => setPaymentFilter(value)}>{label}</button>)}</div>
+        <div className="orders-payment-filters"><span>BRANCH</span><button className={branchFilter==="all"?"active":""} aria-pressed={branchFilter==="all"} onClick={()=>setBranchFilter("all")}>All branches</button>{branches.map(branch=><button key={branch.id} className={branchFilter===branch.id?"active":""} aria-pressed={branchFilter===branch.id} onClick={()=>setBranchFilter(branch.id)}>{branch.name}</button>)}<button className={branchFilter==="unassigned"?"active":""} aria-pressed={branchFilter==="unassigned"} onClick={()=>setBranchFilter("unassigned")}>Unassigned</button></div>
         <div className="orders-payment-filters"><span>TIME</span>{[["all","Any time"],["24h","Last 24 hours"],["7d","Last 7 days"]].map(([value,label]) => <button key={value} className={ageFilter===value?"active":""} aria-pressed={ageFilter===value} onClick={() => setAgeFilter(value as "all"|"24h"|"7d")}>{label}</button>)}</div>
         {message && <div className="orders-message">{message}</div>}
         {error && <div className="orders-error">{error}</div>}
