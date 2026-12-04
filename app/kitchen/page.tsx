@@ -49,7 +49,7 @@ export default function KitchenDisplayPage() {
   const loadKitchen = useCallback(async (silent = false) => {
     const supabase = getSupabaseBrowserClient();
     if (!supabase) { router.replace("/login"); return; }
-    if (!silent) setLoading(true); setError("");
+    if (!silent) { setLoading(true); setError(""); }
     const { data: context, error: contextError } = await supabase.rpc("get_my_tapmenu_context");
     if (contextError) { setError(contextError.message); setLoading(false); return; }
     const ctx = (context ?? {}) as { disabled?: boolean; memberships?: Membership[] };
@@ -79,7 +79,9 @@ export default function KitchenDisplayPage() {
         .in("order_id", orderIds);
       if (itemResult.error) setError(itemResult.error.message);
       setItems((itemResult.data ?? []) as KitchenItem[]);
-      if (["owner", "manager", "kitchen"].includes(current.role)) {
+      // Reconcile legacy kitchen rows only on initial load. Running this on each
+      // realtime refresh can emit more changes and cause a refresh loop.
+      if (!silent && ["owner", "manager", "kitchen"].includes(current.role)) {
         const syncResults = await Promise.all(orderIds.map(orderId =>
           supabase.rpc("staff_sync_kitchen_order_items", { p_order_id: orderId })
         ));
