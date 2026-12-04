@@ -1,7 +1,7 @@
 "use client";
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Activity, ArrowDownToLine, Building2, Check, ChevronRight, CircleDollarSign, CreditCard, LoaderCircle, LogOut, Plus, RefreshCw, ShieldCheck, Store, Users, X } from "lucide-react";
+import { Activity, ArrowDownToLine, Building2, Check, ChevronRight, CircleDollarSign, CreditCard, LoaderCircle, LogOut, Plus, RefreshCw, ShieldCheck, Store, Users, X, MessageCircle, QrCode } from "lucide-react";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 
 type Plan={id:string;code:string;name:string;description:string;price_paise:number;billing_interval:string;limits:Record<string,number>;features:string[];is_active:boolean;created_at:string};
@@ -9,6 +9,8 @@ type Restaurant={id:string;name:string;slug:string;status:string;created_at:stri
 type Subscription={id:string;restaurant_id:string;status:string;starts_at:string;current_period_end:string|null;plan_id:string;subscription_plans?:{name:string;price_paise:number;billing_interval:string}|null};
 type Audit={id:number;action:string;target_type:string;target_id:string|null;created_at:string;metadata:Record<string,unknown>};
 type BillingRequest={id:string;restaurant_id:string;subject:string;message:string;status:string;reply:string;created_at:string;restaurants?:{name:string;slug:string}|null};
+type PaymentSubmission={id:string;restaurant_id:string;plan_id:string;amount_paise:number;utr_reference:string;proof_url:string;customer_note:string;status:string;admin_note:string;created_at:string;restaurants?:{name:string;slug:string}|null;subscription_plans?:{name:string;billing_interval:string}|null};
+type BillingSettings={whatsapp_number:string;qr_image_url:string;payment_instructions:string};
 const money=(paise:number)=>new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR",maximumFractionDigits:0}).format((paise||0)/100);
 const date=(value:string|null)=>value?new Date(value).toLocaleDateString("en-IN",{day:"2-digit",month:"short",year:"numeric"}):"—";
 const emptyForm={id:"",code:"",name:"",description:"",price:"0",interval:"monthly",maxTables:"10",maxBranches:"1",maxEmployees:"5",maxMenuItems:"50",features:"digital_menu, qr_nfc, kitchen_display, guest_order_tracking, counter_pos",active:true};
@@ -18,6 +20,8 @@ export default function PlatformPage(){
  const [admin,setAdmin]=useState(false);const [loading,setLoading]=useState(true);const [saving,setSaving]=useState(false);
  const [error,setError]=useState("");const [notice,setNotice]=useState("");
  const [plans,setPlans]=useState<Plan[]>([]);const [restaurants,setRestaurants]=useState<Restaurant[]>([]);const [subscriptions,setSubscriptions]=useState<Subscription[]>([]);const [audit,setAudit]=useState<Audit[]>([]);const [requests,setRequests]=useState<BillingRequest[]>([]);const [replyDrafts,setReplyDrafts]=useState<Record<string,string>>({});const [requestBusy,setRequestBusy]=useState("");
+ const [payments,setPayments]=useState<PaymentSubmission[]>([]);const [paymentNotes,setPaymentNotes]=useState<Record<string,string>>({});const [paymentBusy,setPaymentBusy]=useState("");
+ const [billingSettings,setBillingSettings]=useState<BillingSettings>({whatsapp_number:"",qr_image_url:"",payment_instructions:"Pay using the QR code and submit your UTR/reference number below."});const [settingsSaving,setSettingsSaving]=useState(false);
  const [query,setQuery]=useState("");const [form,setForm]=useState(emptyForm);const [editor,setEditor]=useState(false);
  const load=useCallback(async()=>{
   const supabase=getSupabaseBrowserClient();if(!supabase){router.replace("/login");return;}
@@ -28,17 +32,20 @@ export default function PlatformPage(){
   const context=(ctx??{}) as {disabled?:boolean;is_platform_admin?:boolean};
   if(context.disabled||!context.is_platform_admin){router.replace("/");return;}
   setAdmin(true);
-  const [planRes,restaurantRes,subscriptionRes,auditRes,requestRes]=await Promise.all([
+  const [planRes,restaurantRes,subscriptionRes,auditRes,requestRes,paymentRes,settingsRes]=await Promise.all([
    supabase.from("subscription_plans").select("*").order("created_at",{ascending:false}),
    supabase.from("restaurants").select("id,name,slug,status,created_at,primary_owner_user_id").order("created_at",{ascending:false}),
    supabase.from("subscriptions").select("id,restaurant_id,status,starts_at,current_period_end,plan_id,subscription_plans(name,price_paise,billing_interval)").order("created_at",{ascending:false}),
    supabase.from("platform_audit_logs").select("id,action,target_type,target_id,created_at,metadata").order("created_at",{ascending:false}).limit(8),
-   supabase.from("support_requests").select("id,restaurant_id,subject,message,status,reply,created_at,restaurants(name,slug)").order("created_at",{ascending:false}).limit(30)
+   supabase.from("support_requests").select("id,restaurant_id,subject,message,status,reply,created_at,restaurants(name,slug)").order("created_at",{ascending:false}).limit(30),
+   supabase.from("billing_payment_submissions").select("id,restaurant_id,plan_id,amount_paise,utr_reference,proof_url,customer_note,status,admin_note,created_at,restaurants(name,slug),subscription_plans(name,billing_interval)").order("created_at",{ascending:false}).limit(50),
+   supabase.from("platform_billing_settings").select("whatsapp_number,qr_image_url,payment_instructions").eq("id",true).maybeSingle()
   ]);
-  const failed=planRes.error||restaurantRes.error||subscriptionRes.error||auditRes.error||requestRes.error;
+  const failed=planRes.error||restaurantRes.error||subscriptionRes.error||auditRes.error||requestRes.error||paymentRes.error||settingsRes.error;
   if(failed){setError(failed.message);setLoading(false);return;}
   setPlans((planRes.data??[]) as unknown as Plan[]);setRestaurants((restaurantRes.data??[]) as Restaurant[]);
   setSubscriptions((subscriptionRes.data??[]) as unknown as Subscription[]);setAudit((auditRes.data??[]) as Audit[]);setRequests((requestRes.data??[]) as unknown as BillingRequest[]);
+  setPayments((paymentRes.data??[]) as unknown as PaymentSubmission[]);if(settingsRes.data)setBillingSettings(settingsRes.data as BillingSettings);
   setLoading(false);
  },[router]);
  useEffect(()=>{void load();},[load]);
@@ -51,6 +58,15 @@ export default function PlatformPage(){
   const features=form.features.split(",").map(x=>x.trim()).filter(Boolean);
   const {error:saveError}=await supabase.rpc("platform_upsert_plan",{p_id:form.id||null,p_code:form.code.trim().toLowerCase(),p_name:form.name.trim(),p_description:form.description.trim(),p_price_paise:Math.round(Number(form.price||0)*100),p_interval:form.interval,p_limits:limits,p_features:features,p_is_active:form.active});
   setSaving(false);if(saveError){setError(saveError.message);return;}setNotice("Subscription plan saved. Changes are recorded in the platform audit log.");setEditor(false);await load();
+ }
+
+ async function saveBillingSettings(){const supabase=getSupabaseBrowserClient();if(!supabase)return;setSettingsSaving(true);setError("");setNotice("");
+  const {error:e}=await supabase.from("platform_billing_settings").update({...billingSettings,updated_at:new Date().toISOString()}).eq("id",true);
+  setSettingsSaving(false);if(e){setError(e.message);return;}setNotice("WhatsApp and QR payment settings saved.");await load();
+ }
+ async function reviewPayment(payment:PaymentSubmission,decision:"approve"|"reject"){const supabase=getSupabaseBrowserClient();if(!supabase)return;setPaymentBusy(payment.id);setError("");setNotice("");
+  const {error:e}=await supabase.rpc("platform_review_billing_payment",{p_submission_id:payment.id,p_decision:decision,p_admin_note:paymentNotes[payment.id]??payment.admin_note??""});
+  setPaymentBusy("");if(e){setError(e.message);return;}setNotice(decision==="approve"?"Payment verified. Subscription activated successfully.":"Payment submission rejected.");await load();
  }
  async function updateRequest(request:BillingRequest,status:string){const supabase=getSupabaseBrowserClient();if(!supabase)return;setRequestBusy(request.id);setError("");const reply=replyDrafts[request.id]??request.reply??"";const {error:e}=await supabase.from("support_requests").update({status,reply}).eq("id",request.id);setRequestBusy("");if(e){setError(e.message);return;}setRequests(current=>current.map(row=>row.id===request.id?{...row,status,reply}:row));setNotice("Billing request updated.");}
  if(loading)return <main className="auth-loading"><div className="auth-loading-mark">t.</div><span>Opening TapMenu Control Centre…</span></main>;
@@ -77,10 +93,33 @@ export default function PlatformPage(){
   {audit.length===0?<div className="saas-empty">No platform events recorded yet.</div>:<div className="platform-table-wrap"><table className="platform-table"><thead><tr><th>EVENT</th><th>OBJECT</th><th>REFERENCE</th><th>WHEN</th></tr></thead><tbody>{audit.map(a=><tr key={a.id}><td><strong>{a.action.replaceAll("."," · ")}</strong></td><td>{a.target_type}</td><td>{a.target_id??"—"}</td><td>{date(a.created_at)}</td></tr>)}</tbody></table></div>}
  </section>
 
- <section className="platform-panel" style={{marginTop:16}}><div className="platform-panel-head"><div><h2><CreditCard size={16} style={{verticalAlign:"-3px",marginRight:7}}/>Sales & billing requests</h2><p>Restaurant owners requesting subscription upgrades or assistance</p></div><span className="saas-pill">{requests.filter(r=>r.status==="open").length} open</span></div>
+
+ <section className="platform-panel" style={{marginTop:16}}><div className="platform-panel-head"><div><h2><QrCode size={16} style={{verticalAlign:"-3px",marginRight:7}}/>Manual payment setup</h2><p>Configure the QR code and WhatsApp contact shown to restaurant owners</p></div><span className="saas-pill">UPI / QR</span></div>
+  <div style={{display:"grid",gridTemplateColumns:"minmax(180px,240px) 1fr",gap:18,alignItems:"start"}}>
+   <div style={{background:"#fbf8f7",border:"1px dashed #e7dce0",borderRadius:12,minHeight:190,padding:12,display:"grid",placeItems:"center"}}>{billingSettings.qr_image_url?<img src={billingSettings.qr_image_url} alt="Configured TapMenu payment QR" style={{width:"100%",maxWidth:210,aspectRatio:"1",objectFit:"contain"}}/>:<div style={{textAlign:"center",color:"#9a8c92",fontSize:10}}><QrCode size={28}/><p>QR preview appears here</p></div>}</div>
+   <div className="saas-form">
+    <label>WhatsApp number (with country code)<input value={billingSettings.whatsapp_number} onChange={e=>setBillingSettings(v=>({...v,whatsapp_number:e.target.value}))} placeholder="91XXXXXXXXXX"/></label>
+    <label>Payment QR image URL<input type="url" value={billingSettings.qr_image_url} onChange={e=>setBillingSettings(v=>({...v,qr_image_url:e.target.value}))} placeholder="https://…"/></label>
+    <label>Instructions for customers<textarea value={billingSettings.payment_instructions} onChange={e=>setBillingSettings(v=>({...v,payment_instructions:e.target.value}))} placeholder="Scan QR, pay and submit UTR"/></label>
+    <div><button className="saas-button" disabled={settingsSaving} onClick={()=>void saveBillingSettings()}>{settingsSaving?<><LoaderCircle size={13}/> Saving…</>:<><Check size={13}/> Save payment settings</>}</button></div>
+   </div>
+  </div>
+  <p className="saas-note" style={{marginTop:12}}>Use a secure HTTPS image URL for your QR code. The configured QR and WhatsApp contact are visible to signed-in restaurant workspaces.</p>
+ </section>
+ <section className="platform-panel" style={{marginTop:16}}><div className="platform-panel-head"><div><h2><ShieldCheck size={16} style={{verticalAlign:"-3px",marginRight:7}}/>Payment verification queue</h2><p>Verify UTRs before activating a restaurant subscription</p></div><span className="saas-pill trialing">{payments.filter(p=>p.status==="pending").length} pending</span></div>
+  {payments.length===0?<div className="saas-empty">No QR/UPI payment submissions yet.</div>:<div style={{display:"grid",gap:11}}>{payments.map(p=><article key={p.id} style={{border:"1px solid #f0e8eb",borderRadius:12,padding:14}}>
+   <div style={{display:"flex",justifyContent:"space-between",gap:10,alignItems:"center",flexWrap:"wrap"}}><div><strong style={{fontSize:12}}>{p.restaurants?.name??p.restaurant_id}</strong><div style={{fontSize:9,color:"#94878d",marginTop:3}}>{p.subscription_plans?.name??"Plan"} · {p.subscription_plans?.billing_interval??""} · {date(p.created_at)}</div></div><span className={"saas-pill "+(p.status==="approved"?"active":p.status==="rejected"?"expired":"trialing")}>{p.status}</span></div>
+   <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(130px,1fr))",gap:10,margin:"12px 0"}}><div><small className="saas-eyebrow">AMOUNT</small><strong style={{display:"block",marginTop:4}}>{money(p.amount_paise)}</strong></div><div><small className="saas-eyebrow">UTR / REFERENCE</small><strong style={{display:"block",marginTop:4,wordBreak:"break-all"}}>{p.utr_reference}</strong></div></div>
+   {p.customer_note&&<p style={{fontSize:10,color:"#786970"}}>{p.customer_note}</p>}
+   {p.proof_url&&<a className="saas-link" href={p.proof_url} target="_blank" rel="noreferrer">Open payment proof link</a>}
+   {p.status==="pending"&&<><label style={{display:"grid",gap:6,fontSize:9,color:"#87777e",marginTop:10}}>Admin note<textarea value={paymentNotes[p.id]??""} onChange={e=>setPaymentNotes(v=>({...v,[p.id]:e.target.value}))} placeholder="Optional verification note" style={{width:"100%",minHeight:48,border:"1px solid #eee5e8",borderRadius:8,padding:9,font:"10px 'DM Sans'"}}/></label><div style={{display:"flex",gap:8,flexWrap:"wrap",marginTop:10}}><button className="saas-button" disabled={paymentBusy===p.id} onClick={()=>void reviewPayment(p,"approve")}>{paymentBusy===p.id?"Processing…":"Verify & activate subscription"}</button><button className="saas-button secondary" disabled={paymentBusy===p.id} onClick={()=>void reviewPayment(p,"reject")}>Reject payment</button></div></>}
+   {p.admin_note&&p.status!=="pending"&&<p className="saas-note" style={{marginTop:8}}>Admin note: {p.admin_note}</p>}
+  </article>)}</div>}
+ </section>
+\n <section className="platform-panel" style={{marginTop:16}}><div className="platform-panel-head"><div><h2><CreditCard size={16} style={{verticalAlign:"-3px",marginRight:7}}/>Sales & billing requests</h2><p>Restaurant owners requesting subscription upgrades or assistance</p></div><span className="saas-pill">{requests.filter(r=>r.status==="open").length} open</span></div>
  {requests.length===0?<div className="saas-empty">No billing requests yet.</div>:<div style={{display:"grid",gap:10}}>{requests.map(req=><article key={req.id} style={{border:"1px solid #f0e8eb",borderRadius:11,padding:13}}><div style={{display:"flex",justifyContent:"space-between",gap:10,alignItems:"center"}}><div><strong style={{fontSize:11}}>{req.subject}</strong><div style={{fontSize:9,color:"#94878d",marginTop:3}}>{req.restaurants?.name??req.restaurant_id} · {date(req.created_at)}</div></div><span className={"saas-pill "+(req.status==="closed"?"active":req.status==="in_progress"?"trialing":"")}>{req.status}</span></div><p style={{whiteSpace:"pre-wrap",fontSize:10,color:"#6e5e65",lineHeight:1.55,margin:"10px 0"}}>{req.message}</p><label style={{display:"grid",gap:6,fontSize:9,color:"#87777e"}}>Team reply<textarea value={replyDrafts[req.id]??req.reply??""} onChange={e=>setReplyDrafts(v=>({...v,[req.id]:e.target.value}))} placeholder="Add response or payment instructions…" style={{width:"100%",minHeight:54,border:"1px solid #eee5e8",borderRadius:8,padding:9,font:"10px 'DM Sans'"}}/></label><div style={{display:"flex",gap:7,marginTop:9,flexWrap:"wrap"}}><button className="saas-button secondary" disabled={requestBusy===req.id} onClick={()=>void updateRequest(req,"open")}>Open</button><button className="saas-button secondary" disabled={requestBusy===req.id} onClick={()=>void updateRequest(req,"in_progress")}>In progress</button><button className="saas-button" disabled={requestBusy===req.id} onClick={()=>void updateRequest(req,"closed")}>{requestBusy===req.id?"Saving…":"Save & close"}</button></div></article>)}</div>}
  </section>
- <p className="saas-note" style={{marginTop:14}}>Payment collection is not yet connected. MRR is calculated only from subscription records marked active; do not treat trial accounts as paid revenue.</p>
+ <p className="saas-note" style={{marginTop:14}}>Manual QR/UPI payments are verified by an administrator before a subscription is activated. MRR is calculated only from active subscription records; do not treat trial accounts as paid revenue.</p>
  </div>
  {editor&&<div style={{position:"fixed",inset:0,zIndex:40,background:"#160c11aa",display:"grid",placeItems:"center",padding:14}}><section className="platform-panel" style={{width:"min(560px,100%)",maxHeight:"92vh",overflow:"auto",boxShadow:"0 25px 80px #0004"}}><div className="platform-panel-head"><div><span className="saas-eyebrow">PLAN CONFIGURATION</span><h2 style={{marginTop:5}}>{form.id?"Edit subscription plan":"Create subscription plan"}</h2></div><button className="saas-button secondary" onClick={()=>setEditor(false)}><X size={15}/></button></div>
   <form className="saas-form" onSubmit={savePlan}><div className="saas-form-row"><label>Plan code<input required pattern="[a-zA-Z0-9_-]{2,40}" value={form.code} readOnly={Boolean(form.id)} onChange={e=>setForm({...form,code:e.target.value})} placeholder="starter-monthly"/></label><label>Display name<input required minLength={2} value={form.name} onChange={e=>setForm({...form,name:e.target.value})} placeholder="Starter"/></label></div>
