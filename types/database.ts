@@ -1372,6 +1372,96 @@ export type Database = {
           },
         ]
       }
+      billing_payment_submissions: {
+        Row: {
+          admin_note: string
+          amount_paise: number
+          created_at: string
+          customer_note: string
+          id: string
+          plan_id: string
+          proof_url: string
+          restaurant_id: string
+          reviewed_at: string | null
+          reviewed_by: string | null
+          status: string
+          submitted_by: string
+          updated_at: string
+          utr_reference: string
+        }
+        Insert: {
+          admin_note?: string
+          amount_paise: number
+          created_at?: string
+          customer_note?: string
+          id?: string
+          plan_id: string
+          proof_url?: string
+          restaurant_id: string
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: string
+          submitted_by: string
+          updated_at?: string
+          utr_reference: string
+        }
+        Update: {
+          admin_note?: string
+          amount_paise?: number
+          created_at?: string
+          customer_note?: string
+          id?: string
+          plan_id?: string
+          proof_url?: string
+          restaurant_id?: string
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: string
+          submitted_by?: string
+          updated_at?: string
+          utr_reference?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "billing_payment_submissions_plan_id_fkey"
+            columns: ["plan_id"]
+            isOneToOne: false
+            referencedRelation: "subscription_plans"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "billing_payment_submissions_restaurant_id_fkey"
+            columns: ["restaurant_id"]
+            isOneToOne: false
+            referencedRelation: "restaurants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      platform_billing_settings: {
+        Row: {
+          id: boolean
+          payment_instructions: string
+          qr_image_url: string
+          updated_at: string
+          whatsapp_number: string
+        }
+        Insert: {
+          id?: boolean
+          payment_instructions?: string
+          qr_image_url?: string
+          updated_at?: string
+          whatsapp_number?: string
+        }
+        Update: {
+          id?: boolean
+          payment_instructions?: string
+          qr_image_url?: string
+          updated_at?: string
+          whatsapp_number?: string
+        }
+        Relationships: []
+      }
       platform_audit_logs: {
         Row: {
           action: string
@@ -1936,6 +2026,14 @@ export type Database = {
       get_guest_order_status: {
         Args: { p_public_token: string }
         Returns: Json
+      }
+      create_billing_payment_submission: {
+        Args: { p_plan_id: string; p_utr_reference: string; p_proof_url?: string; p_customer_note?: string }
+        Returns: string
+      }
+      platform_review_billing_payment: {
+        Args: { p_submission_id: string; p_decision: string; p_admin_note?: string }
+        Returns: undefined
       }
       create_restaurant_workspace: { Args: { p_name: string }; Returns: Json }
       platform_upsert_plan: {
