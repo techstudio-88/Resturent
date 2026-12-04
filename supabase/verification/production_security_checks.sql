@@ -7,6 +7,7 @@
 with expected(schema_name,function_name) as (
   values
     ('public','get_my_tapmenu_context'),
+    ('public','get_restaurant_team'),
     ('public','staff_sync_kitchen_order_items'),
     ('public','staff_adjust_inventory'),
     ('public','staff_save_menu_recipe'),
@@ -47,13 +48,18 @@ order by e.schema_name,e.function_name,p.oid;
 -- 2) Required tenant/platform tables and RLS status; missing tables remain visible.
 with expected(table_name) as (
   values
-    ('restaurants'),('restaurant_members'),('subscriptions'),('subscription_plans'),
-    ('orders'),('order_items'),('tables'),('menu_items'),('inventory_items'),
-    ('inventory_movements'),('inventory_order_consumption'),('order_item_recipe_snapshots'),
-    ('menu_item_recipes'),('kitchen_order_items'),('kitchen_stations'),('menu_categories'),
-    ('inventory_movements'),('inventory_order_consumption'),('order_item_recipe_snapshots'),
-    ('restaurant_settings'),('customer_feedback'),('support_requests'),
-    ('billing_payment_submissions'),('platform_billing_settings')
+    ('assistance_requests'),('branches'),('billing_payment_submissions'),('coupons'),
+    ('customer_feedback'),('customization_groups'),('customization_options'),
+    ('employee_assignments'),('employees'),('food_assets'),('inventory_items'),
+    ('inventory_movements'),('inventory_order_consumption'),('kitchen_order_items'),
+    ('kitchen_stations'),('menu_categories'),('menu_item_customization_groups'),
+    ('menu_item_recipes'),('menu_item_variants'),('menu_items'),('nfc_cards'),
+    ('notifications'),('order_item_customizations'),('order_item_recipe_snapshots'),
+    ('order_status_history'),('order_items'),('orders'),('payment_records'),
+    ('platform_audit_logs'),('platform_billing_settings'),('platform_config'),('profiles'),
+    ('restaurant_invites'),('restaurant_members'),('restaurant_settings'),('restaurants'),
+    ('subscription_plans'),('subscriptions'),('support_requests'),('tables'),
+    ('workspace_access_requests')
 )
 select
   e.table_name,
@@ -70,11 +76,18 @@ select schemaname,tablename,policyname,permissive,roles,cmd,qual,with_check
 from pg_policies
 where schemaname='public'
   and tablename in (
-    'restaurants','restaurant_members','subscriptions','orders','order_items',
-    'tables','menu_categories','menu_items','kitchen_stations','kitchen_order_items',
-    'menu_item_recipes','restaurant_settings','restaurant_members','inventory_items','inventory_movements',
-    'inventory_order_consumption','order_item_recipe_snapshots','customer_feedback','support_requests','billing_payment_submissions',
-    'platform_billing_settings'
+    'assistance_requests','branches','billing_payment_submissions','coupons',
+    'customer_feedback','customization_groups','customization_options',
+    'employee_assignments','employees','food_assets','inventory_items',
+    'inventory_movements','inventory_order_consumption','kitchen_order_items',
+    'kitchen_stations','menu_categories','menu_item_customization_groups',
+    'menu_item_recipes','menu_item_variants','menu_items','nfc_cards',
+    'notifications','order_item_customizations','order_item_recipe_snapshots',
+    'order_status_history','order_items','orders','payment_records',
+    'platform_audit_logs','platform_billing_settings','platform_config','profiles',
+    'restaurant_invites','restaurant_members','restaurant_settings','restaurants',
+    'subscription_plans','subscriptions','support_requests','tables',
+    'workspace_access_requests'
   )
 order by tablename,policyname;
 
@@ -207,3 +220,72 @@ from pg_indexes
 where schemaname='public'
   and tablename in ('billing_payment_submissions','orders','inventory_movements')
 order by tablename,indexname;
+
+
+-- 11) Exhaustive tenant-table discovery: every public table carrying restaurant_id
+-- is listed, even if it was omitted from the hand-maintained application inventory.
+-- A missing RLS policy/guard is a review item, not proof of exploitability.
+with tenant_tables as (
+  select c.oid,c.relname,c.relrowsecurity,c.relforcerowsecurity
+  from pg_class c
+  join pg_namespace n on n.oid=c.relnamespace
+  where n.nspname='public'
+    and c.relkind in ('r','p')
+    and exists (
+      select 1 from information_schema.columns col
+      where col.table_schema='public'
+        and col.table_name=c.relname
+        and col.column_name='restaurant_id'
+    )
+)
+select
+  tt.relname as table_name,
+  tt.relrowsecurity as rls_enabled,
+  tt.relforcerowsecurity as force_rls,
+  exists (
+    select 1 from pg_trigger t
+    where t.tgrelid=tt.oid
+      and not t.tgisinternal
+      and t.tgname='tenant_active_write_guard'
+      and t.tgenabled <> 'D'
+  ) as suspension_write_guard_enabled,
+  tt.relname in (
+    'subscriptions','billing_payment_submissions','support_requests','platform_audit_logs'
+  ) as intentionally_exempt_from_suspension_guard,
+  coalesce((
+    select string_agg(
+      format('%s [%s] roles=%s USING=%s CHECK=%s',
+        p.policyname,p.cmd,array_to_string(p.roles,','),
+        coalesce(p.qual,'<none>'),coalesce(p.with_check,'<none>')),
+      E'\\n' order by p.policyname
+    )
+    from pg_policies p
+    where p.schemaname='public' and p.tablename=tt.relname
+  ),'<NO POLICIES>') as policy_inventory
+from tenant_tables tt
+order by tt.relname;
+
+-- 12) Broad tenant-table policies require explicit review. TRUE is not automatically
+-- unsafe (some reference/configuration tables are intentionally readable), but any
+-- matching row must be checked against the table's data sensitivity and write paths.
+select schemaname,tablename,policyname,roles,cmd,qual,with_check
+from pg_policies
+where schemaname='public'
+  and tablename in (
+    select c.relname
+    from pg_class c
+    join pg_namespace n on n.oid=c.relnamespace
+    where n.nspname='public'
+      and c.relkind in ('r','p')
+      and exists (
+        select 1 from information_schema.columns col
+        where col.table_schema='public'
+          and col.table_name=c.relname
+          and col.column_name='restaurant_id'
+      )
+  )
+  and (
+    lower(coalesce(qual,'')) in ('true','(true)')
+    or lower(coalesce(with_check,'')) in ('true','(true)')
+  )
+order by tablename,policyname;
