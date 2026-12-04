@@ -6,8 +6,9 @@ import { ArrowLeft, ChefHat, Check, Clock3, Flame, LoaderCircle, Plus, Printer, 
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 
 type Membership = { restaurant_id: string; name: string; role: string };
+type Branch = { id: string; name: string };
 type Station = { id: string; name: string; active: boolean; sort: number };
-type KitchenOrder = { id: string; order_no: number; status: string; created_at: string; table_code: string; notes: string; priority: boolean };
+type KitchenOrder = { id: string; order_no: number; status: string; created_at: string; table_code: string; notes: string; priority: boolean; branch_id: string | null };
 type KitchenItem = { id: string; order_id: string; name_snapshot: string; quantity: number; instructions: string; station_id: string | null; station_name: string; variant_name_snapshot: string | null };
 type KitchenStatus = { order_id: string; order_item_id: string; station_id: string; status: string; started_at: string | null; ready_at: string | null };
 
@@ -21,6 +22,8 @@ export default function KitchenDisplayPage() {
   const [restaurant, setRestaurant] = useState<Membership | null>(null);
   const [timeZone, setTimeZone] = useState("Asia/Kolkata");
   const [stations, setStations] = useState<Station[]>([]);
+  const [branches, setBranches] = useState<Branch[]>([]);
+  const [branchFilter, setBranchFilter] = useState("all");
   const [orders, setOrders] = useState<KitchenOrder[]>([]);
   const [items, setItems] = useState<KitchenItem[]>([]);
   const [kitchenStatuses, setKitchenStatuses] = useState<KitchenStatus[]>([]);
@@ -48,14 +51,16 @@ export default function KitchenDisplayPage() {
     setRestaurant(current);
     const { data: restaurantConfig } = await supabase.from("restaurants").select("timezone").eq("id", current.restaurant_id).maybeSingle();
     setTimeZone(restaurantConfig?.timezone || "Asia/Kolkata");
-    const [stationResult, orderResult] = await Promise.all([
+    const [branchResult, stationResult, orderResult] = await Promise.all([
+      supabase.from("branches").select("id,name").eq("restaurant_id", current.restaurant_id).order("name"),
       supabase.from("kitchen_stations").select("id,name,active,sort").eq("restaurant_id", current.restaurant_id).eq("active", true).order("sort"),
-      supabase.from("orders").select("id,order_no,status,created_at,table_code,notes,priority").eq("restaurant_id", current.restaurant_id).not("status","in","(completed,cancelled,rejected)").order("created_at",{ascending:true}).limit(80),
+      supabase.from("orders").select("id,order_no,status,created_at,table_code,notes,priority,branch_id").eq("restaurant_id", current.restaurant_id).not("status","in","(completed,cancelled,rejected)").order("created_at",{ascending:true}).limit(80),
     ]);
-    if (stationResult.error || orderResult.error) {
-      setError(stationResult.error?.message || orderResult.error?.message || "Unable to load kitchen queue.");
+    if (branchResult.error || stationResult.error || orderResult.error) {
+      setError(branchResult.error?.message || stationResult.error?.message || orderResult.error?.message || "Unable to load kitchen queue.");
       setLoading(false); return;
     }
+    setBranches((branchResult.data ?? []) as Branch[]);
     const stationRows = (stationResult.data ?? []) as Station[];
     const orderRows = (orderResult.data ?? []) as KitchenOrder[];
     setStations(stationRows); setOrders(orderRows);
@@ -122,16 +127,18 @@ export default function KitchenDisplayPage() {
   const visibleOrders = useMemo(() => orders.filter(order => {
     const orderItems = items.filter(item => item.order_id === order.id);
     const term = kitchenSearch.trim().toLowerCase();
+    const matchesBranch = branchFilter === "all" || (branchFilter === "unassigned" ? !order.branch_id : order.branch_id === branchFilter);
     const matchesStation = stationFilter === "all" || orderItems.some(item => item.station_id === stationFilter || kitchenStatuses.some(row => row.order_item_id === item.id && row.station_id === stationFilter));
     const matchesSearch = !term || ` ${order.order_no} ${order.table_code ?? ""} ${order.notes ?? ""} `.toLowerCase().includes(term) ||
       orderItems.some(item => ` ${item.name_snapshot} ${item.variant_name_snapshot ?? ""} ${item.instructions ?? ""} `.toLowerCase().includes(term));
-    return matchesStation && matchesSearch && (!priorityOnly || order.priority);
-  }), [orders, items, stationFilter, kitchenStatuses, kitchenSearch, priorityOnly]);
+    return matchesBranch && matchesStation && matchesSearch && (!priorityOnly || order.priority);
+  }), [orders, items, stationFilter, kitchenStatuses, kitchenSearch, priorityOnly, branchFilter]);
 
   function printKitchenTicket(order: KitchenOrder, stationId?: string) {
     const orderItems = items.filter(item => item.order_id === order.id &&
       (stationId ? item.station_id === stationId : true));
     const stationName = stationId ? stations.find(station => station.id === stationId)?.name ?? "Kitchen" : "All stations";
+    const branchName = order.branch_id ? branches.find(branch => branch.id === order.branch_id)?.name ?? "Other branch" : "Unassigned branch";
     const escapeHtml = (value: string) => value.replace(/[&<>"']/g, char => ({
       "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
     })[char] ?? char);
@@ -151,7 +158,7 @@ export default function KitchenDisplayPage() {
         @media print{body{padding:0;width:100%;max-width:72mm;margin:0}}
       </style></head><body>
       <h1>ORDER #${order.order_no}</h1><div class="station">${escapeHtml(stationName.toUpperCase())}</div>
-      <div class="meta">${escapeHtml(order.table_code ? `TABLE ${order.table_code}` : "TAKEAWAY")}</div>
+      <div class="meta">${escapeHtml(branchName)}</div><div class="meta">${escapeHtml(order.table_code ? `TABLE ${order.table_code}` : "TAKEAWAY")}</div>
       <div class="meta">${escapeHtml(new Date(order.created_at).toLocaleString("en-IN", { timeZone }))}</div>
       <div class="rule"></div><ul>${rows || "<li>Items unavailable for this station</li>"}</ul>
       ${order.notes ? `<div class="order-note">ORDER NOTE: ${escapeHtml(order.notes)}</div>` : ""}
@@ -204,7 +211,7 @@ export default function KitchenDisplayPage() {
       <div className="kds-stats"><div><span>OPEN TICKETS</span><strong>{loading?"—":orders.length}</strong></div><div><span>ITEMS IN QUEUE</span><strong>{loading?"—":items.length}</strong></div><div><span>IN PREPARATION</span><strong>{loading?"—":kitchenStatuses.filter(row=>row.status==="preparing").length}</strong></div><div><span>READY ITEMS</span><strong>{loading?"—":kitchenStatuses.filter(row=>row.status==="ready").length}</strong></div></div>
       {showStationForm && <form className="kds-station-form" onSubmit={addStation}><input value={newStation} onChange={event=>setNewStation(event.target.value)} placeholder="Station name, e.g. Hot kitchen" required maxLength={60}/><button disabled={busy==="station"}>{busy==="station"?"Saving…":"Create station"}</button></form>}
       {notice && <div className="kds-notice">{notice}</div>}{error && <div className="kds-error">{error}</div>}
-      <div className="kds-toolbar"><div><Flame size={16}/><strong>Production queue</strong><span>{visibleOrders.length} tickets</span></div><div className="kds-queue-tools"><label className="kds-search"><Search size={14}/><input value={kitchenSearch} onChange={event=>setKitchenSearch(event.target.value)} placeholder="Search ticket or dish…"/></label><button className={priorityOnly?"kds-priority-filter active":"kds-priority-filter"} aria-pressed={priorityOnly} onClick={()=>setPriorityOnly(value=>!value)}>Priority only</button><div className="kds-tabs"><button className={stationFilter==="all"?"active":""} onClick={()=>setStationFilter("all")}>All stations</button>{stations.map(station=><button key={station.id} className={stationFilter===station.id?"active":""} onClick={()=>setStationFilter(station.id)}>{station.name}</button>)}</div></div></div>
+      <div className="kds-toolbar"><div><Flame size={16}/><strong>Production queue</strong><span>{visibleOrders.length} tickets</span></div><div className="kds-queue-tools"><label className="kds-branch-filter">Branch<select value={branchFilter} onChange={event=>setBranchFilter(event.target.value)}><option value="all">All branches</option>{branches.map(branch=><option key={branch.id} value={branch.id}>{branch.name}</option>)}<option value="unassigned">Unassigned</option></select></label><label className="kds-search"><Search size={14}/><input value={kitchenSearch} onChange={event=>setKitchenSearch(event.target.value)} placeholder="Search ticket or dish…"/></label><button className={priorityOnly?"kds-priority-filter active":"kds-priority-filter"} aria-pressed={priorityOnly} onClick={()=>setPriorityOnly(value=>!value)}>Priority only</button><div className="kds-tabs"><button className={stationFilter==="all"?"active":""} onClick={()=>setStationFilter("all")}>All stations</button>{stations.map(station=><button key={station.id} className={stationFilter===station.id?"active":""} onClick={()=>setStationFilter(station.id)}>{station.name}</button>)}</div></div></div>
       {loading ? <div className="kds-empty"><LoaderCircle className="kds-spin" size={24}/> Loading kitchen queue…</div> :
       stations.length===0 ? <div className="kds-empty"><ChefHat size={30}/><strong>Set up your kitchen stations</strong><span>Create stations such as Hot Kitchen, Bar, Desserts or Tandoor to organise incoming tickets.</span><button onClick={()=>setShowStationForm(true)}>Create first station</button></div> :
       visibleOrders.length===0 ? <div className="kds-empty"><Check size={28}/><strong>Kitchen is clear</strong><span>New active orders will appear here automatically.</span></div> :
@@ -213,7 +220,7 @@ export default function KitchenDisplayPage() {
         const stationsForOrder=stations.filter(station=>orderItems.some(item=>item.station_id===station.id || kitchenStatuses.some(row=>row.order_item_id===item.id && row.station_id===station.id)));
         return <article className={`kds-ticket ${order.priority?"priority":""}`} key={order.id}>
           <div className="kds-ticket-head"><div><span className="kds-ticket-number">#{order.order_no}</span>{order.priority&&<i className="kds-priority">PRIORITY</i>}</div><div className="kds-ticket-head-actions"><span className="kds-ticket-time"><Clock3 size={13}/>{elapsed(order.created_at)}</span><button className="kds-print" onClick={()=>printKitchenTicket(order)}><Printer size={13}/> Print all</button></div></div>
-          <div className="kds-ticket-table">{order.table_code ? `TABLE ${order.table_code}` : "TAKEAWAY"}</div>
+          <div className="kds-ticket-table">{order.table_code ? `TABLE ${order.table_code}` : "TAKEAWAY"} <small>{order.branch_id ? branches.find(branch=>branch.id===order.branch_id)?.name ?? "Other branch" : "Unassigned branch"}</small></div>
           <div className="kds-ticket-items">{orderItems.map(item=><div className="kds-line" key={item.id}><strong>{item.quantity}×</strong><div><b>{item.name_snapshot}</b>{item.variant_name_snapshot&&<small>{item.variant_name_snapshot}</small>}{item.instructions&&<small className="kds-instructions">Note: {item.instructions}</small>}</div><span>{item.station_name || "Kitchen"}</span></div>)}</div>
           {order.notes&&<div className="kds-ticket-note">Order note: {order.notes}</div>}
           <div className="kds-ticket-actions">{stationsForOrder.length ? stationsForOrder.map(station=>{
