@@ -31,6 +31,7 @@ export default function KitchenDisplayPage() {
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const [realtimeStatus, setRealtimeStatus] = useState<"connecting" | "live" | "offline">("connecting");
+  const canManage = ["owner", "manager"].includes(restaurant?.role ?? "");
 
   const loadKitchen = useCallback(async () => {
     const supabase = getSupabaseBrowserClient();
@@ -153,7 +154,7 @@ export default function KitchenDisplayPage() {
   async function addStation(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const supabase = getSupabaseBrowserClient();
-    if (!supabase || !restaurant || !newStation.trim()) return;
+    if (!supabase || !restaurant || !canManage || !newStation.trim()) return;
     setBusy("station"); setNotice(""); setError("");
     const { error: insertError } = await supabase.from("kitchen_stations").insert({ restaurant_id: restaurant.restaurant_id, name: newStation.trim(), sort: stations.length, active: true });
     setBusy("");
@@ -190,7 +191,7 @@ export default function KitchenDisplayPage() {
   return <main className="kds-page">
     <header className="kds-topbar"><button onClick={() => router.push("/")}><ArrowLeft size={17}/> Workspace</button><div className="kds-brand"><span><ChefHat size={17}/></span> tapmenu<span>.</span><b>KITCHEN</b></div><div className="kds-right"><span><i/> {realtimeStatus === "live" ? "LIVE QUEUE" : realtimeStatus === "offline" ? "RECONNECTING" : "CONNECTING"}</span><button onClick={() => void loadKitchen()} disabled={loading}><RefreshCw size={14}/></button></div></header>
     <div className="kds-content">
-      <div className="kds-heading"><div><div className="kds-eyebrow">RESTAURANT OPERATIONS / KITCHEN</div><h1>Kitchen <em>display.</em></h1><p>{restaurant?.name ?? "Restaurant workspace"} · Starting the first station consumes configured recipe stock; insufficient stock blocks the start.</p></div><button className="kds-add" onClick={() => setShowStationForm(value => !value)}><Plus size={15}/> Add station</button></div>
+      <div className="kds-heading"><div><div className="kds-eyebrow">RESTAURANT OPERATIONS / KITCHEN</div><h1>Kitchen <em>display.</em></h1><p>{restaurant?.name ?? "Restaurant workspace"} · Starting the first station consumes configured recipe stock; insufficient stock blocks the start.</p></div>{canManage && <button className="kds-add" onClick={() => setShowStationForm(value => !value)}><Plus size={15}/> Add station</button>}</div>
       <div className="kds-stats"><div><span>OPEN TICKETS</span><strong>{loading?"—":orders.length}</strong></div><div><span>ITEMS IN QUEUE</span><strong>{loading?"—":items.length}</strong></div><div><span>IN PREPARATION</span><strong>{loading?"—":kitchenStatuses.filter(row=>row.status==="preparing").length}</strong></div><div><span>READY ITEMS</span><strong>{loading?"—":kitchenStatuses.filter(row=>row.status==="ready").length}</strong></div></div>
       {showStationForm && <form className="kds-station-form" onSubmit={addStation}><input value={newStation} onChange={event=>setNewStation(event.target.value)} placeholder="Station name, e.g. Hot kitchen" required maxLength={60}/><button disabled={busy==="station"}>{busy==="station"?"Saving…":"Create station"}</button></form>}
       {notice && <div className="kds-notice">{notice}</div>}{error && <div className="kds-error">{error}</div>}
