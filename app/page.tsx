@@ -1,289 +1,72 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
-import { getSupabaseBrowserClient } from "@/lib/supabase/client";
-import { motion } from "framer-motion";
-import { Activity, AlertTriangle, ArrowDownRight, ArrowUpRight, Bell, CalendarDays, ChevronDown, ChevronLeft, ChevronRight, CircleHelp, ClipboardList, Clock3, Command, CreditCard, Download, Flame, LayoutDashboard, LifeBuoy, Menu, MoreHorizontal, Package, Plus, QrCode, Search, Settings2, ShieldCheck, ShoppingBag, Sparkles, UtensilsCrossed, Users, WalletCards, X } from "lucide-react";
+import Link from "next/link";
+import { motion, useReducedMotion } from "framer-motion";
+import { ArrowRight, ArrowUpRight, BarChart3, Check, ChefHat, ChevronRight, Clock3, LayoutDashboard, LifeBuoy, Menu, QrCode, ShieldCheck, Smartphone, Sparkles, Utensils, WalletCards, Wifi, X, Zap } from "lucide-react";
+import { useState } from "react";
 
-const nav = [
-  { label: "Workspace", items: [{ name: "Overview", icon: LayoutDashboard }, { name: "Live orders", icon: ClipboardList }, { name: "Kitchen display", icon: Flame }, { name: "Floor & tables", icon: QrCode }] },
-  { label: "Manage", items: [{ name: "Menu & catalog", icon: UtensilsCrossed }, { name: "Customers", icon: Users }, { name: "Inventory", icon: Package }, { name: "Subscription & billing", icon: WalletCards }] },
-  { label: "Business", items: [{ name: "Analytics", icon: Activity }, { name: "Team & access", icon: ShieldCheck }, { name: "Settings", icon: Settings2 }] },
-];
-type LiveOrder = { id: string; orderNo: number; table: string; items: string; amount: number; createdAt: string; status: string; paymentStatus: string; tableOrder: boolean };
-type LowStockItem = { id:string; name:string; stock:number; low_stock_at:number; unit:string };
-type BranchOption = { id:string; name:string };
-type Membership = { restaurant_id: string; slug: string; name: string; status: string; role: string };
-const currency = (paise: number) => new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format((paise || 0) / 100);
-const statusTone = (status: string) => /ready|served|completed/i.test(status) ? "green" : /new|pending|placed/i.test(status) ? "rose" : /cancel|reject/i.test(status) ? "rose" : "amber";
-const startOfTodayInZone = (timeZone: string, now: Date, dayOffset = 0) => {
-  const localDate = new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
-  const [year, month, day] = localDate.split("-").map(Number);
-  const shifted = new Date(Date.UTC(year, month - 1, day + dayOffset));
-  const date = `${shifted.getUTCFullYear()}-${String(shifted.getUTCMonth()+1).padStart(2,"0")}-${String(shifted.getUTCDate()).padStart(2,"0")}`;
-  const utcMidnight = Date.parse(`${date}T00:00:00Z`);
-  const offsetAt = (instant: Date) => {
-    const value = new Intl.DateTimeFormat("en-US", { timeZone, timeZoneName: "longOffset" }).formatToParts(instant).find(part => part.type === "timeZoneName")?.value ?? "GMT+00:00";
-    const match = value.match(/GMT([+-])(\d{2}):(\d{2})/);
-    return match ? (match[1] === "+" ? 1 : -1) * (Number(match[2]) * 60 + Number(match[3])) : 0;
-  };
-  const firstOffset = offsetAt(new Date(utcMidnight));
-  const localMidnightProbe = new Date(utcMidnight - firstOffset * 60000 + 30 * 60000);
-  const actualOffset = offsetAt(localMidnightProbe);
-  return new Date(utcMidnight - actualOffset * 60000).toISOString();
-};
-const hourInZone = (value: string, timeZone: string) => Number(new Intl.DateTimeFormat("en-GB", { timeZone, hour: "2-digit", hourCycle: "h23" }).format(new Date(value)));
-const timeAgo = (value: string) => {
-  const minutes = Math.max(0, Math.floor((Date.now() - new Date(value).getTime()) / 60000));
-  if (minutes < 1) return "Just now";
-  if (minutes < 60) return `${minutes} min ago`;
-  const hours = Math.floor(minutes / 60);
-  return hours < 24 ? `${hours} hr ago` : new Date(value).toLocaleDateString("en-IN");
-};
+const rise = { hidden: { opacity: 0, y: 28 }, show: { opacity: 1, y: 0, transition: { duration: .7, ease: [0.22, 1, .36, 1] } } };
+const stagger = { hidden: {}, show: { transition: { staggerChildren: .12 } } };
+const support = [{ label: "97622 01665", href: "https://wa.me/919762201665" }, { label: "88599 85492", href: "https://wa.me/918859985492" }];
 
-export default function DashboardPage() {
-  const router = useRouter();
-  const [authReady, setAuthReady] = useState(false);
-  const [restaurant, setRestaurant] = useState<Membership | null>(null);
-  const [branches, setBranches] = useState<BranchOption[]>([]);
-  const [branchFilter, setBranchFilter] = useState("all");
-  const [profileName, setProfileName] = useState("Workspace member");
-  const [liveOrders, setLiveOrders] = useState<LiveOrder[]>([]);
-  const [todayOrders, setTodayOrders] = useState(0);
-  const [todayRevenue, setTodayRevenue] = useState(0);
-  const [paidOrderCount, setPaidOrderCount] = useState(0);
-  const [averagePrepMinutes, setAveragePrepMinutes] = useState<number | null>(null);
-  const [guestRating,setGuestRating]=useState<number|null>(null);
-  const [guestFeedbackCount,setGuestFeedbackCount]=useState(0);
-  const [clockNow,setClockNow]=useState(Date.now());
-  const [todayReportRows, setTodayReportRows] = useState<Array<{order_no:number;status:string;payment_status:string;total_paise:number;table_code:string|null;created_at:string;branch_id:string|null}>>([]);
-  const [activeQueueRows,setActiveQueueRows]=useState<Array<{status:string;created_at:string;payment_status:string;total_paise:number}>>([]);
-  const [hourlyRevenue, setHourlyRevenue] = useState<number[]>(Array(24).fill(0));
-  const [dineInOrders, setDineInOrders] = useState(0);
-  const [takeawayOrders, setTakeawayOrders] = useState(0);
-  const [tableCount, setTableCount] = useState<number | null>(null);
-  const [lowStockItems, setLowStockItems] = useState<LowStockItem[]>([]);
-  const [lowStockCount, setLowStockCount] = useState(0);
-  const [dashboardLoading, setDashboardLoading] = useState(true);
-  const [dashboardError, setDashboardError] = useState("");
-  const [dashboardRealtimeStatus, setDashboardRealtimeStatus] = useState<"connecting"|"live"|"offline">("connecting");
-  useEffect(()=>{const timer=window.setInterval(()=>setClockNow(Date.now()),30000);return()=>window.clearInterval(timer);},[]);
-  useEffect(() => {
-    const supabase = getSupabaseBrowserClient();
-    if (!supabase) { router.replace("/login"); return; }
-    supabase.auth.getSession().then(({ data }) => {
-      if (!data.session) router.replace("/login");
-      else setAuthReady(true);
-    });
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (!session) router.replace("/login");
-      else setAuthReady(true);
-    });
-    return () => subscription.unsubscribe();
-  }, [router]);
-  useEffect(() => {
-    if (!authReady) return;
-    let cancelled = false;
-    let hasLoaded = false;
-    let refreshTimer: ReturnType<typeof setTimeout> | undefined;
-    let removeRealtime: (() => void) | null = null;
-    async function loadWorkspace() {
-      const supabase = getSupabaseBrowserClient();
-      if (!supabase) return;
-      if (!hasLoaded) setDashboardLoading(true);
-      setDashboardError("");
-      const [{ data: context, error: contextError }, { data: authData }] = await Promise.all([
-        supabase.rpc("get_my_tapmenu_context"),
-        supabase.auth.getUser(),
-      ]);
-      if (cancelled) return;
-      if (contextError) { setDashboardError(contextError.message); setDashboardLoading(false); return; }
-      const ctx = (context ?? {}) as { disabled?: boolean; is_platform_admin?: boolean; memberships?: Membership[] };
-      if (ctx.disabled) { setDashboardError("This account is disabled. Please contact your workspace administrator."); setDashboardLoading(false); return; }
-      const memberships = Array.isArray(ctx.memberships) ? ctx.memberships : [];
-      const selected = memberships[0] ?? null;
-      setRestaurant(selected);
-      const displayName = authData.user?.user_metadata?.display_name || authData.user?.email?.split("@")[0] || "Workspace member";
-      setProfileName(String(displayName));
-      if (!selected) {
-        if (ctx.is_platform_admin) { router.replace("/platform"); return; }
-        if (memberships.length === 0) { router.replace("/onboarding"); return; }
-        setDashboardError("No active restaurant workspace is linked to this account yet.");
-        setDashboardLoading(false);
-        return;
-      }
-      if (selected.status === "suspended") { router.replace("/billing?workspace=suspended"); return; }
-      if (!removeRealtime) {
-        setDashboardRealtimeStatus("connecting");
-        let refreshChannel: ReturnType<typeof supabase.channel> | null = null;
-        const scheduleRefresh = () => {
-          if (refreshTimer) clearTimeout(refreshTimer);
-          refreshTimer = setTimeout(() => { void loadWorkspace(); }, 220);
-        };
-        refreshChannel = supabase.channel(`dashboard-live-${selected.restaurant_id}`)
-          .on("postgres_changes", { event: "*", schema: "public", table: "orders", filter: `restaurant_id=eq.${selected.restaurant_id}` }, scheduleRefresh)
-          .on("postgres_changes", { event: "*", schema: "public", table: "order_items", filter: `restaurant_id=eq.${selected.restaurant_id}` }, scheduleRefresh)
-          .on("postgres_changes", { event: "*", schema: "public", table: "tables", filter: `restaurant_id=eq.${selected.restaurant_id}` }, scheduleRefresh)
-          .on("postgres_changes", { event: "*", schema: "public", table: "inventory_items", filter: `restaurant_id=eq.${selected.restaurant_id}` }, scheduleRefresh)
-          .subscribe(status => setDashboardRealtimeStatus(status === "SUBSCRIBED" ? "live" : status === "CHANNEL_ERROR" || status === "TIMED_OUT" ? "offline" : "connecting"));
-        removeRealtime = () => {
-          if (refreshTimer) clearTimeout(refreshTimer);
-          if (refreshChannel) void supabase.removeChannel(refreshChannel);
-        };
-      }
-      const { data: restaurantConfig } = await supabase.from("restaurants").select("timezone").eq("id", selected.restaurant_id).maybeSingle();
-      const restaurantTimeZone = restaurantConfig?.timezone || "Asia/Kolkata";
-      const { data: branchRows, error: branchError } = await supabase.from("branches").select("id,name").eq("restaurant_id", selected.restaurant_id).order("name");
-      if (cancelled) return;
-      if (branchError) { setDashboardError(branchError.message); setDashboardLoading(false); return; }
-      setBranches((branchRows ?? []) as BranchOption[]);
-      const now = new Date();
-      const start = startOfTodayInZone(restaurantTimeZone, now);
-      const end = startOfTodayInZone(restaurantTimeZone, now, 1);
-      const { data: rows, error: ordersError } = await supabase.from("orders")
-        .select("id,order_no,status,total_paise,table_code,table_id,created_at,payment_status,branch_id")
-        .eq("restaurant_id", selected.restaurant_id)
-        .gte("created_at", start)
-        .lt("created_at", end)
-        .order("created_at", { ascending: false });
-      if (cancelled) return;
-      if (ordersError) { setDashboardError(ordersError.message); setDashboardLoading(false); return; }
-      const allOrders = (rows ?? []).filter(row => branchFilter === "all" || (branchFilter === "unassigned" ? !row.branch_id : row.branch_id === branchFilter));
-      const {data:queueRows}=await supabase.from("orders").select("status,created_at,payment_status,total_paise,branch_id").eq("restaurant_id",selected.restaurant_id).not("status","in",'("completed","cancelled","rejected")').order("created_at",{ascending:true}).limit(200);
-      if(cancelled)return;
-      setActiveQueueRows((queueRows??[]).filter(row=>branchFilter==="all"||(branchFilter==="unassigned"?!row.branch_id:row.branch_id===branchFilter)).map(row=>({status:row.status,created_at:row.created_at,payment_status:row.payment_status,total_paise:Number(row.total_paise||0)})));
-      const {data:feedbackRows}=await supabase.from("customer_feedback").select("rating,order_id").eq("restaurant_id",selected.restaurant_id).gte("created_at",start).lt("created_at",end);
-      if(cancelled)return;
-      const feedbackOrderIds=[...new Set((feedbackRows??[]).map(row=>row.order_id).filter((id):id is string=>Boolean(id)))];
-      const {data:feedbackOrders}=branchFilter==="all"||feedbackOrderIds.length===0?{data:[]} : await supabase.from("orders").select("id,branch_id").eq("restaurant_id",selected.restaurant_id).in("id",feedbackOrderIds);
-      if(cancelled)return;
-      const feedbackBranchByOrder=new Map((feedbackOrders??[]).map(order=>[order.id,order.branch_id]));
-      const scopedFeedback=(feedbackRows??[]).filter(row=>branchFilter==="all"||(!!row.order_id&&(branchFilter==="unassigned"?feedbackBranchByOrder.get(row.order_id)===null:feedbackBranchByOrder.get(row.order_id)===branchFilter)));
-      setGuestFeedbackCount(scopedFeedback.length);
-      setGuestRating(scopedFeedback.length?scopedFeedback.reduce((sum,row)=>sum+Number(row.rating||0),0)/scopedFeedback.length:null);
-      setAveragePrepMinutes(null);
-      if (allOrders.length) {
-        const { data: prepRows } = await supabase.from("kitchen_order_items")
-          .select("order_id,started_at,ready_at")
-          .eq("restaurant_id", selected.restaurant_id)
-          .in("order_id", allOrders.map(row => row.id))
-          .not("started_at", "is", null)
-          .not("ready_at", "is", null);
-        if (cancelled) return;
-        const ticketTimes = new Map<string, { start: number; end: number }>();
-        (prepRows ?? []).forEach(row => {
-          const startAt = Date.parse(row.started_at ?? "");
-          const readyAt = Date.parse(row.ready_at ?? "");
-          if (!Number.isFinite(startAt) || !Number.isFinite(readyAt) || readyAt <= startAt) return;
-          const current = ticketTimes.get(row.order_id);
-          ticketTimes.set(row.order_id, {
-            start: current ? Math.min(current.start, startAt) : startAt,
-            end: current ? Math.max(current.end, readyAt) : readyAt,
-          });
-        });
-        const durations = [...ticketTimes.values()].map(ticket => (ticket.end - ticket.start) / 60000).filter(minutes => minutes > 0 && minutes <= 24 * 60);
-        setAveragePrepMinutes(durations.length ? Math.round(durations.reduce((sum, minutes) => sum + minutes, 0) / durations.length) : null);
-      }
-      setTodayOrders(allOrders.length);
-      setTodayReportRows(allOrders.map(row => ({ order_no: Number(row.order_no), status: row.status, payment_status: row.payment_status, total_paise: row.total_paise || 0, table_code: row.table_code, created_at: row.created_at, branch_id: row.branch_id })));
-      const paidOrders = allOrders.filter(row => row.payment_status === "paid" && !["cancelled", "rejected"].includes(row.status));
-      setPaidOrderCount(paidOrders.length);
-      setTodayRevenue(paidOrders.reduce((sum, row) => sum + (row.total_paise || 0), 0));
-      const buckets = Array(24).fill(0) as number[];
-      let dineIn = 0;
-      paidOrders.forEach(row => { buckets[hourInZone(row.created_at, restaurantTimeZone)] += (row.total_paise || 0) / 100; });
-      allOrders.forEach(row => { if (row.table_id) dineIn += 1; });
-      setHourlyRevenue(buckets);
-      setDineInOrders(dineIn);
-      setTakeawayOrders(allOrders.length - dineIn);
-      const recent = allOrders.slice(0, 5);
-      const ids = recent.map(row => row.id);
-      const { data: itemRows } = ids.length ? await supabase.from("order_items").select("order_id,name_snapshot,quantity").in("order_id", ids) : { data: [] };
-      if (cancelled) return;
-      const itemsByOrder = new Map<string, string[]>();
-      (itemRows ?? []).forEach(item => {
-        const list = itemsByOrder.get(item.order_id) ?? [];
-        list.push(`${item.quantity}× ${item.name_snapshot}`);
-        itemsByOrder.set(item.order_id, list);
-      });
-      setLiveOrders(recent.map(row => ({
-        id: row.id, orderNo: Number(row.order_no), table: row.table_code ? `Table ${row.table_code}` : "Takeaway",
-        items: (itemsByOrder.get(row.id) ?? []).join(", ") || "Items unavailable",
-        amount: row.total_paise || 0, createdAt: row.created_at, status: row.status,
-        paymentStatus: row.payment_status, tableOrder: Boolean(row.table_id),
-      })));
-      let tableCountQuery = supabase.from("tables").select("id", { count: "exact", head: true }).eq("restaurant_id", selected.restaurant_id);
-      if (branchFilter === "unassigned") tableCountQuery = tableCountQuery.is("branch_id", null);
-      else if (branchFilter !== "all") tableCountQuery = tableCountQuery.eq("branch_id", branchFilter);
-      const { count: totalTables } = await tableCountQuery;
-      if (cancelled) return;
-      setTableCount(totalTables ?? 0);
-      const { data: stockRows } = await supabase.from("inventory_items")
-        .select("id,name,stock,low_stock_at,unit").eq("restaurant_id", selected.restaurant_id).eq("active", true);
-      if (cancelled) return;
-      const lowItems = ((stockRows ?? []) as LowStockItem[]).filter(item => Number(item.stock) <= Number(item.low_stock_at))
-        .sort((a,b) => Number(a.stock)-Number(b.stock));
-      setLowStockCount(lowItems.length);
-      setLowStockItems(lowItems.slice(0,5));
+export default function LandingPage() {
+  const [menuOpen, setMenuOpen] = useState(false);
+  const reduceMotion = useReducedMotion();
+  return <main className="tm-landing">
+    <div className="tm-noise" aria-hidden="true"/>
+    <header className="tm-nav">
+      <Link href="/" className="tm-logo"><span className="tm-logo-mark"><Utensils size={19}/></span><span>tapmenu<span className="tm-dot">.</span></span></Link>
+      <nav className={menuOpen ? "tm-nav-links is-open" : "tm-nav-links"}>
+        <a href="#platform" onClick={()=>setMenuOpen(false)}>Platform</a><a href="#how" onClick={()=>setMenuOpen(false)}>How it works</a><a href="#plans" onClick={()=>setMenuOpen(false)}>Plans</a><a href="#support" onClick={()=>setMenuOpen(false)}>Support</a>
+      </nav>
+      <div className="tm-nav-actions"><Link href="/login" className="tm-login">Sign in</Link><Link href="/signup" className="tm-nav-cta">Start 3-day trial <ArrowUpRight size={15}/></Link></div>
+      <button className="tm-menu-toggle" aria-label="Toggle menu" onClick={()=>setMenuOpen(v=>!v)}>{menuOpen?<X/>:<Menu/>}</button>
+    </header>
 
-      setDashboardLoading(false);
-      hasLoaded = true;
-    }
-    loadWorkspace().catch(error => {
-      if (!cancelled) { setDashboardError(error instanceof Error ? error.message : "Unable to load workspace data."); setDashboardLoading(false); }
-    });
-    return () => { cancelled = true; removeRealtime?.(); };
-  }, [authReady, branchFilter]);
-  const [active, setActive] = useState("Overview");
-  const [mobileOpen, setMobileOpen] = useState(false);
-  const [notice, setNotice] = useState(false);
-  function exportDailyReport() {
-    const safe = (value: string | number) => {
-      const raw = String(value).replace(/[\r\n]+/g, " ");
-      const protectedValue = /^[=+@\-]/.test(raw) ? `'${raw}` : raw;
-      return `"${protectedValue.replace(/"/g, '""')}"`;
-    };
-    const rows = [["Order #", "Table", "Branch", "Status", "Payment", "Total INR", "Created at"],
-      ...todayReportRows.map(row => [row.order_no, row.table_code || "Takeaway", row.branch_id ? (branches.find(branch => branch.id === row.branch_id)?.name ?? "Other branch") : "Unassigned", row.status, row.payment_status, (row.total_paise / 100).toFixed(2), new Date(row.created_at).toISOString()])];
-    const csv = rows.map(row => row.map(safe).join(",")).join("\r\n");
-    const url = URL.createObjectURL(new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" }));
-    const link = document.createElement("a");
-    link.href = url; link.download = `tapmenu-daily-report-${new Date().toISOString().slice(0, 10)}.csv`; link.click();
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-  }
-  const averageOrder = paidOrderCount ? todayRevenue / paidOrderCount : 0;
-  const overdueQueueRows=activeQueueRows.filter(row=>Date.parse(row.created_at)<=clockNow-20*60*1000);
-  const unpaidQueueRows=activeQueueRows.filter(row=>row.payment_status!=="paid");
-  const oldestActiveMinutes=activeQueueRows.length?Math.max(0,Math.floor((clockNow-Date.parse(activeQueueRows[0].created_at))/60000)):0;
-  const chartMax = Math.max(1, ...hourlyRevenue);
-  const revenueChart = hourlyRevenue.map(value => Math.max(4, Math.round(value / chartMax * 100)));
-  const greeting = useMemo(() => new Intl.DateTimeFormat("en-IN", { weekday: "long", day: "numeric", month: "long" }).format(new Date()), []);
-  if (!authReady) return <main className="auth-loading"><div className="auth-loading-mark">t.</div><span>Opening your workspace…</span></main>;
-  return <main className="app-shell">
-    <aside className={`sidebar ${mobileOpen ? "sidebar-open" : ""}`}>
-      <div className="brand-row"><div className="brand-mark"><UtensilsCrossed size={19}/></div><div><div className="brand-name">tapmenu<span>.</span></div><div className="brand-caption">RESTAURANT OS</div></div><button className="icon-btn mobile-close" onClick={()=>setMobileOpen(false)} aria-label="Close menu"><X size={18}/></button></div>
-      <button className="workspace-switch"><div className="restaurant-avatar">S</div><div className="workspace-copy"><strong>{restaurant?.name ?? "TapMenu workspace"}</strong><span>{restaurant?.role ? restaurant.role.replaceAll("_", " ") : "Select a workspace"}</span></div><ChevronDown size={15}/></button>
-      <div className="nav-scroll">{nav.map((group)=><section className="nav-group" key={group.label}><p className="nav-label">{group.label}</p>{group.items.map((item)=>{const Icon=item.icon;return <button key={item.name} onClick={()=>{if(item.name==="Menu & catalog"){router.push("/menu");}else if(item.name==="Live orders"){router.push("/orders");}else if(item.name==="Kitchen display"){router.push("/kitchen");}else if(item.name==="Floor & tables"){router.push("/tables");}else if(item.name==="Subscription & billing"){router.push("/billing");}else if(item.name==="Settings"){router.push("/settings");}else if(item.name==="Analytics"){router.push("/analytics");}else if(item.name==="Inventory"){router.push("/inventory");}else if(item.name==="Team & access"){router.push("/team");}else if(item.name==="Customers"){router.push("/customers");}else{setActive(item.name);}setMobileOpen(false)}} className={`nav-item ${active===item.name?"active":""}`}><Icon size={17} strokeWidth={1.8}/><span>{item.name}</span></button>})}</section>)}</div>
-      <div className="sidebar-bottom"><div className="plan-card"><div className="plan-icon"><Sparkles size={15}/></div><div><strong>Restaurant workspace</strong><span>Manage your daily operations</span></div><button aria-label="Plan details"><ChevronRight size={15}/></button></div><button className="profile-row"><div className="profile-avatar">{profileName.slice(0,2).toUpperCase()}</div><div className="profile-copy"><strong>{profileName}</strong><span>{restaurant?.role ?? "Workspace member"}</span></div><MoreHorizontal size={18}/></button></div>
-    </aside>
-    {mobileOpen&&<button className="mobile-scrim" onClick={()=>setMobileOpen(false)} aria-label="Close navigation"/>}
-    <section className="main-area">
-      <header className="topbar"><div className="topbar-left"><button className="icon-btn mobile-menu" onClick={()=>setMobileOpen(true)} aria-label="Open menu"><Menu size={19}/></button><div className="breadcrumb">Workspace <ChevronRight size={14}/> <strong>{active}</strong></div></div><div className="topbar-actions"><div className="search-box"><Search size={16}/><span>Search anything...</span><kbd>⌘ K</kbd></div><button className="icon-btn notification-btn" onClick={()=>setNotice(!notice)} aria-label="Notifications"><Bell size={18}/><i/></button><div className="top-divider"/><button className="top-avatar" title="Sign out" onClick={async()=>{const supabase=getSupabaseBrowserClient();await supabase?.auth.signOut();router.replace("/login");}}>{profileName.slice(0,2).toUpperCase()}</button></div></header>
-      {notice&&<div className="notice-pop"><strong>You’re all caught up</strong><span>New order alerts will appear here.</span></div>}
-      <div className="content-wrap"><div className="page-heading"><div><div className="eyebrow"><span className="live-dot"/> LIVE WORKSPACE <span className="eyebrow-sep">/</span> {greeting}</div><h1>Good evening<span>,</span> let’s grow.</h1><p>{restaurant ? `Here’s what’s happening at ${restaurant.name} today.` : "Your restaurant workspace overview."}</p></div><div className="heading-actions"><label className="dashboard-branch-filter">Branch<select value={branchFilter} onChange={event=>setBranchFilter(event.target.value)}><option value="all">All branches</option>{branches.map(branch=><option key={branch.id} value={branch.id}>{branch.name}</option>)}<option value="unassigned">Unassigned</option></select></label><button className="secondary-btn" onClick={exportDailyReport} disabled={dashboardLoading||todayReportRows.length===0}><Download size={15}/> Export report</button><button className="primary-btn" onClick={()=>router.push("/tables")}><Plus size={17}/> Manage QR tables</button></div></div>
-      <div className="hero-strip"><div className="hero-copy"><div className="hero-kicker"><Sparkles size={13}/> YOUR DAILY BRIEFING</div><h2>Your workspace, <em>in sync.</em></h2><p>{dashboardLoading ? "Syncing your restaurant data…" : `${todayOrders} orders recorded today. Figures below are loaded from your workspace database.`}</p></div><div className="hero-stats"><div><span>Service health</span><strong><i className="health-dot"/> {dashboardLoading ? "Syncing" : dashboardError ? "Needs attention" : "Connected"}</strong></div><div><span>Avg. prep time</span><strong>{averagePrepMinutes===null?"—":averagePrepMinutes} <small>min</small></strong></div><div><span>Guest satisfaction</span><strong>{guestRating===null?"—":guestRating.toFixed(1)+" / 5"} <small>{guestFeedbackCount?`${guestFeedbackCount} reviews`:"no reviews"}</small></strong></div></div><div className="hero-orb orb-one"/><div className="hero-orb orb-two"/></div>
-      <div className="section-row"><div><h3>Today at a glance</h3><p>Your restaurant’s key performance indicators</p></div><div className="date-select"><CalendarDays size={15}/>Today · restaurant local time</div></div>
-      <div className="metric-grid">{[{label:"Paid revenue",value:dashboardLoading?"—":currency(todayRevenue),change:"Live",up:true,icon:WalletCards,foot:"paid today",color:"violet"},{label:"Total orders",value:dashboardLoading?"—":String(todayOrders),change:"Live",up:true,icon:ShoppingBag,foot:"today",color:"orange"},{label:"Avg. paid order",value:dashboardLoading?"—":currency(averageOrder),change:"Live",up:true,icon:CreditCard,foot:`${paidOrderCount} paid orders`,color:"blue"},{label:"Tables",value:dashboardLoading?"—":String(tableCount ?? "—"),change:"Live",up:true,icon:Users,foot:"configured",color:"green"}].map((m,i)=>{const Icon=m.icon;return <motion.article initial={{opacity:0,y:14}} animate={{opacity:1,y:0}} transition={{delay:i*.07,duration:.4}} className="metric-card" key={m.label}><div className="metric-top"><span>{m.label}</span><div className={`metric-icon ${m.color}`}><Icon size={17}/></div></div><div className="metric-value">{m.value}</div><div className="metric-bottom"><span className={`trend ${m.up?"positive":"negative"}`}>{m.up?<ArrowUpRight size={14}/>:<ArrowDownRight size={14}/>} {m.change}</span><span>{m.foot}</span></div><div className={`metric-spark ${m.color}`}><span style={{height:`${48+i*7}%`}}/><span style={{height:`${68-i*4}%`}}/><span style={{height:`${56+i*6}%`}}/><span style={{height:`${82-i*5}%`}}/><span style={{height:`${63+i*3}%`}}/><span style={{height:`${92-i*4}%`}}/></div></motion.article>})}</div>
-      <section className="panel dashboard-ops-panel"><div className="panel-head"><div><h3>Operations pulse</h3><p>Current active orders · branch-aware and refreshed live</p></div><button className="view-all" onClick={()=>router.push("/orders")}>Open order desk <ChevronRight size={15}/></button></div><div className="dashboard-ops-grid"><article><span>ACTIVE ORDERS</span><strong>{dashboardLoading?"—":activeQueueRows.length}</strong><small>Not completed or cancelled</small></article><article><span>WAITING 20M+</span><strong className={overdueQueueRows.length?"ops-warning":""}>{dashboardLoading?"—":overdueQueueRows.length}</strong><small>Oldest active · {activeQueueRows.length?`${Math.floor(oldestActiveMinutes/60)}h ${oldestActiveMinutes%60}m`:"—"}</small></article><article><span>PAYMENT DUE</span><strong>{dashboardLoading?"—":unpaidQueueRows.length}</strong><small>{currency(unpaidQueueRows.reduce((sum,row)=>sum+row.total_paise,0))} pending collection</small></article></div></section>
-      <div className="dashboard-grid"><section className="panel revenue-panel"><div className="panel-head"><div><h3>Revenue overview</h3><p>Confirmed payments only · restaurant local time</p></div><button className="subtle-select">Today <ChevronDown size={13}/></button></div><div className="chart-summary"><strong>{dashboardLoading ? "—" : currency(todayRevenue)}</strong><span className="trend positive"><Activity size={14}/> LIVE</span><small>paid orders today</small></div><div className="chart-area"><div className="chart-y"><span>₹10k</span><span>₹7.5k</span><span>₹5k</span><span>₹2.5k</span><span>₹0</span></div><div className="chart-main"><div className="chart-gridlines"><i/><i/><i/><i/><i/></div><svg viewBox="0 0 720 190" preserveAspectRatio="none" className="revenue-chart"><defs><linearGradient id="chartFill" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor="#a62d49" stopOpacity=".22"/><stop offset="100%" stopColor="#a62d49" stopOpacity="0"/></linearGradient></defs><path d={`M ${revenueChart.map((v,i)=>`${i*31.3},${180-v*1.55}`).join(" L ")} L 720 190 L 0 190 Z`} fill="url(#chartFill)"/><polyline points={revenueChart.map((v,i)=>`${i*31.3},${180-v*1.55}`).join(" ")} fill="none" stroke="#a62d49" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"/></svg><div className="chart-x"><span>12 AM</span><span>4 AM</span><span>8 AM</span><span>12 PM</span><span>4 PM</span><span>8 PM</span><span>11 PM</span></div></div></div></section>
-      <section className="panel channel-panel"><div className="panel-head"><div><h3>Order channels</h3><p>Where your guests order from</p></div><button className="more-btn"><MoreHorizontal size={18}/></button></div><div className="donut-wrap"><div className="donut" style={{background:`conic-gradient(#873047 0 ${todayOrders ? dineInOrders/todayOrders*100 : 0}%,#dba978 ${todayOrders ? dineInOrders/todayOrders*100 : 0}% 100%)`}}><div><strong>{todayOrders}</strong><span>Today</span></div></div></div><div className="channel-legend"><div><i className="legend-dot qr"/><span>QR dine-in</span><strong>{dineInOrders} <small>{todayOrders ? Math.round(dineInOrders/todayOrders*100) : 0}%</small></strong></div><div><i className="legend-dot takeaway"/><span>Takeaway</span><strong>{takeawayOrders} <small>{todayOrders ? Math.round(takeawayOrders/todayOrders*100) : 0}%</small></strong></div><div><i className="legend-dot online"/><span>Other</span><strong>0 <small>0%</small></strong></div></div></section></div>
-      <section className="panel dashboard-stock-panel"><div className="panel-head"><div><h3><AlertTriangle size={16}/> Low stock watch <span className="stock-count-pill">{lowStockCount}</span></h3><p>Restaurant-wide inventory · active ingredients at or below reorder level</p></div><button className="view-all" onClick={()=>router.push("/inventory")}>Open inventory <ChevronRight size={15}/></button></div>
-        {dashboardLoading?<div className="empty-orders">Checking stock levels…</div>:lowStockItems.length===0?<div className="dashboard-stock-clear"><span>All active stock is above its reorder level.</span></div>:<div className="dashboard-stock-list">{lowStockItems.map(item=><div key={item.id}><span><strong>{item.name}</strong><small>Reorder at {Number(item.low_stock_at).toLocaleString("en-IN")} {item.unit}</small></span><b>{Number(item.stock).toLocaleString("en-IN")} {item.unit}</b></div>)}</div>}
-      </section>
-      <section className="panel orders-panel"><div className="panel-head"><div><h3>Today’s order activity <span className="live-pill"><i/> {dashboardRealtimeStatus==="live"?"LIVE":dashboardRealtimeStatus==="offline"?"OFFLINE":"SYNCING"}</span></h3><p>Stay on top of every guest order</p></div><button className="view-all" onClick={()=>router.push("/orders")}>View all orders <ChevronRight size={15}/></button></div>{dashboardError && <div className="dashboard-alert" role="status">{dashboardError}</div>}<div className="orders-table"><div className="order-row order-header"><span>ORDER</span><span>TABLE / TYPE</span><span>ITEMS</span><span>AMOUNT</span><span>STATUS</span><span>TIME</span><span/></div>{liveOrders.map((o)=> <div className="order-row" key={o.id}><strong className="order-id">#{o.orderNo || o.id.slice(0,8)}</strong><span className="guest-name">{o.table}<small>{o.paymentStatus || "Payment status pending"}</small></span><span className="order-items">{o.items}</span><strong className="order-amount">{currency(o.amount)}</strong><span><i className={`status-pill ${statusTone(o.status)}`}>{o.status}</i></span><span className="order-time"><Clock3 size={13}/>{timeAgo(o.createdAt)}</span><button className="row-more" aria-label={`Order ${o.orderNo}`}><MoreHorizontal size={17}/></button></div>)}{!dashboardLoading && liveOrders.length===0 && <div className="empty-orders">No orders have been recorded today yet.</div>}{dashboardLoading && <div className="empty-orders">Loading live order activity…</div>}</div></section>
-      <footer className="footer"><span>© 2026 TapMenu Technologies</span><span><LifeBuoy size={13}/> Help centre <span className="footer-dot">·</span> <CircleHelp size={13}/> Documentation</span><span>Made for better hospitality <span className="footer-heart">✦</span></span></footer>
+    <section className="tm-hero">
+      <div className="tm-hero-glow tm-glow-one"/><div className="tm-hero-glow tm-glow-two"/>
+      <div className="tm-hero-grid">
+        <motion.div className="tm-hero-copy" initial="hidden" animate="show" variants={stagger}>
+          <motion.div variants={rise} className="tm-kicker"><span className="tm-kicker-pulse"/> THE RESTAURANT OPERATING SYSTEM <span className="tm-kicker-line"/></motion.div>
+          <motion.h1 variants={rise}>A better way to<br/><em>run your restaurant.</em></motion.h1>
+          <motion.p variants={rise} className="tm-hero-sub">From the first QR scan to the final kitchen ticket. Bring orders, tables, menus, staff and business insights together in one beautifully connected workspace.</motion.p>
+          <motion.div variants={rise} className="tm-hero-buttons"><Link href="/signup" className="tm-primary-btn">Start your free 3-day trial <ArrowRight size={17}/></Link><Link href="/demo" className="tm-play-btn"><span className="tm-play-icon">▶</span> Explore live demo</Link></motion.div>
+          <motion.div variants={rise} className="tm-trust-row"><span><Check size={14}/> No card required to explore</span><span><ShieldCheck size={14}/> Secure restaurant workspaces</span></motion.div>
+        </motion.div>
+        <motion.div className="tm-hero-visual" initial={reduceMotion?"show":"hidden"} animate="show" variants={rise}>
+          <div className="tm-orbit tm-orbit-a"/><div className="tm-orbit tm-orbit-b"/>
+          <motion.div className="tm-float-tag tm-tag-orders" animate={reduceMotion?{}:{y:[0,-9,0],rotate:[0,-2,0]}} transition={{duration:5,repeat:Infinity,ease:"easeInOut"}}><span className="tm-tag-icon rose"><QrCode size={17}/></span><span><b>QR ordering</b><small>Scan · Browse · Order</small></span><i>↗</i></motion.div>
+          <motion.div className="tm-float-tag tm-tag-kitchen" animate={reduceMotion?{}:{y:[0,8,0]}} transition={{duration:4.4,repeat:Infinity,ease:"easeInOut"}}><span className="tm-tag-icon gold"><ChefHat size={18}/></span><span><b>Kitchen live</b><small>Tickets in sync</small></span><span className="tm-live-dot"/></motion.div>
+          <div className="tm-dashboard-card">
+            <div className="tm-dash-top"><div><span className="tm-mini-brand">tapmenu<span>.</span></span><small>RESTAURANT OVERVIEW</small></div><span className="tm-live-badge"><i/> LIVE WORKSPACE</span></div>
+            <div className="tm-dash-greeting"><div><small>GOOD EVENING 👋</small><h3>Your restaurant,<br/>in perfect rhythm.</h3></div><div className="tm-dash-avatar">R</div></div>
+            <div className="tm-metric-grid"><div className="tm-metric"><span>Today's orders</span><b>128</b><small className="up">↗ 18.4%</small><div className="tm-spark"><i/><i/><i/><i/><i/><i/><i/></div></div><div className="tm-metric"><span>Revenue today</span><b>₹24,850</b><small className="up">↗ 12.8%</small><div className="tm-spark second"><i/><i/><i/><i/><i/><i/><i/></div></div></div>
+            <div className="tm-dash-bottom"><div className="tm-order-head"><b>Live order flow</b><small>VIEW ALL →</small></div>{[{n:"#1048",name:"Paneer tikka · Table 04",status:"Preparing",tone:"amber"},{n:"#1047",name:"Masala dosa · Table 02",status:"Ready",tone:"green"},{n:"#1046",name:"Veg thali · Takeaway",status:"New",tone:"rose"}].map(o=><div className="tm-order-line" key={o.n}><b>{o.n}</b><span>{o.name}</span><i className={o.tone}>{o.status}</i></div>)}</div>
+          </div>
+          <motion.div className="tm-float-mini" animate={reduceMotion?{}:{y:[0,-7,0],rotate:[0,3,0]}} transition={{duration:5.5,repeat:Infinity}}><span>✦</span><b>Everything<br/>connected</b></motion.div>
+        </motion.div>
       </div>
+      <div className="tm-hero-foot"><span>BUILT FOR THE WAY RESTAURANTS WORK</span><div><span>QR MENU</span><i/> <span>LIVE ORDERS</span><i/> <span>KITCHEN</span><i/> <span>INSIGHTS</span></div></div>
     </section>
+
+    <section className="tm-platform" id="platform">
+      <div className="tm-section-heading"><span className="tm-eyebrow">ONE PLATFORM. EVERY SERVICE.</span><h2>Less juggling.<br/><em>More hospitality.</em></h2><p>TapMenu connects the moving parts of your restaurant, so your team can focus on the guest—not the paperwork.</p></div>
+      <motion.div className="tm-feature-grid" variants={stagger} initial="hidden" whileInView="show" viewport={{once:true,amount:.18}}>
+        {[{icon:QrCode,title:"QR menus & ordering",desc:"Branded digital menus, table-linked QR codes and a smoother guest ordering journey.",tone:"pink",n:"01"},{icon:Clock3,title:"Live order management",desc:"Track every order from placement to serving with one clear operational view.",tone:"gold",n:"02"},{icon:ChefHat,title:"Kitchen display system",desc:"Keep the kitchen and service team aligned with real-time ticket updates.",tone:"green",n:"03"},{icon:LayoutDashboard,title:"Restaurant workspace",desc:"Manage menus, tables, team, customers and day-to-day operations in one place.",tone:"wine",n:"04"},{icon:BarChart3,title:"Business insights",desc:"Understand order trends, sales activity and the health of your operations.",tone:"blue",n:"05"},{icon:ShieldCheck,title:"Multi-tenant by design",desc:"Separate restaurant workspaces with role-aware access and platform oversight.",tone:"dark",n:"06"}].map(f=><motion.article variants={rise} className="tm-feature-card" key={f.n}><div className="tm-feature-top"><span className={"tm-feature-icon "+f.tone}><f.icon size={21}/></span><small>{f.n}</small></div><h3>{f.title}</h3><p>{f.desc}</p><span className="tm-feature-arrow"><ArrowUpRight size={17}/></span></motion.article>)}
+      </motion.div>
+    </section>
+
+    <section className="tm-showcase" id="how"><div className="tm-showcase-inner"><div className="tm-showcase-copy"><span className="tm-eyebrow">A FLOW THAT JUST MAKES SENSE</span><h2>From scan to serve,<br/><em>beautifully connected.</em></h2><p>Guests scan a table QR code, explore your menu and place an order. Your team sees it instantly. The kitchen gets the ticket. You stay in control.</p><div className="tm-flow-list"><div><span>01</span><b>Guest scans the QR</b><small>Opens your restaurant's digital menu</small></div><div><span>02</span><b>Order reaches your team</b><small>Live order updates across the workspace</small></div><div><span>03</span><b>Kitchen prepares & serves</b><small>Clear tickets and status visibility</small></div></div><Link href="/demo" className="tm-text-link">See how the demo works <ArrowRight size={16}/></Link></div>
+      <div className="tm-phone-stage"><div className="tm-phone-glow"/><div className="tm-phone"><div className="tm-phone-notch"/><div className="tm-phone-screen"><div className="tm-phone-cover"><span>THE GARDEN TABLE</span><b>Good food.<br/>Good moments.</b><small>FRESH · LOCAL · DELICIOUS</small></div><div className="tm-phone-body"><div className="tm-phone-welcome"><b>Explore our menu</b><small>Made fresh, just for you</small></div><div className="tm-food-card"><div className="tm-food-art art-one">🥗</div><span><b>Garden harvest bowl</b><small>Fresh greens · Avocado</small><strong>₹249</strong></span><button>+</button></div><div className="tm-food-card"><div className="tm-food-art art-two">🍝</div><span><b>Creamy pesto pasta</b><small>Herbs · Parmesan</small><strong>₹329</strong></span><button>+</button></div><div className="tm-phone-cart"><span>2 items · ₹578</span><b>View cart <ArrowRight size={13}/></b></div></div></div></div><div className="tm-scan-chip"><QrCode size={18}/><span><b>One scan.</b><small>Entire menu.</small></span></div><div className="tm-sync-chip"><Wifi size={16}/><span>Orders synced live</span><i/></div></div>
+    </div></section>
+
+    <section className="tm-demo-band"><div><span className="tm-eyebrow">TAKE A LOOK AROUND</span><h2>See TapMenu<br/><em>in action.</em></h2><p>Explore a sample restaurant menu and experience the guest journey before creating your own workspace.</p><Link href="/demo" className="tm-light-btn">Open interactive demo <ArrowUpRight size={16}/></Link></div><div className="tm-demo-art"><div className="tm-demo-ring"/><div className="tm-demo-screen"><div className="tm-demo-screen-top"><span>THE GARDEN TABLE</span><i>•••</i></div><div className="tm-demo-food">🥑</div><h3>Fresh picks<br/>for you.</h3><div className="tm-demo-pills"><span>Popular</span><span>Starters</span><span>Mains</span></div><div className="tm-demo-dish"><span>🍲</span><div><b>Chef's special bowl</b><small>Fresh & wholesome</small></div><strong>₹249</strong></div></div><div className="tm-demo-sticker"><Sparkles size={17}/> Guest-first experience</div></div></section>
+
+    <section className="tm-plans" id="plans"><div className="tm-section-heading centered"><span className="tm-eyebrow">START SIMPLE. GROW WITH CONFIDENCE.</span><h2>Try the experience.<br/><em>Then make it yours.</em></h2><p>Start with a 3-day trial. Explore the workspace and choose a plan when you're ready.</p></div><div className="tm-trial-card"><div className="tm-trial-left"><span className="tm-trial-pill"><Zap size={13}/> YOUR FIRST 3 DAYS</span><h3>Everything starts<br/>with a <em>free trial.</em></h3><p>Set up your restaurant, explore the tools and see how TapMenu fits your service flow.</p><div className="tm-trial-checks"><span><Check/> 3-day trial for new accounts</span><span><Check/> No automatic paid activation</span><span><Check/> Human-reviewed plan activation</span></div></div><div className="tm-trial-right"><span className="tm-trial-number">03<small>DAYS</small></span><span className="tm-trial-caption">TO EXPLORE TAPMENU</span><Link href="/signup" className="tm-primary-btn">Start free trial <ArrowRight size={16}/></Link><Link href="/pricing" className="tm-plan-link">Compare available plans <ChevronRight size={15}/></Link></div></div></section>
+
+    <section className="tm-owner-cta"><div className="tm-owner-icon"><WalletCards size={24}/></div><div><span className="tm-eyebrow">FOR RESTAURANT OWNERS</span><h2>Your restaurant.<br/><em>Your own workspace.</em></h2><p>Create your restaurant, invite your team and manage daily operations from one secure portal.</p></div><div className="tm-owner-actions"><Link href="/signup" className="tm-primary-btn">Create restaurant workspace <ArrowRight size={16}/></Link><Link href="/login" className="tm-outline-btn">Open owner portal</Link></div></section>
+
+    <section className="tm-support" id="support"><div><span className="tm-eyebrow">REAL PEOPLE. HERE TO HELP.</span><h2>Need a hand?<br/><em>Talk to our team.</em></h2><p>Questions about setup, plans or getting started? Reach TapMenu support on WhatsApp.</p></div><div className="tm-support-list">{support.map(s=><a key={s.label} href={s.href} target="_blank" rel="noreferrer" className="tm-support-link"><span className="tm-wa-mark">✆</span><span><small>WHATSAPP SUPPORT</small><b>{s.label}</b></span><ArrowUpRight size={18}/></a>)}</div></section>
+    <footer className="tm-footer"><Link href="/" className="tm-logo"><span className="tm-logo-mark"><Utensils size={17}/></span><span>tapmenu<span className="tm-dot">.</span></span></Link><span>© 2026 TapMenu. Built for better hospitality.</span><div><Link href="/demo">Demo</Link><Link href="/pricing">Plans</Link><Link href="/login">Owner login</Link><Link href="/platform">Platform admin</Link></div></footer>
   </main>;
 }
