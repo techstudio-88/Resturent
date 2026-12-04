@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, CheckCircle2, Clock3, Download, Filter, LoaderCircle, RefreshCw, Search, Utensils, Wallet, XCircle } from "lucide-react";
+import { ArrowLeft, CheckCircle2, Clock3, Download, Filter, LoaderCircle, Printer, RefreshCw, Search, Utensils, Wallet, XCircle } from "lucide-react";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 
 type Membership = { restaurant_id: string; name: string; role: string };
@@ -152,6 +152,40 @@ export default function OrdersPage() {
     await loadOrders();
   }
 
+  function printOrder(order: OrderRow) {
+    const lines = items.filter(item => item.order_id === order.id);
+    const escapeHtml = (value: string) => value.replace(/[&<>"']/g, char => ({
+      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+    })[char] ?? char);
+    const itemRows = lines.map(item =>
+      `<tr><td>${escapeHtml(item.name_snapshot)}</td><td>${item.quantity}</td></tr>`
+    ).join("");
+    const popup = window.open("", "_blank", "width=420,height=720");
+    if (!popup) { setError("Allow pop-ups to print an order ticket."); return; }
+    popup.document.write(`<!doctype html><html><head><title>TapMenu Order #${order.order_no}</title>
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      <style>
+        *{box-sizing:border-box}body{font:14px/1.45 Arial,sans-serif;color:#171717;padding:22px;max-width:380px;margin:auto}
+        h1{font-size:20px;margin:0 0 4px}.muted{color:#555;font-size:12px}
+        .rule{border-top:1px dashed #777;margin:14px 0}
+        table{width:100%;border-collapse:collapse}td{padding:7px 0;border-bottom:1px dotted #bbb}
+        td:last-child{text-align:right;font-weight:700}.total{display:flex;justify-content:space-between;font-size:18px;font-weight:700;margin-top:12px}
+        .note{white-space:pre-wrap;margin-top:12px}.center{text-align:center}
+        @media print{body{padding:0;width:100%;max-width:none}}
+      </style></head><body>
+      <div class="center"><h1>TapMenu</h1><div class="muted">RESTAURANT ORDER TICKET</div></div>
+      <div class="rule"></div><h1>Order #${order.order_no}</h1>
+      <div>${escapeHtml(order.table_code ? `Table ${order.table_code}` : "Takeaway")}</div>
+      <div class="muted">${escapeHtml(new Date(order.created_at).toLocaleString("en-IN"))}</div>
+      <div class="muted">Status: ${escapeHtml(order.status)} · Payment: ${escapeHtml(order.payment_status || "pending")}</div>
+      <div class="rule"></div><table><tbody>${itemRows || "<tr><td>Item details unavailable</td><td>—</td></tr>"}</tbody></table>
+      <div class="total"><span>Total</span><span>${escapeHtml(amount(order.total_paise))}</span></div>
+      ${order.notes ? `<div class="note"><b>Order note:</b> ${escapeHtml(order.notes)}</div>` : ""}
+      <div class="rule"></div><div class="center muted">Thank you · TapMenu</div>
+      <script>window.onload=()=>{window.print();};</script></body></html>`);
+    popup.document.close();
+  }
+
   function exportOrders() {
     const rows = visibleOrders.map(order => {
       const orderItems = items.filter(item => item.order_id === order.id)
@@ -207,7 +241,7 @@ export default function OrdersPage() {
               <div className="order-card-middle"><div className="order-table-label">{order.table_code ? `TABLE ${order.table_code}` : "TAKEAWAY"}</div><strong>{amount(order.total_paise)}</strong></div>
               <div className="order-card-items">{orderItems.length ? orderItems.map(item => `${item.quantity}× ${item.name_snapshot}`).join(" · ") : "Item details unavailable"}</div>
               {order.notes && <div className="order-card-note">Note: {order.notes}</div>}
-              <div className="order-card-bottom"><span>Payment · {order.payment_status || "pending"}</span>{["owner","manager","cashier"].includes(restaurant?.role ?? "") && order.payment_status !== "paid" && <button onClick={() => void markPaid(order)} disabled={paymentBusyId===order.id}>{paymentBusyId===order.id ? <LoaderCircle className="orders-spin" size={14}/> : <Wallet size={14}/>} {paymentBusyId===order.id ? "Saving…" : "Mark paid"}</button>}{transition && <button onClick={() => void changeStatus(order)} disabled={busyId===order.id}>{busyId===order.id ? <LoaderCircle className="orders-spin" size={14}/> : <CheckCircle2 size={14}/>} {transition.label}</button>}{["owner","manager"].includes(restaurant?.role ?? "") && !["completed","cancelled"].includes(order.status) && <button className="order-cancel-action" onClick={() => void cancelOrder(order)} disabled={busyId===order.id}>{busyId===order.id ? <LoaderCircle className="orders-spin" size={14}/> : <XCircle size={14}/>} Cancel</button>}{!transition && <span className="order-closed"><XCircle size={13}/> Closed</span>}</div>
+              <div className="order-card-bottom"><span>Payment · {order.payment_status || "pending"}</span><button onClick={() => printOrder(order)}><Printer size={14}/> Print</button>{["owner","manager","cashier"].includes(restaurant?.role ?? "") && order.payment_status !== "paid" && <button onClick={() => void markPaid(order)} disabled={paymentBusyId===order.id}>{paymentBusyId===order.id ? <LoaderCircle className="orders-spin" size={14}/> : <Wallet size={14}/>} {paymentBusyId===order.id ? "Saving…" : "Mark paid"}</button>}{transition && <button onClick={() => void changeStatus(order)} disabled={busyId===order.id}>{busyId===order.id ? <LoaderCircle className="orders-spin" size={14}/> : <CheckCircle2 size={14}/>} {transition.label}</button>}{["owner","manager"].includes(restaurant?.role ?? "") && !["completed","cancelled"].includes(order.status) && <button className="order-cancel-action" onClick={() => void cancelOrder(order)} disabled={busyId===order.id}>{busyId===order.id ? <LoaderCircle className="orders-spin" size={14}/> : <XCircle size={14}/>} Cancel</button>}{!transition && <span className="order-closed"><XCircle size={13}/> Closed</span>}</div>
             </article>;
           })}</div>
         }
