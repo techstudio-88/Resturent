@@ -313,3 +313,12 @@
 .floor-qr-modal>strong{display:block;font-size:9px;letter-spacing:1.5px;color:#6b3549}.floor-qr-modal>small{display:block;font-size:9px;color:#988990;margin-top:6px}
 .floor-qr-actions{display:flex;justify-content:center;gap:8px;margin-top:17px}.floor-qr-actions button{border:0;border-radius:9px;background:#351522;color:#fff;padding:10px 14px;font-size:10px;font-weight:800}.floor-qr-actions button+button{background:#f3ecef;color:#6b3549}
 @media print{body *{visibility:hidden!important}.floor-qr-backdrop,.floor-qr-backdrop *{visibility:visible!important}.floor-qr-backdrop{position:absolute;inset:0;background:#fff;display:grid;place-items:center;padding:0}.floor-qr-modal{box-shadow:none;border:1px solid #ddd;break-inside:avoid}.floor-qr-actions{display:none!important}}
+
+
+/* Workspace settings layout */
+.saas-settings-form{display:grid;gap:15px;margin-top:22px}.saas-settings-form .platform-panel{margin:0}
+.saas-settings-form .saas-form-row{margin:12px 0}.saas-settings-form .saas-form-row label{display:grid;gap:6px;font-size:9px;font-weight:800;color:#76656c}
+.saas-settings-form input:not([type=checkbox]),.saas-settings-form select{width:100%;height:39px;border:1px solid #e9dfe2;border-radius:8px;padding:0 10px;background:#fff;color:#33242b;font:500 11px 'DM Sans';outline:0}
+.saas-settings-form input[type=color]{padding:4px;max-width:100%;height:42px}.saas-settings-form input:focus,.saas-settings-form select:focus{border-color:#a62d49}.saas-settings-form input:disabled,.saas-settings-form select:disabled{background:#f8f5f6;color:#9b8e93}
+.saas-setting-toggles{display:grid;gap:0;margin:8px 0 16px}.saas-setting-toggles>label{display:flex;justify-content:space-between;align-items:center;gap:15px;padding:12px 2px;border-bottom:1px solid #f1eaec}.saas-setting-toggles>label>span{display:grid;gap:4px}.saas-setting-toggles strong{font-size:10px;color:#45353c}.saas-setting-toggles small{font-size:9px;color:#9a8c92}.saas-setting-toggles input{accent-color:#8a2943;width:16px;height:16px}.saas-settings-save{display:flex;align-items:center;justify-content:space-between;gap:15px;padding-bottom:20px}
+@media(max-width:600px){.saas-settings-save{align-items:stretch;flex-direction:column}.saas-settings-save .saas-button{width:100%}}
