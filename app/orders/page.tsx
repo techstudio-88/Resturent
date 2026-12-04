@@ -98,11 +98,13 @@ export default function OrdersPage() {
     };
   }, [restaurant?.restaurant_id, loadOrders]);
 
-  const visibleOrders = useMemo(() => orders.filter(order =>
-    (filter === "all" || order.status === filter) &&
-    (paymentFilter === "all" || (paymentFilter === "paid" ? order.payment_status === "paid" : order.payment_status !== "paid")) &&
-    (` ${order.order_no} ${order.table_code ?? ""} ${order.status} ${order.payment_status} `.toLowerCase().includes(search.toLowerCase()))
-  ), [orders, filter, paymentFilter, search]);
+  const visibleOrders = useMemo(() => orders.filter(order => {
+    const term = search.trim().toLowerCase();
+    const matchesText = !term || ` ${order.order_no} ${order.table_code ?? ""} ${order.status} ${order.payment_status} ${order.payment_method ?? ""} ${order.notes ?? ""} `.toLowerCase().includes(term) ||
+      items.some(item => item.order_id === order.id && ` ${item.name_snapshot} ${item.variant_name_snapshot ?? ""} ${item.instructions ?? ""} `.toLowerCase().includes(term));
+    return (filter === "all" || order.status === filter) &&
+      (paymentFilter === "all" || (paymentFilter === "paid" ? order.payment_status === "paid" : order.payment_status !== "paid")) && matchesText;
+  }), [orders, items, filter, paymentFilter, search]);
 
   async function changeStatus(order: OrderRow) {
     const transition = nextStatus[order.status];
@@ -189,18 +191,19 @@ export default function OrdersPage() {
   function exportOrders() {
     const rows = visibleOrders.map(order => {
       const orderItems = items.filter(item => item.order_id === order.id)
-        .map(item => `${item.quantity} x ${item.name_snapshot}`).join("; ");
+        .map(item => `${item.quantity} x ${item.name_snapshot}${item.variant_name_snapshot ? ` (${item.variant_name_snapshot})` : ""}${item.instructions ? ` [Note: ${item.instructions}]` : ""}`).join("; ");
       return [order.order_no, order.table_code ?? "Takeaway", order.status, order.payment_status || "pending",
-        (order.total_paise / 100).toFixed(2), new Date(order.created_at).toISOString(), orderItems, order.notes ?? ""];
+        order.payment_method || "not recorded", (order.total_paise / 100).toFixed(2),
+        new Date(order.created_at).toISOString(), orderItems, order.notes ?? ""];
     });
     const safe = (value: string | number) => {
-      const raw = String(value).replace(/[\\r\\n]+/g, " ");
-      const protectedValue = /^[=+@\\-]/.test(raw) ? `'${raw}` : raw;
+      const raw = String(value).replace(/[\r\n]+/g, " ");
+      const protectedValue = /^[=+@\-]/.test(raw) ? `'${raw}` : raw;
       return `"${protectedValue.replace(/"/g, '""')}"`;
     };
     const csv = [["Order #","Table","Order status","Payment status","Payment method","Total INR","Created at","Items","Notes"], ...rows]
-      .map(row => row.map(safe).join(",")).join("\\r\\n");
-    const url = URL.createObjectURL(new Blob(["\\uFEFF", csv], { type: "text/csv;charset=utf-8" }));
+      .map(row => row.map(safe).join(",")).join("\r\n");
+    const url = URL.createObjectURL(new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" }));
     const link = document.createElement("a");
     link.href = url;
     link.download = `tapmenu-orders-${new Date().toISOString().slice(0,10)}.csv`;
@@ -226,7 +229,7 @@ export default function OrdersPage() {
         <div><span>READY</span><strong>{loading ? "—" : counts.ready}</strong></div>
       </div>
       <section className="orders-board">
-        <div className="orders-board-head"><div><h2>Order queue</h2><p>Latest 100 orders · {realtimeStatus === "live" ? "Live updates connected" : realtimeStatus === "offline" ? "Live updates unavailable · use refresh" : "Connecting live updates…"}</p></div><div className="orders-search"><Search size={15}/><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Search order, table or status"/></div></div>
+        <div className="orders-board-head"><div><h2>Order queue</h2><p>Latest 100 orders · {realtimeStatus === "live" ? "Live updates connected" : realtimeStatus === "offline" ? "Live updates unavailable · use refresh" : "Connecting live updates…"}</p></div><div className="orders-search"><Search size={15}/><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Search order, dish, note or payment"/></div></div>
         <div className="orders-filters"><Filter size={14}/>{[["all","All orders"],["placed","New"],["accepted","Accepted"],["preparing","Preparing"],["ready","Ready"],["served","Served"],["completed","Completed"],["cancelled","Cancelled"]].map(([value,label]) => <button key={value} className={filter===value?"active":""} onClick={() => setFilter(value)}>{label}</button>)}</div>
         <div className="orders-payment-filters"><span>PAYMENT</span>{[["all","All payments"],["unpaid","Pending / unpaid"],["paid","Paid"]].map(([value,label]) => <button key={value} className={paymentFilter===value?"active":""} onClick={() => setPaymentFilter(value)}>{label}</button>)}</div>
         {message && <div className="orders-message">{message}</div>}
