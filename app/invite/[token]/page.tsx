@@ -1,0 +1,10 @@
+"use client";
+import { useEffect,useState } from "react";
+import { useParams,useRouter } from "next/navigation";
+import { CheckCircle2,LoaderCircle,Mail } from "lucide-react";
+import { getSupabaseBrowserClient } from "@/lib/supabase/client";
+export default function AcceptInvitationPage(){
+ const {token}=useParams<{token:string}>();const router=useRouter();const [message,setMessage]=useState("Checking your invitation…");const [error,setError]=useState("");
+ useEffect(()=>{let cancelled=false;async function accept(){const s=getSupabaseBrowserClient();if(!s){setError("TapMenu authentication is unavailable.");return;}const {data:{user},error:authError}=await s.auth.getUser();if(authError||!user){router.replace("/login?next="+encodeURIComponent("/invite/"+token));return;}const {data,error:inviteError}=await s.rpc("accept_restaurant_invitation",{p_token:token});if(cancelled)return;if(inviteError){setError(inviteError.message);return;}const result=data as {ok?:boolean}|null;if(!result?.ok){setError("Invitation could not be accepted.");return;}setMessage("Invitation accepted. Your workspace is ready.");window.setTimeout(()=>router.replace("/workspace"),900);}void accept();return()=>{cancelled=true;};},[token,router]);
+ return <main className="auth-shell"><section className="auth-panel" style={{margin:"auto",maxWidth:560}}><div className="auth-form-wrap" style={{textAlign:"center"}}><span className="auth-brand-mark" style={{margin:"0 auto 20px"}}><Mail size={20}/></span><h2>Join your TapMenu team</h2>{error?<div className="auth-error" role="alert">{error}</div>:<div className="saas-alert success" role="status"><CheckCircle2 size={18}/>{message}</div>}<p className="auth-subtitle">Sign in with the exact email address that received this invitation. Invitation links expire after seven days.</p>{!error&&<LoaderCircle className="animate-spin" style={{margin:"20px auto"}}/>}<button className="auth-submit" type="button" onClick={()=>router.replace("/login?next="+encodeURIComponent("/invite/"+token))}>Sign in / continue</button></div></section></main>;
+}
