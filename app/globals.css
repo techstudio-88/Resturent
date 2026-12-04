@@ -345,3 +345,7 @@
 
 /* Customer insights */
 .customer-privacy-note{font-size:9px;color:#97868d}.customer-table{min-width:680px}.customer-table td small{display:block;color:#9a8a91;font-size:9px;margin-top:4px}.customer-table td strong{font-size:10px}
+
+
+/* Order payment filters */
+.orders-payment-filters{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:0 0 14px;margin-top:-4px}.orders-payment-filters>span{font-size:8px;font-weight:900;letter-spacing:1px;color:#9b8991;margin-right:3px}.orders-payment-filters button{border:1px solid #eee5e8;border-radius:7px;background:#fff;color:#887780;padding:7px 10px;font-size:9px;font-weight:800}.orders-payment-filters button.active{background:#f3e9ed;border-color:#d9c0ca;color:#71364d}
