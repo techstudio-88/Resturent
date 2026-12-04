@@ -31,7 +31,8 @@ export default function OrdersPage() {
   const [items, setItems] = useState<OrderItemRow[]>([]);
   const [filter, setFilter] = useState("all");
   const [paymentFilter, setPaymentFilter] = useState("all");
-  const [ageFilter, setAgeFilter] = useState<"all" | "24h" | "7d">("all");
+  const [ageFilter, setAgeFilter] = useState<"all" | "24h" | "7d" | "overdue">("all");
+  const [clockNow,setClockNow]=useState(Date.now());
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -88,6 +89,8 @@ export default function OrdersPage() {
     return () => subscription.unsubscribe();
   }, [loadOrders, router]);
 
+  useEffect(()=>{const timer=window.setInterval(()=>setClockNow(Date.now()),30000);return()=>window.clearInterval(timer);},[]);
+
   useEffect(() => {
     const supabase = getSupabaseBrowserClient();
     const restaurantId = restaurant?.restaurant_id;
@@ -113,14 +116,15 @@ export default function OrdersPage() {
   const visibleOrders = useMemo(() => orders.filter(order => {
     const term = search.trim().toLowerCase();
     const createdAt = Date.parse(order.created_at);
-    const cutoff = ageFilter === "24h" ? Date.now() - 24 * 60 * 60 * 1000 : ageFilter === "7d" ? Date.now() - 7 * 24 * 60 * 60 * 1000 : 0;
-    const matchesAge = ageFilter === "all" || (Number.isFinite(createdAt) && createdAt >= cutoff);
+    const cutoff = ageFilter === "24h" ? clockNow - 24 * 60 * 60 * 1000 : ageFilter === "7d" ? clockNow - 7 * 24 * 60 * 60 * 1000 : 0;
+    const isActive = !["completed","cancelled","rejected"].includes(order.status);
+    const matchesAge = ageFilter === "all" || (ageFilter === "overdue" ? isActive && Number.isFinite(createdAt) && createdAt <= clockNow - 20 * 60 * 1000 : Number.isFinite(createdAt) && createdAt >= cutoff);
     const matchesText = !term || ` ${order.order_no} ${order.table_code ?? ""} ${order.status} ${order.payment_status} ${order.payment_method ?? ""} ${order.notes ?? ""} `.toLowerCase().includes(term) ||
       items.some(item => item.order_id === order.id && ` ${item.name_snapshot} ${item.variant_name_snapshot ?? ""} ${item.instructions ?? ""} `.toLowerCase().includes(term));
     return (filter === "all" || order.status === filter) &&
       (paymentFilter === "all" || (paymentFilter === "paid" ? order.payment_status === "paid" : order.payment_status !== "paid")) &&
       (branchFilter === "all" || (branchFilter === "unassigned" ? !order.branch_id : order.branch_id === branchFilter)) && matchesAge && matchesText;
-  }), [orders, items, filter, paymentFilter, ageFilter, search, branchFilter]);
+  }), [orders, items, filter, paymentFilter, ageFilter, search, branchFilter, clockNow]);
 
 
   async function loadMoreOrders() {
@@ -269,6 +273,9 @@ export default function OrdersPage() {
     preparing: branchOrders.filter(order => order.status === "preparing").length,
     ready: branchOrders.filter(order => order.status === "ready").length,
   };
+  const pendingPaymentOrders=branchOrders.filter(order=>order.payment_status!=="paid"&&!["cancelled","rejected"].includes(order.status));
+  const pendingPaymentValue=pendingPaymentOrders.reduce((sum,order)=>sum+order.total_paise,0);
+  const overdueCount=branchOrders.filter(order=>!["completed","cancelled","rejected"].includes(order.status)&&Date.parse(order.created_at)<=clockNow-20*60*1000).length;
   const selectedBranchName = branchFilter === "all"
     ? "All branches"
     : branchFilter === "unassigned"
@@ -284,13 +291,15 @@ export default function OrdersPage() {
         <div><span>ACTIVE</span><strong>{loading ? "—" : counts.active}</strong></div>
         <div><span>PREPARING</span><strong>{loading ? "—" : counts.preparing}</strong></div>
         <div><span>READY</span><strong>{loading ? "—" : counts.ready}</strong></div>
+         <div><span>PENDING PAYMENT</span><strong>{loading ? "—" : pendingPaymentOrders.length}</strong><small>{amount(pendingPaymentValue)} outstanding</small></div>
+         <div><span>WAITING 20M+</span><strong>{loading ? "—" : overdueCount}</strong><small>Active orders needing attention</small></div>
       </div>
       <section className="orders-board">
         <div className="orders-board-head"><div><h2>Order queue</h2><p>{selectedBranchName} · Latest 100 orders · {visibleOrders.length} shown · {realtimeStatus === "live" ? "Live updates connected" : realtimeStatus === "offline" ? "Live updates unavailable · use refresh" : "Connecting live updates…"}</p></div><div className="orders-search"><Search size={15}/><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Search order, dish, note or payment"/></div></div>
         <div className="orders-filters"><Filter size={14}/>{[["all","All orders"],["placed","New"],["accepted","Accepted"],["preparing","Preparing"],["ready","Ready"],["served","Served"],["completed","Completed"],["rejected","Rejected"],["cancelled","Cancelled"]].map(([value,label]) => <button key={value} className={filter===value?"active":""} onClick={() => setFilter(value)}>{label}</button>)}</div>
         <div className="orders-payment-filters"><span>PAYMENT</span>{[["all","All payments"],["unpaid","Pending / unpaid"],["paid","Paid"]].map(([value,label]) => <button key={value} className={paymentFilter===value?"active":""} onClick={() => setPaymentFilter(value)}>{label}</button>)}</div>
         <div className="orders-payment-filters"><span>BRANCH</span><button className={branchFilter==="all"?"active":""} aria-pressed={branchFilter==="all"} onClick={()=>setBranchFilter("all")}>All branches</button>{branches.map(branch=><button key={branch.id} className={branchFilter===branch.id?"active":""} aria-pressed={branchFilter===branch.id} onClick={()=>setBranchFilter(branch.id)}>{branch.name}</button>)}<button className={branchFilter==="unassigned"?"active":""} aria-pressed={branchFilter==="unassigned"} onClick={()=>setBranchFilter("unassigned")}>Unassigned</button></div>
-        <div className="orders-payment-filters"><span>TIME</span>{[["all","Any time"],["24h","Last 24 hours"],["7d","Last 7 days"]].map(([value,label]) => <button key={value} className={ageFilter===value?"active":""} aria-pressed={ageFilter===value} onClick={() => setAgeFilter(value as "all"|"24h"|"7d")}>{label}</button>)}</div>
+        <div className="orders-payment-filters"><span>TIME</span>{[["all","Any time"],["24h","Last 24 hours"],["7d","Last 7 days"],["overdue","Active · 20m+"]].map(([value,label]) => <button key={value} className={ageFilter===value?"active":""} aria-pressed={ageFilter===value} onClick={() => setAgeFilter(value as "all"|"24h"|"7d"|"overdue")}>{label}</button>)}</div>
         {message && <div className="orders-message">{message}</div>}
         {error && <div className="orders-error">{error}</div>}
         {loading ? <div className="orders-empty"><LoaderCircle className="orders-spin" size={22}/> Loading orders…</div> :
@@ -299,7 +308,7 @@ export default function OrdersPage() {
             const transition = nextStatus[order.status];
             const orderItems = items.filter(item => item.order_id === order.id);
             return <article className="order-card" key={order.id}>
-              <div className="order-card-top"><div><strong>#{order.order_no}</strong><span className={`order-status ${statusClass(order.status)}`}>{order.status.replaceAll("_"," ")}</span></div><time><Clock3 size={13}/>{new Date(order.created_at).toLocaleString("en-IN",{timeZone,day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"})}</time></div>
+              <div className="order-card-top"><div><strong>#{order.order_no}</strong><span className={`order-status ${statusClass(order.status)}`}>{order.status.replaceAll("_"," ")}</span>{!["completed","cancelled","rejected"].includes(order.status)&&Date.parse(order.created_at)<=clockNow-20*60*1000&&<span className="order-aging-alert">WAITING {Math.floor((clockNow-Date.parse(order.created_at))/60000)}M+</span>}</div><time><Clock3 size={13}/>{new Date(order.created_at).toLocaleString("en-IN",{timeZone,day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"})}</time></div>
               <div className="order-card-middle"><div><div className="order-table-label">{order.table_code ? `TABLE ${order.table_code}` : "TAKEAWAY"}</div><small className="order-branch-label">{order.branch_id ? (branches.find(branch => branch.id === order.branch_id)?.name ?? "Other branch") : "Unassigned branch"}</small></div><strong>{amount(order.total_paise)}</strong></div>
               <div className="order-card-items">{orderItems.length ? orderItems.map((item,index) => <span key={`${order.id}-${index}`}><b>{item.quantity}×</b> {item.name_snapshot}{item.variant_name_snapshot&&<small>{item.variant_name_snapshot}</small>}{item.instructions&&<small className="order-item-note">Note: {item.instructions}</small>}</span>) : "Item details unavailable"}</div>
               {order.notes && <div className="order-card-note">Note: {order.notes}</div>}
