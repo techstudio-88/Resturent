@@ -35,7 +35,9 @@ export default function LoginPage() {
     const { data: context, error: contextError } = await supabase.rpc("get_my_tapmenu_context");
     if (contextError) { setError(contextError.message); return; }
     const ctx = (context ?? {}) as { is_platform_admin?: boolean; memberships?: { status?: string }[] };
-    const destination = ctx.is_platform_admin ? "/platform" : ctx.memberships?.length ? (ctx.memberships[0].status === "suspended" ? "/billing?workspace=suspended" : "/workspace") : "/onboarding";
+    const requestedNext = new URLSearchParams(window.location.search).get("next");
+    const safeNext = requestedNext && requestedNext.startsWith("/") && !requestedNext.startsWith("//") ? requestedNext : null;
+    const destination = safeNext ?? (ctx.is_platform_admin ? "/platform" : ctx.memberships?.length ? (ctx.memberships[0].status === "suspended" ? "/billing?workspace=suspended" : "/workspace") : "/onboarding");
     router.replace(destination);
     router.refresh();
   }
