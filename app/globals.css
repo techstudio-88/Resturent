@@ -2174,3 +2174,10 @@ button,a,[role="button"]{-webkit-tap-highlight-color:transparent}
 @media(max-width:900px){.tm-feature-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.tm-three-scene{inset:0 -5%;opacity:.78}}
 @media(max-width:640px){.tm-feature-grid{grid-template-columns:1fr}.tm-feature-card{min-height:180px}.tm-three-scene{inset:0 -12%;opacity:.56}.tm-three-canvas{min-height:340px}.tm-landing .tm-nav-actions{gap:8px;margin-right:8px}.tm-landing .tm-nav-actions .tm-login{display:inline-flex;font-size:10px;color:#624c50}.tm-landing .tm-nav-actions .tm-nav-cta{padding:9px 10px;font-size:9px}.tm-menu-toggle{padding:4px}.pwa-install-modal{padding:26px 22px 21px}.pwa-install-modal h2{font-size:25px}.tm-push-setup{right:10px;bottom:max(10px,env(safe-area-inset-bottom));width:calc(100vw - 20px);padding:10px}.tm-push-setup-copy small{font-size:8px}}
 @media(prefers-reduced-motion:reduce){.tm-scroll-progress{display:none}.pwa-install-backdrop,.pwa-install-modal,.tm-push-setup{animation:none}.tm-spin{animation:none}.tm-three-scene{opacity:.35}}
+
+/* Super Admin subscription management dialog */
+.platform-modal-backdrop{position:fixed;inset:0;z-index:60;background:#160c11bb;backdrop-filter:blur(5px);display:grid;place-items:center;padding:14px;animation:platform-modal-in .18s ease both}
+.platform-subscription-modal{width:min(540px,100%);max-height:92dvh;overflow:auto;box-shadow:0 28px 90px #160c1155;animation:platform-modal-card-in .24s cubic-bezier(.16,1,.3,1) both}
+@keyframes platform-modal-in{from{opacity:0}to{opacity:1}}@keyframes platform-modal-card-in{from{opacity:0;transform:translateY(12px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}
+@media(max-width:600px){.platform-modal-backdrop{padding:8px;align-items:end}.platform-subscription-modal{max-height:94dvh;border-radius:18px 18px 10px 10px}}
+@media(prefers-reduced-motion:reduce){.platform-modal-backdrop,.platform-subscription-modal{animation:none!important}}
