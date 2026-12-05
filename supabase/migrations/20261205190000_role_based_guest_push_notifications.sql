@@ -1,4 +1,32 @@
--- Role-aware staff alerts plus private guest order push subscriptions.
+-- Role-aware staff alerts plus private guest order push subscriptions.\n
+create table if not exists public.notification_reads (
+ notification_id bigint not null references public.notifications(id) on delete cascade,
+ user_id uuid not null references auth.users(id) on delete cascade,
+ read_at timestamptz not null default now(),
+ primary key(notification_id,user_id)
+);
+alter table public.notification_reads enable row level security;
+revoke all on public.notification_reads from public,anon;
+grant select,insert,update on public.notification_reads to authenticated;
+drop policy if exists notification_reads_select_self on public.notification_reads;
+create policy notification_reads_select_self on public.notification_reads
+for select to authenticated using(user_id=(select auth.uid()));
+drop policy if exists notification_reads_insert_self on public.notification_reads;
+create policy notification_reads_insert_self on public.notification_reads
+for insert to authenticated with check(
+ user_id=(select auth.uid()) and exists(
+  select 1 from public.notifications n
+  where n.id=notification_reads.notification_id and tapmenu_private.is_restaurant_member(n.restaurant_id)
+ )
+);
+drop policy if exists notification_reads_update_self on public.notification_reads;
+create policy notification_reads_update_self on public.notification_reads
+for update to authenticated using(user_id=(select auth.uid()))
+with check(user_id=(select auth.uid()) and exists(
+ select 1 from public.notifications n
+ where n.id=notification_reads.notification_id and tapmenu_private.is_restaurant_member(n.restaurant_id)
+));
+
 create table if not exists public.guest_push_subscriptions (
  id uuid primary key default gen_random_uuid(),
  restaurant_id uuid not null references public.restaurants(id) on delete cascade,
