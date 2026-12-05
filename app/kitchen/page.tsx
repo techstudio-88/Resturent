@@ -1,8 +1,8 @@
 "use client";
 
-import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
+import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, ChefHat, Check, Clock3, Flame, LoaderCircle, Plus, Printer, RefreshCw, Search } from "lucide-react";
+import { ArrowLeft, AudioLines, Bell, ChefHat, Check, Clock3, Flame, LoaderCircle, Plus, Printer, RefreshCw, Search, Volume2, VolumeX } from "lucide-react";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import "./kitchen.css";
 
@@ -54,7 +54,91 @@ export default function KitchenDisplayPage() {
   const [error, setError] = useState("");
   const [realtimeStatus, setRealtimeStatus] = useState<"connecting" | "live" | "offline">("connecting");
   const [clockNow, setClockNow] = useState(() => Date.now());
+  const [soundEnabled, setSoundEnabled] = useState(false);
+  const [voiceEnabled, setVoiceEnabled] = useState(false);
+  const [notificationPermission, setNotificationPermission] = useState<NotificationPermission>("default");
+  const [newOrderAlert, setNewOrderAlert] = useState<KitchenOrder | null>(null);
+  const seenOrderIds = useRef<Set<string> | null>(null);
+  const audioContextRef = useRef<AudioContext | null>(null);
   const canManage = ["owner", "manager"].includes(restaurant?.role ?? "");
+
+  const playKitchenChime = useCallback(() => {
+    if (!soundEnabled) return;
+    try {
+      const AudioContextClass = window.AudioContext || (window as typeof window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      if (!AudioContextClass) return;
+      const context = audioContextRef.current ?? new AudioContextClass();
+      audioContextRef.current = context;
+      if (context.state === "suspended") void context.resume();
+      const now = context.currentTime;
+      [880, 1174, 880].forEach((frequency, index) => {
+        const oscillator = context.createOscillator();
+        const gain = context.createGain();
+        oscillator.type = "sine";
+        oscillator.frequency.value = frequency;
+        gain.gain.setValueAtTime(0.0001, now + index * 0.22);
+        gain.gain.exponentialRampToValueAtTime(0.16, now + index * 0.22 + 0.025);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + index * 0.22 + 0.18);
+        oscillator.connect(gain); gain.connect(context.destination);
+        oscillator.start(now + index * 0.22); oscillator.stop(now + index * 0.22 + 0.2);
+      });
+    } catch { /* Audio is optional when the device blocks playback. */ }
+  }, [soundEnabled]);
+
+  const announceKitchenOrder = useCallback((order: KitchenOrder, orderItems: KitchenItem[]) => {
+    if (!voiceEnabled || !("speechSynthesis" in window)) return;
+    const stationItems = orderItems.filter(item => {
+      const resolvedStation = item.station_id ?? kitchenStatuses.find(row => row.order_item_id === item.id)?.station_id;
+      return stationFilter === "all" || resolvedStation === stationFilter;
+    });
+    if (!stationItems.length) return;
+    const stationName = stationFilter === "all" ? "किचन" : stations.find(station => station.id === stationFilter)?.name ?? "किचन";
+    const dishLines = stationItems.map(item => {
+      const details = [item.variant_name_snapshot, item.instructions].filter(Boolean).join("। ");
+      return `${item.quantity} ${item.name_snapshot}${details ? `। कस्टमाइजेशन: ${details}` : ""}`;
+    }).join("। ");
+    const orderText = `नया ऑर्डर। ${stationName} स्टेशन के लिए। ऑर्डर नंबर ${order.order_no}। ${order.table_code ? `टेबल नंबर ${order.table_code}` : "टेक अवे ऑर्डर"}। ${dishLines}। ${order.notes ? `ऑर्डर नोट: ${order.notes}।` : ""}`;
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(`${orderText} अब यही ऑर्डर एक बार फिर सुनिए। ${orderText}`);
+    utterance.lang = "hi-IN";
+    utterance.rate = 0.88;
+    utterance.pitch = 1;
+    const voices = window.speechSynthesis.getVoices();
+    const hindiVoice = voices.find(voice => voice.lang.toLowerCase() === "hi-in") || voices.find(voice => voice.lang.toLowerCase().startsWith("hi"));
+    if (hindiVoice) utterance.voice = hindiVoice;
+    window.speechSynthesis.speak(utterance);
+  }, [voiceEnabled, stationFilter, stations, kitchenStatuses]);
+
+  useEffect(() => {
+    if (typeof window === "undefined" || !("Notification" in window)) return;
+    setNotificationPermission(Notification.permission);
+  }, []);
+
+  useEffect(() => {
+    if (loading || !restaurant) return;
+    if (!seenOrderIds.current) {
+      seenOrderIds.current = new Set(orders.map(order => order.id));
+      return;
+    }
+    const freshOrders = orders.filter(order => !seenOrderIds.current?.has(order.id));
+    freshOrders.forEach(order => {
+      const orderItems = items.filter(item => item.order_id === order.id);
+      if (!orderItems.length) return;
+      seenOrderIds.current?.add(order.id);
+      setNewOrderAlert(order);
+      playKitchenChime();
+      if ("Notification" in window && Notification.permission === "granted") {
+        try {
+          new Notification(`नया ऑर्डर #${order.order_no}`, {
+            body: orderItems.map(item => `${item.quantity}× ${item.name_snapshot}${item.instructions ? ` · ${item.instructions}` : ""}`).join("\\n"),
+            tag: `tapmenu-order-${order.id}`,
+          });
+        } catch { /* In-app alert remains available if system notifications are blocked. */ }
+      }
+      announceKitchenOrder(order, orderItems);
+      window.setTimeout(() => setNewOrderAlert(current => current?.id === order.id ? null : current), 9000);
+    });
+  }, [orders, items, loading, restaurant, playKitchenChime, announceKitchenOrder]);
 
   useEffect(() => {
     const timer = window.setInterval(() => setClockNow(Date.now()), 30000);
@@ -310,6 +394,15 @@ export default function KitchenDisplayPage() {
   return <main className="kds-page">
     <header className="kds-topbar"><button onClick={() => router.push(restaurant?.role === "kitchen" ? "/login" : "/workspace")}><ArrowLeft size={17}/> Exit kitchen</button><div className="kds-brand"><span><ChefHat size={17}/></span> tapmenu<span>.</span><b>KITCHEN</b></div><div className="kds-right"><span><i/> {realtimeStatus === "live" ? "LIVE QUEUE" : realtimeStatus === "offline" ? "RECONNECTING" : "CONNECTING"}</span><button onClick={() => void loadKitchen()} disabled={loading}><RefreshCw size={14}/></button></div></header>
     <div className="kds-content">
+      <section className="kds-alert-settings" aria-label="Kitchen alerts">
+        <div className="kds-alert-copy"><strong>Order alerts</strong><span>Sound, Hindi voice announcement and device notifications</span></div>
+        <div className="kds-alert-actions">
+          <button type="button" className={soundEnabled ? "enabled" : ""} onClick={() => { setSoundEnabled(value => !value); if (!soundEnabled) { const AudioContextClass = window.AudioContext || (window as typeof window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext; if (AudioContextClass) { const context = audioContextRef.current ?? new AudioContextClass(); audioContextRef.current = context; void context.resume(); const oscillator = context.createOscillator(); const gain = context.createGain(); oscillator.frequency.value = 880; gain.gain.value = 0.08; oscillator.connect(gain); gain.connect(context.destination); oscillator.start(); oscillator.stop(context.currentTime + 0.12); } } }}><Volume2 size={15}/>{soundEnabled ? "Sound on" : "Enable sound"}</button>
+          <button type="button" className={voiceEnabled ? "enabled" : ""} onClick={() => { setVoiceEnabled(value => !value); if (!voiceEnabled && "speechSynthesis" in window) { const test = new SpeechSynthesisUtterance("हिंदी ऑर्डर अनाउंसमेंट चालू है"); test.lang = "hi-IN"; window.speechSynthesis.speak(test); } }}><AudioLines size={15}/>{voiceEnabled ? "Hindi voice on" : "Enable Hindi voice"}</button>
+          <button type="button" className={notificationPermission === "granted" ? "enabled" : ""} onClick={async () => { if (!("Notification" in window)) { setError("This browser does not support device notifications."); return; } const permission = await Notification.requestPermission(); setNotificationPermission(permission); if (permission !== "granted") setNotice("Device notifications are blocked. You can still use in-app alerts and sound."); else setNotice("Device notifications enabled."); }}><Bell size={15}/>{notificationPermission === "granted" ? "Notifications on" : "Allow notifications"}</button>
+        </div>
+      </section>
+      {newOrderAlert && <div className="kds-new-order-toast" role="status"><span className="kds-toast-pulse"><Bell size={18}/></span><div><strong>नया ऑर्डर आया है · #{newOrderAlert.order_no}</strong><small>{newOrderAlert.table_code ? `टेबल ${newOrderAlert.table_code}` : "Takeaway"} · ऑर्डर स्टेशन पर भेज दिया गया</small></div><button type="button" onClick={() => setNewOrderAlert(null)} aria-label="Dismiss notification">×</button></div>}
       <div className="kds-heading"><div><div className="kds-eyebrow">DEDICATED KITCHEN WORKSPACE</div><h1>Kitchen <em>control.</em></h1><p>{restaurant?.name ?? "Restaurant workspace"} · Select your station, then move each dish through its service stage.</p></div>{canManage && <button className="kds-add" onClick={() => setShowStationForm(value => !value)}><Plus size={15}/> Add station</button>}</div>
       <div className="kds-stats"><div><span>OPEN TICKETS</span><strong>{loading?"—":branchScopedOrders.length}</strong></div><div><span>ITEMS IN QUEUE</span><strong>{loading?"—":branchScopedItems.length}</strong></div><div><span>IN PREPARATION</span><strong>{loading?"—":kitchenStatuses.filter(row=>row.status==="preparing"&&branchScopedIds.has(row.order_id)).length}</strong></div><div><span>READY ITEMS</span><strong>{loading?"—":kitchenStatuses.filter(row=>row.status==="ready"&&branchScopedIds.has(row.order_id)).length}</strong></div></div>
       {showStationForm && <form className="kds-station-form" onSubmit={addStation}><input value={newStation} onChange={event=>setNewStation(event.target.value)} placeholder="Station name, e.g. Hot kitchen" required maxLength={60}/><button disabled={busy==="station"}>{busy==="station"?"Saving…":"Create station"}</button></form>}
