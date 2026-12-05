@@ -14,3 +14,38 @@
 @media(max-width:900px){.waiter-sidebar{width:214px}.waiter-workspace{padding-left:238px}}
 @media(max-width:760px){.waiter-sidebar{display:none}.waiter-workspace{padding-left:14px}.waiter-mobile-nav{position:fixed;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom));z-index:58;padding:6px;background:rgba(49,17,29,.97);border:1px solid #ffffff24;border-radius:17px;box-shadow:0 14px 38px #19070e55;backdrop-filter:blur(20px)}.waiter-mobile-nav a{min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:7px 1px;border-radius:11px;color:#d4bdc5;text-decoration:none;font-size:8px;font-weight:800;white-space:nowrap}.waiter-mobile-nav a.active{background:linear-gradient(145deg,#7b354e,#58263a);color:#f3d49c}.waiter-workspace{padding-bottom:calc(105px + env(safe-area-inset-bottom))}}
 @media(prefers-reduced-motion:reduce){.waiter-side-link{transition:none!important}.waiter-side-link:hover{transform:none}}
+
+
+/* Waiter service finishing */
+.waiter-order-builder{max-width:1180px}
+.waiter-order-layout{display:grid;grid-template-columns:1fr 1.2fr;gap:16px;align-items:start}
+.waiter-order-layout .waiter-cart-panel{grid-column:1/-1}
+.waiter-table-picker{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:9px;margin-top:14px}
+.waiter-table-picker button{border:1px solid var(--border,#eadfe0);background:var(--surface,#fff);border-radius:13px;padding:13px;text-align:left;display:grid;gap:5px;color:inherit;cursor:pointer}
+.waiter-table-picker button.selected{border-color:#8e2947;background:#fff4f6;box-shadow:0 0 0 2px #8e29471a}
+.waiter-table-picker small,.waiter-menu-picker small,.waiter-cart-line small{color:var(--muted,#81747a);font-size:12px}
+.waiter-menu-search{display:flex;align-items:center;gap:8px;border:1px solid #eadfe0;border-radius:12px;padding:10px 12px;margin:14px 0}
+.waiter-menu-search input{border:0;outline:0;min-width:0;flex:1;background:transparent}
+.waiter-menu-picker{display:grid;gap:8px;max-height:440px;overflow:auto}
+.waiter-menu-picker article{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px;border:1px solid #f0e8e9;border-radius:12px}
+.waiter-menu-picker article>div{display:grid;gap:4px;min-width:0}
+.waiter-menu-picker article button,.waiter-qty button,.waiter-water-qty button{border:0;border-radius:10px;background:#f8edf0;color:#7c2340;padding:9px;display:grid;place-items:center;cursor:pointer}
+.waiter-menu-picker article b{font-size:13px}
+.waiter-cart-line{display:flex;align-items:center;gap:12px;justify-content:space-between;padding:12px 0;border-bottom:1px solid #f0e8e9}
+.waiter-cart-line>div:first-child{display:grid;gap:4px;flex:1}
+.waiter-qty,.waiter-water-qty{display:flex;align-items:center;gap:12px}
+.waiter-notes-label{display:grid;gap:7px;margin:16px 0;font-size:13px;font-weight:600}
+.waiter-notes-label textarea{width:100%;min-height:76px;border:1px solid #eadfe0;border-radius:12px;padding:11px;background:transparent;color:inherit}
+.waiter-cart-total{display:flex;justify-content:space-between;padding:14px 0;font-size:15px}
+.waiter-submit-order{width:100%;border:0;border-radius:13px;background:#7e2341;color:white;padding:14px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:9px;cursor:pointer}
+.waiter-submit-order:disabled{opacity:.55;cursor:not-allowed}
+.waiter-order-success{display:flex;align-items:center;gap:9px;background:#edf8f1;color:#236a43;border-radius:12px;padding:13px;margin:12px 0}
+.waiter-water-details{display:grid;gap:18px;margin-top:18px}
+.waiter-water-details label{display:grid;gap:8px;font-size:13px;font-weight:600}
+.waiter-water-details select{padding:12px;border:1px solid #eadfe0;border-radius:12px;background:transparent;color:inherit}
+.waiter-water-price{display:grid;gap:10px}.waiter-water-price>div{display:flex;gap:8px;flex-wrap:wrap}
+.waiter-water-price button{border:1px solid #eadfe0;border-radius:10px;padding:10px 13px;background:transparent;color:inherit}
+.waiter-water-price button.selected{background:#fff4f6;border-color:#8e2947;color:#7e2341}
+.waiter-water-qty{justify-content:flex-start}.waiter-water-qty>span{margin-right:auto}
+.waiter-water-hint{font-size:13px;color:#82757a;line-height:1.5}
+@media(max-width:760px){.waiter-order-layout{grid-template-columns:1fr}.waiter-order-layout .waiter-cart-panel{grid-column:auto}.waiter-menu-picker{max-height:320px}}
