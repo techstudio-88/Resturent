@@ -9,7 +9,7 @@ import { PortalMobileNav } from "@/components/portal-navigation";
 import "./waiter.css";
 
 type Member = { restaurant_id: string; role: string; name: string };
-type DiningTable = { id: string; code: string; label: string; active: boolean };
+type DiningTable = { id: string; code: string; label: string; active: boolean; seats: number };
 type MenuItem = { id: string; name: string; description: string; base_price_paise: number; category_id: string; available: boolean };
 type CartLine = { item: MenuItem; quantity: number };
 
@@ -41,7 +41,7 @@ export default function WaiterNewOrderPage() {
     }
     setMember(current);
     const [tableResult,menuResult] = await Promise.all([
-      supabase.from("tables").select("id,code,label,active").eq("restaurant_id",current.restaurant_id).eq("active",true).order("code"),
+      supabase.from("tables").select("id,code,label,active,seats").eq("restaurant_id",current.restaurant_id).eq("active",true).order("code"),
       supabase.from("menu_items").select("id,name,description,base_price_paise,category_id,available").eq("restaurant_id",current.restaurant_id).eq("available",true).order("sort").limit(300)
     ]);
     if (tableResult.error || menuResult.error) setError(tableResult.error?.message || menuResult.error?.message || "Unable to load table and menu.");
