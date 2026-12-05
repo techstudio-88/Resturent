@@ -6,9 +6,11 @@ const supabaseUrl=Deno.env.get("SUPABASE_URL")!,serviceKey=Deno.env.get("SUPABAS
 async function rest(path:string,init:RequestInit={}){const response=await fetch(`${supabaseUrl}/rest/v1/${path}`,{...init,headers:{apikey:serviceKey,Authorization:`Bearer ${serviceKey}`,"Content-Type":"application/json",...(init.headers||{})}});if(!response.ok)throw new Error(`Supabase REST ${response.status}: ${await response.text()}`);return response.status===204?null:response.json();}
 function targetRoles(type:string):string[]{
  if(type==="new_order")return ["owner","manager","waiter","kitchen","cashier"];
- if(type==="assist"||type==="service_request")return ["owner","manager","waiter"];
+ if(type==="assist"||type==="service_request"||type==="service_request_update")return ["owner","manager","waiter"];
  if(type.includes("payment"))return ["owner","manager","cashier"];
  if(type.includes("stock"))return ["owner","manager"];
+ if(type==="cash_variance")return ["owner","manager"];
+ if(type==="payment_attention")return ["owner","manager","cashier"];
  if(type==="order_ready")return ["owner","manager","waiter","kitchen"];
  if(type==="order_preparing"||type==="order_accepted")return ["owner","manager","kitchen","waiter"];
  if(type==="order_served")return ["owner","manager","waiter"];
@@ -17,7 +19,7 @@ function targetRoles(type:string):string[]{
  if(type.includes("delay"))return ["owner","manager","waiter","kitchen"];
  return ["owner","manager"];
 }
-function targetUrl(record:Record<string,unknown>):string{const type=String(record.type||""),id=typeof record.order_id==="string"?record.order_id:"";if(id&&(type==="new_order"||type.startsWith("order_")))return `/orders?orderId=${encodeURIComponent(id)}`;if(type==="assist"||type==="service_request")return "/service-requests";if(type.includes("payment"))return "/cashier";if(type.includes("stock"))return "/inventory";return "/workspace";}
+function targetUrl(record:Record<string,unknown>):string{const type=String(record.type||""),id=typeof record.order_id==="string"?record.order_id:"";if(id&&(type==="new_order"||type.startsWith("order_")))return `/orders?orderId=${encodeURIComponent(id)}`;if(type==="assist"||type==="service_request"||type==="service_request_update")return "/service-requests";if(type.includes("payment"))return "/cashier";if(type.includes("stock"))return "/inventory";return "/workspace";}
 async function send(table:"push_subscriptions"|"guest_push_subscriptions",subscriptions:Array<{id:string;endpoint:string;p256dh:string;auth:string}>,notification:Record<string,unknown>){let delivered=0;const expired:string[]=[];await Promise.all(subscriptions.map(async s=>{try{await webpush.sendNotification({endpoint:s.endpoint,keys:{p256dh:s.p256dh,auth:s.auth}},JSON.stringify(notification),{TTL:120,urgency:"high"});delivered++;}catch(e){const status=(e as {statusCode?:number}).statusCode;if(status===404||status===410)expired.push(s.id);else console.error("Push delivery failed",status||"unknown");}}));if(expired.length){const ids=expired.map(id=>`"${id}"`).join(",");await rest(`${table}?id=in.(${encodeURIComponent(ids)})`,{method:"DELETE"});}return {delivered,expired:expired.length};}
 Deno.serve(async request=>{
  if(request.method!=="POST")return json({error:"Method not allowed"},405);
