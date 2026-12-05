@@ -1759,3 +1759,54 @@ button,a,[role="button"]{-webkit-tap-highlight-color:transparent}
  .app-shell .pwa-install-copy span{font-size:9px}
  .app-shell .pwa-install-action{padding:9px 10px;font-size:9px}
 }
+
+
+/* Menu Studio: food labels, filters and live QR preview */
+.menu-filter-row{display:flex;align-items:center;gap:10px;padding:0 22px 14px;border-bottom:1px solid #f1edef;flex-wrap:wrap}
+.menu-filter-row label{display:flex;align-items:center;gap:8px;color:#8c7e84;font-size:9px;font-weight:700}
+.menu-filter-row select{height:32px;max-width:190px;border:1px solid #e9e1e4;border-radius:8px;background:#fff;color:#5c4d54;padding:0 10px;font:600 10px 'DM Sans',sans-serif;outline:none}
+.menu-filter-row select:focus,.menu-tag-fields select:focus,.menu-tag-fields input:focus{border-color:#a62d49;box-shadow:0 0 0 3px #a62d4910}
+.menu-clear-filters{border:0;background:transparent;color:#a62d49;font-size:9px;font-weight:800;padding:7px}
+.menu-item-tags{display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin-top:9px}
+.menu-item-tags>span{display:inline-flex;align-items:center;min-height:20px;border-radius:6px;padding:3px 7px;font-size:8px;font-weight:800;letter-spacing:.1px}
+.menu-food-tag.veg{background:#edf7f0;color:#28734d;border:1px solid #d7ecde}
+.menu-food-tag.nonveg{background:#fff0ef;color:#a63a3a;border:1px solid #f4d9d6}
+.menu-spice-tag{background:#fff5e9;color:#a36b2f;border:1px solid #f1e2ca}
+.menu-custom-tag{background:#f5eff7;color:#77518b;border:1px solid #e8dcef}
+.menu-tag-fields{margin-top:2px}
+.menu-tag-fields select{width:100%;height:42px;border:1px solid #e9e1e4;border-radius:8px;background:#fff;color:#30242a;padding:0 11px;font:500 11px 'DM Sans',sans-serif}
+.menu-qr-modal{width:min(900px,calc(100vw - 28px));max-height:min(88vh,900px);overflow:auto}
+.menu-qr-preview-layout{display:grid;grid-template-columns:220px minmax(0,1fr);gap:18px;margin-top:18px;align-items:start}
+.menu-qr-code{position:sticky;top:0;display:flex;flex-direction:column;align-items:center;gap:9px;background:#faf7f6;border:1px solid #eee5e7;border-radius:14px;padding:18px 12px;text-align:center}
+.menu-qr-code svg{width:156px;height:156px;max-width:100%;background:#fff;border-radius:8px;padding:8px}
+.menu-qr-code strong{font:800 12px Manrope;color:#382932}
+.menu-qr-code>span{font-size:9px;color:#8e8186}
+.menu-qr-code a{display:inline-flex;align-items:center;gap:5px;margin-top:3px;color:#9d2f4c;font-size:10px;font-weight:800;text-decoration:none}
+.menu-qr-live-menu{background:#fff;border:1px solid #eee6e7;border-radius:14px;padding:17px;min-width:0}
+.menu-qr-live-header{padding:3px 2px 14px;border-bottom:1px solid #f0e9eb}
+.menu-qr-live-header h3{font:800 21px Manrope;letter-spacing:-.6px;margin:7px 0 3px}
+.menu-qr-live-header p{font-size:10px;color:#95888d;margin:0}
+.menu-qr-live-category{padding-top:14px}
+.menu-qr-live-category>strong{font:800 12px Manrope;color:#5a3543}
+.menu-qr-live-item{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid #f4eff0}
+.menu-qr-live-item>div{display:flex;flex-direction:column;gap:5px;min-width:0}
+.menu-qr-live-item b{font-size:10px;color:#382932}
+.menu-qr-live-item span{font-size:8px;line-height:1.5;color:#8f8187;overflow-wrap:anywhere}
+.menu-qr-live-item>strong{font:800 11px Manrope;white-space:nowrap;color:#8d2d49}
+.guest-food-tags{display:flex;flex-wrap:wrap;gap:5px;margin:0 0 10px}
+.guest-food-tags>span{display:inline-flex;align-items:center;border-radius:6px;padding:4px 7px;background:#fff5e9;color:#95652f;border:1px solid #f0e1cb;font-size:8px;font-weight:800;text-transform:capitalize}
+.guest-food-tags>span.veg{background:#edf7f0;color:#28734d;border-color:#d7ecde}
+.guest-food-tags>span.nonveg{background:#fff0ef;color:#a63a3a;border-color:#f4d9d6}
+.guest-food-tags>span.custom{background:#f5eff7;color:#77518b;border-color:#e8dcef;text-transform:none}
+@media(max-width:760px){
+ .menu-filter-row{padding:0 14px 12px;gap:8px}
+ .menu-filter-row label{flex:1;min-width:130px;align-items:flex-start;flex-direction:column;gap:5px}
+ .menu-filter-row select{width:100%;max-width:none}
+ .menu-qr-preview-layout{grid-template-columns:1fr;gap:12px}
+ .menu-qr-code{position:static;display:grid;grid-template-columns:100px 1fr;justify-items:start;text-align:left;padding:12px;column-gap:12px}
+ .menu-qr-code svg{grid-row:span 3;width:100px;height:100px}
+ .menu-qr-code strong{align-self:end}
+ .menu-qr-code a{align-self:start}
+ .menu-qr-live-menu{padding:13px}
+}
+@media(prefers-reduced-motion:reduce){.menu-item-card,.menu-primary,.menu-secondary{transition:none!important;animation:none!important}}
