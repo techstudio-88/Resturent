@@ -32,6 +32,7 @@ export default function KitchenDisplayPage() {
   const [kitchenStatuses, setKitchenStatuses] = useState<KitchenStatus[]>([]);
   const [stationFilter, setStationFilter] = useState("all");
   const [assignedStationIds, setAssignedStationIds] = useState<string[]>([]);
+  const [stationAssignmentsConfigured, setStationAssignmentsConfigured] = useState(false);
   const [stationStaff, setStationStaff] = useState<KitchenStaff[]>([]);
   const [showPreviousOrders, setShowPreviousOrders] = useState(false);
   const [previousOrders, setPreviousOrders] = useState<KitchenHistory[]>([]);
@@ -80,14 +81,15 @@ export default function KitchenDisplayPage() {
     const orderRows = (orderResult.data ?? []) as KitchenOrder[];
     setStations(stationRows); setOrders(orderRows);
     if (current.role === "kitchen") {
-      const { data: assignmentRows, error: assignmentError } = await supabase
-        .from("kitchen_station_staff").select("station_id")
-        .eq("restaurant_id", current.restaurant_id).eq("user_id", (await supabase.auth.getUser()).data.user?.id ?? "");
+      const { data: stationContext, error: assignmentError } = await supabase.rpc("staff_get_my_kitchen_station_context");
       if (assignmentError) setError(assignmentError.message);
-      const assigned = (assignmentRows ?? []).map(row => row.station_id as string);
+      const contextValue = (stationContext ?? {}) as { has_assignments?: boolean; station_ids?: string[] };
+      const assigned = contextValue.station_ids ?? [];
       setAssignedStationIds(assigned);
-      if (assigned.length && (stationFilter === "all" || !assigned.includes(stationFilter))) setStationFilter(assigned[0]);
+      setStationAssignmentsConfigured(Boolean(contextValue.has_assignments));
+      setStationFilter(selected => assigned.includes(selected) ? selected : assigned[0] ?? (contextValue.has_assignments ? "none" : "all"));
     } else {
+      setStationAssignmentsConfigured(false);
       setAssignedStationIds(stationRows.map(station => station.id));
       if (["owner", "manager"].includes(current.role)) {
         const { data: staffRows, error: staffError } = await supabase.rpc("staff_list_kitchen_station_assignments");
@@ -295,13 +297,13 @@ export default function KitchenDisplayPage() {
       {showStationForm && <form className="kds-station-form" onSubmit={addStation}><input value={newStation} onChange={event=>setNewStation(event.target.value)} placeholder="Station name, e.g. Hot kitchen" required maxLength={60}/><button disabled={busy==="station"}>{busy==="station"?"Saving…":"Create station"}</button></form>}
       {notice && <div className="kds-notice">{notice}</div>}{error && <div className="kds-error">{error}</div>}
       <div className="kds-toolbar"><div><Flame size={16}/><strong>Station production</strong><span>{visibleOrders.length} active tickets</span></div><div className="kds-queue-tools"><label className="kds-branch-filter">Branch<select value={branchFilter} onChange={event=>setBranchFilter(event.target.value)}><option value="all">All branches</option>{branches.map(branch=><option key={branch.id} value={branch.id}>{branch.name}</option>)}<option value="unassigned">Unassigned</option></select></label><label className="kds-search"><Search size={14}/><input value={kitchenSearch} onChange={event=>setKitchenSearch(event.target.value)} placeholder="Search ticket or dish…"/></label><button className={priorityOnly?"kds-priority-filter active":"kds-priority-filter"} aria-pressed={priorityOnly} onClick={()=>setPriorityOnly(value=>!value)}>Priority only</button></div></div>
-      <div className="kds-station-window"><div className="kds-station-window-head"><div><span className="kds-eyebrow">WORK WINDOW</span><strong>Select your station</strong></div><span>{stationFilter==="all"?"All stations":stations.find(station=>station.id===stationFilter)?.name ?? "Station"}</span></div><div className="kds-tabs">{canManage && <button className={stationFilter==="all"?"active":""} onClick={()=>setStationFilter("all")}>All stations</button>}{stations.filter(station=>assignedStationIds.includes(station.id)).map(station=><button key={station.id} className={stationFilter===station.id?"active":""} onClick={()=>{setStationFilter(station.id);setShowPreviousOrders(false);}}>{station.name}</button>)}</div></div>
+      <div className="kds-station-window"><div className="kds-station-window-head"><div><span className="kds-eyebrow">WORK WINDOW</span><strong>Select your station</strong></div><span>{stationFilter==="all"?"All stations":stations.find(station=>station.id===stationFilter)?.name ?? "Station"}</span></div><div className="kds-tabs">{canManage && <button className={stationFilter==="all"?"active":""} onClick={()=>setStationFilter("all")}>All stations</button>}{stations.filter(station=>!stationAssignmentsConfigured || assignedStationIds.includes(station.id)).map(station=><button key={station.id} className={stationFilter===station.id?"active":""} onClick={()=>{setStationFilter(station.id);setShowPreviousOrders(false);}}>{station.name}</button>)}</div></div>
       {canManage && stationStaff.length>0 && <section className="kds-staff-panel"><div className="kds-staff-panel-head"><div><span className="kds-eyebrow">TEAM ACCESS</span><strong>Station staff assignments</strong></div><small>Only assigned stations appear in a kitchen staff login</small></div><div className="kds-staff-grid">{stationStaff.map(member=><article key={member.user_id}><div><strong>{member.display_name}</strong><small>Kitchen staff</small></div><div className="kds-staff-stations">{stations.map(station=>{const assigned=member.station_ids.includes(station.id);return <button key={station.id} className={assigned?"assigned":""} disabled={busy===`${member.user_id}-${station.id}`} onClick={()=>void toggleStationAssignment(member.user_id,station.id,assigned)}>{assigned?"✓ ":"＋"}{station.name}</button>;})}</div></article>)}</div></section>}
       <div className="kds-history-toggle"><button className={showPreviousOrders?"active":""} onClick={()=>{const next=!showPreviousOrders;setShowPreviousOrders(next);if(next)void loadPreviousOrders();}}><Clock3 size={15}/> Previous orders</button><span>Completed dishes and staff activity for this station</span></div>
       {showPreviousOrders ? <section className="kds-history-panel">{historyLoading?<div className="kds-empty"><LoaderCircle className="kds-spin" size={22}/>Loading previous orders…</div>:previousOrders.length===0?<div className="kds-empty"><Clock3 size={25}/><strong>No completed dishes yet</strong><span>Completed station work will appear here with staff names.</span></div>:previousOrders.map(row=><article key={row.order_item_id} className="kds-history-row"><div><strong>#{row.order_no} · {row.dish_name}</strong><small>{row.table_code||"Takeaway"} · {row.quantity}× · {row.staff_name}</small></div><span>{row.completed_at?new Date(row.completed_at).toLocaleString("en-IN",{timeZone}):"Completed"}</span></article>)}</section> :
       loading ? <div className="kds-empty"><LoaderCircle className="kds-spin" size={24}/> Loading kitchen queue…</div> :
       stations.length===0 ? <div className="kds-empty"><ChefHat size={30}/><strong>Set up your kitchen stations</strong><span>Create stations such as Roti, Tandoor, Chinese or Beverages to organise incoming tickets.</span><button onClick={()=>setShowStationForm(true)}>Create first station</button></div> :
-      visibleOrders.length===0 ? <div className="kds-empty"><Check size={28}/><strong>Station queue is clear</strong><span>Only dishes assigned to this station will appear here.</span></div> :
+      stationFilter==="none" ? <div className="kds-empty"><ChefHat size={28}/><strong>No station assigned yet</strong><span>Ask your kitchen manager to assign your account to a station.</span></div> : visibleOrders.length===0 ? <div className="kds-empty"><Check size={28}/><strong>Station queue is clear</strong><span>Only dishes assigned to this station will appear here.</span></div> :
       <div className="kds-ticket-grid">{visibleOrders.map(order=>{
         const orderItems=items.filter(item=>item.order_id===order.id).filter(item=>{
           const resolvedStation=item.station_id??kitchenStatuses.find(row=>row.order_item_id===item.id)?.station_id;
