@@ -21,6 +21,16 @@ const waiterItems = [
   { href: "/service-requests", label: "Requests", icon: BellRing },
   { href: "/waiter/activity", label: "Activity", icon: Activity },
 ];
+const managerItems = [
+  { href: "/workspace", label: "Overview", icon: LayoutDashboard },
+  { href: "/orders", label: "Orders", icon: ClipboardList },
+  { href: "/tables", label: "Floor", icon: Armchair },
+  { href: "/team", label: "Team", icon: Users },
+  { href: "/inventory", label: "Stock", icon: Package },
+  { href: "/menu", label: "Menu", icon: UtensilsCrossed },
+  { href: "/customers", label: "Guests", icon: Users },
+  { href: "/analytics", label: "Reports", icon: BarChart3 },
+];
 const cashierItems = [
   { href: "/cashier", label: "Home", icon: LayoutDashboard },
   { href: "/cashier#billing", label: "Billing", icon: ClipboardList },
@@ -73,8 +83,9 @@ export function PortalMobileNav() {
   const adminItems = isPlatformConsole ? adminPlatformItems : adminPortalItems;
   const isWaiter = memberRole === "waiter";
   const isCashier = memberRole === "cashier";
-  const items = isAdmin ? adminItems : isWaiter ? waiterItems : isCashier ? cashierItems : ownerItems;
-  const desktopItems = isAdmin ? adminItems : isWaiter ? waiterItems : isCashier ? cashierItems : [...ownerItems.slice(0, 3), ...extraItems.filter(item => item.href !== "/analytics"), ...ownerItems.slice(3), { href: "/customers", label: "Customers", icon: Users }, { href: "/billing", label: "Billing", icon: Wallet }, { href: "/team", label: "Team", icon: Users }, { href: "/settings", label: "Settings", icon: Settings2 }];
+  const isManager = memberRole === "manager";
+  const items = isAdmin ? adminItems : isWaiter ? waiterItems : isCashier ? cashierItems : isManager ? managerItems.slice(0,5) : ownerItems;
+  const desktopItems = isAdmin ? adminItems : isWaiter ? waiterItems : isCashier ? cashierItems : isManager ? managerItems : [...ownerItems.slice(0, 3), ...extraItems.filter(item => item.href !== "/analytics"), ...ownerItems.slice(3), { href: "/customers", label: "Customers", icon: Users }, { href: "/billing", label: "Billing", icon: Wallet }, { href: "/team", label: "Team", icon: Users }, { href: "/settings", label: "Settings", icon: Settings2 }];
   const hasNativeWorkspaceDock = pathname === "/workspace";
   const isActive = (href: string) => {
     if (href.includes("#")) return pathname === href.slice(0,href.indexOf("#")) && (pathname === "/platform" ? activeHash : (typeof window !== "undefined" ? window.location.hash : "")) === href.slice(href.indexOf("#"));
