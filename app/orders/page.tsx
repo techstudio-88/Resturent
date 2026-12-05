@@ -284,12 +284,12 @@ export default function OrdersPage() {
   const groupedOrders = useMemo(() => {
     const groups = new Map<string, { key: string; label: string; orders: OrderRow[] }>();
     for (const order of visibleOrders) {
-      const key = order.table_code ? `table:${order.table_code}` : "takeaway";
-      const group = groups.get(key) ?? { key, label: order.table_code ? `Table ${order.table_code}` : "Takeaway", orders: [] };
+      const key = order.table_code ? `table:${order.branch_id ?? "none"}:${order.table_code}` : `takeaway:${order.branch_id ?? "none"}`;
+      const group = groups.get(key) ?? { key, label: order.table_code ? `Table ${order.table_code}${order.branch_id ? ` · ${branches.find(branch => branch.id === order.branch_id)?.name ?? "Branch"}` : ""}` : "Takeaway", orders: [] };
       group.orders.push(order); groups.set(key, group);
     }
     return [...groups.values()].sort((a,b) => Date.parse(b.orders[0]?.created_at ?? "") - Date.parse(a.orders[0]?.created_at ?? ""));
-  }, [visibleOrders]);
+  }, [visibleOrders, branches]);
   const branchOrders = orders.filter(order =>
     branchFilter === "all" ||
     (branchFilter === "unassigned" ? !order.branch_id : order.branch_id === branchFilter)
