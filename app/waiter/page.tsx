@@ -1,3 +1,4 @@
+import "./waiter.css";
 "use client";
 
 import Link from "next/link";
