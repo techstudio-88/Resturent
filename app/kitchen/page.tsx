@@ -62,8 +62,8 @@ export default function KitchenDisplayPage() {
   const audioContextRef = useRef<AudioContext | null>(null);
   const canManage = ["owner", "manager"].includes(restaurant?.role ?? "");
 
-  const playKitchenChime = useCallback(() => {
-    if (!soundEnabled) return;
+  const playKitchenChime = useCallback((force = false) => {
+    if (!soundEnabled && !force) return;
     try {
       const AudioContextClass = window.AudioContext || (window as typeof window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
       if (!AudioContextClass) return;
@@ -85,8 +85,8 @@ export default function KitchenDisplayPage() {
     } catch { /* Audio is optional when the device blocks playback. */ }
   }, [soundEnabled]);
 
-  const announceKitchenOrder = useCallback((order: KitchenOrder, orderItems: KitchenItem[]) => {
-    if (!voiceEnabled || !("speechSynthesis" in window)) return;
+  const announceKitchenOrder = useCallback((order: KitchenOrder, orderItems: KitchenItem[], force = false) => {
+    if ((!voiceEnabled && !force) || !("speechSynthesis" in window)) return;
     const stationItems = orderItems.filter(item => {
       const resolvedStation = item.station_id ?? kitchenStatuses.find(row => row.order_item_id === item.id)?.station_id;
       return stationFilter === "all" || resolvedStation === stationFilter;
@@ -101,7 +101,7 @@ export default function KitchenDisplayPage() {
     window.speechSynthesis.cancel();
     const utterance = new SpeechSynthesisUtterance(`${orderText} अब यही ऑर्डर एक बार फिर सुनिए। ${orderText}`);
     utterance.lang = "hi-IN";
-    utterance.rate = 0.88;
+    utterance.rate = 0.92;
     utterance.pitch = 1;
     const voices = window.speechSynthesis.getVoices();
     const hindiVoice = voices.find(voice => voice.lang.toLowerCase() === "hi-in") || voices.find(voice => voice.lang.toLowerCase().startsWith("hi"));
@@ -129,10 +129,11 @@ export default function KitchenDisplayPage() {
       playKitchenChime();
       if ("Notification" in window && Notification.permission === "granted") {
         try {
-          new Notification(`नया ऑर्डर #${order.order_no}`, {
-            body: orderItems.map(item => `${item.quantity}× ${item.name_snapshot}${item.instructions ? ` · ${item.instructions}` : ""}`).join("\\n"),
+          const notification = new Notification(`नया ऑर्डर #${order.order_no}`, {
+            body: orderItems.map(item => `${item.quantity}× ${item.name_snapshot}${item.variant_name_snapshot ? ` · ${item.variant_name_snapshot}` : ""}${item.instructions ? ` · ${item.instructions}` : ""}`).join("\n") + (order.notes ? `\nऑर्डर नोट: ${order.notes}` : ""),
             tag: `tapmenu-order-${order.id}`,
           });
+          notification.onclick = () => { window.focus(); notification.close(); };
         } catch { /* In-app alert remains available if system notifications are blocked. */ }
       }
       announceKitchenOrder(order, orderItems);
@@ -397,7 +398,7 @@ export default function KitchenDisplayPage() {
       <section className="kds-alert-settings" aria-label="Kitchen alerts">
         <div className="kds-alert-copy"><strong>Order alerts</strong><span>Sound, Hindi voice announcement and device notifications</span></div>
         <div className="kds-alert-actions">
-          <button type="button" className={soundEnabled ? "enabled" : ""} onClick={() => { setSoundEnabled(value => !value); if (!soundEnabled) { const AudioContextClass = window.AudioContext || (window as typeof window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext; if (AudioContextClass) { const context = audioContextRef.current ?? new AudioContextClass(); audioContextRef.current = context; void context.resume(); const oscillator = context.createOscillator(); const gain = context.createGain(); oscillator.frequency.value = 880; gain.gain.value = 0.08; oscillator.connect(gain); gain.connect(context.destination); oscillator.start(); oscillator.stop(context.currentTime + 0.12); } } }}><Volume2 size={15}/>{soundEnabled ? "Sound on" : "Enable sound"}</button>
+          <button type="button" className={soundEnabled ? "enabled" : ""} onClick={() => { const enabling = !soundEnabled; setSoundEnabled(enabling); if (enabling) playKitchenChime(true); }}><Volume2 size={15}/>{soundEnabled ? "Sound on" : "Enable sound"}</button>
           <button type="button" className={voiceEnabled ? "enabled" : ""} onClick={() => { setVoiceEnabled(value => !value); if (!voiceEnabled && "speechSynthesis" in window) { const test = new SpeechSynthesisUtterance("हिंदी ऑर्डर अनाउंसमेंट चालू है"); test.lang = "hi-IN"; window.speechSynthesis.speak(test); } }}><AudioLines size={15}/>{voiceEnabled ? "Hindi voice on" : "Enable Hindi voice"}</button>
           <button type="button" className={notificationPermission === "granted" ? "enabled" : ""} onClick={async () => { if (!("Notification" in window)) { setError("This browser does not support device notifications."); return; } const permission = await Notification.requestPermission(); setNotificationPermission(permission); if (permission !== "granted") setNotice("Device notifications are blocked. You can still use in-app alerts and sound."); else setNotice("Device notifications enabled."); }}><Bell size={15}/>{notificationPermission === "granted" ? "Notifications on" : "Allow notifications"}</button>
         </div>
@@ -438,7 +439,7 @@ export default function KitchenDisplayPage() {
               <button className={activeLane==="new"?"kds-start-action":"kds-ready-action"} disabled={busy===item.id} onClick={()=>void changeItemStatus(item,activeLane==="new"?"preparing":"ready")}>{busy===item.id?<LoaderCircle size={14}/>:<Check size={14}/>} {busy===item.id?"Updating…":activeLane==="new"?"Start Preparing":"Mark Ready"}</button>
             </div>;})}</div>
             {order.notes&&<div className="kds-ticket-note"><b>Order note</b>{order.notes}</div>}
-            <div className="kds-ticket-footer"><span>{orderItems.length} dish{orderItems.length===1?"":"es"} in this station</span><button type="button" onClick={()=>printKitchenTicket(order,stationFilter==="all"?undefined:stationFilter)}><Printer size={13}/> Print ticket</button></div>
+            <div className="kds-ticket-footer"><span>{orderItems.length} dish{orderItems.length===1?"":"es"} in this station</span><div className="kds-ticket-footer-actions"><button type="button" onClick={()=>announceKitchenOrder(order,items.filter(item=>item.order_id===order.id),true)}><AudioLines size={13}/> Speak order</button><button type="button" onClick={()=>printKitchenTicket(order,stationFilter==="all"?undefined:stationFilter)}><Printer size={13}/> Print ticket</button></div></div>
           </article>;
         })}</div>}
       </section>}
