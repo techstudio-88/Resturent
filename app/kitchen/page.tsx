@@ -70,6 +70,7 @@ export default function KitchenDisplayPage() {
     const ctx = (context ?? {}) as { disabled?: boolean; memberships?: Membership[] };
     const current = ctx.memberships?.[0] ?? null;
     if (ctx.disabled || !current) { setError("No active restaurant workspace is linked to this account."); setLoading(false); return; }
+    if (!["kitchen", "owner", "manager"].includes(current.role)) { router.replace(current.role === "waiter" ? "/service-requests" : "/orders"); return; }
     if ((current as {status?:string}).status === "suspended") { router.replace("/billing?workspace=suspended"); return; }
     setRestaurant(current);
     const { data: restaurantConfig } = await supabase.from("restaurants").select("timezone").eq("id", current.restaurant_id).maybeSingle();
