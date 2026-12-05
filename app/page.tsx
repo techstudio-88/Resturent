@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { motion, useReducedMotion, useScroll, useSpring, useTransform, type Variants } from "framer-motion";
 import { ThreeHeroScene } from "@/components/three-hero-scene";
-import { ArrowRight, ArrowUpRight, BarChart3, Check, ChefHat, ChevronRight, Clock3, LayoutDashboard, Menu, QrCode, ShieldCheck , Sparkles, Utensils, WalletCards, Wifi, X, Zap } from "lucide-react";
+import { ArrowRight, ArrowUpRight, BarChart3, Check, ChefHat, ChevronRight, Clock3, LayoutDashboard, Menu, QrCode, ShieldCheck, Utensils, WalletCards, Wifi, X, Zap } from "lucide-react";
 import { useState } from "react";
 
 const rise: Variants = { hidden: { opacity: 0, y: 28 }, show: { opacity: 1, y: 0, transition: { duration: .7, ease: "easeOut" } } };
