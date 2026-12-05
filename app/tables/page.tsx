@@ -11,7 +11,7 @@ import { PortalMobileNav } from "@/components/portal-navigation";
 type Membership = { restaurant_id: string; name: string; role: string; slug?: string };
 type Branch = Tables<"branches">;
 type DiningTable = Tables<"tables">;
-type ActiveOrder = { table_id: string | null; status: string; created_at: string; order_no: number };
+type ActiveOrder = { id: string; table_id: string | null; status: string; created_at: string; order_no: number; total_paise: number; payment_status: string; table_code: string };\ntype FloorOrderItem = { id: string; order_id: string; name_snapshot: string; quantity: number; line_total_paise: number };\ntype FloorMenuItem = { id: string; name: string; base_price_paise: number };
 type NfcCard = Tables<"nfc_cards">;
 const terminal = ["completed", "cancelled", "rejected"];
 
@@ -20,7 +20,7 @@ export default function TablesPage() {
   const [restaurant, setRestaurant] = useState<Membership | null>(null);
   const [branches, setBranches] = useState<Branch[]>([]);
   const [tables, setTables] = useState<DiningTable[]>([]);
-  const [orders, setOrders] = useState<ActiveOrder[]>([]);
+  const [orders, setOrders] = useState<ActiveOrder[]>([]);\n  const [orderItems, setOrderItems] = useState<FloorOrderItem[]>([]);\n  const [availableMenuItems, setAvailableMenuItems] = useState<FloorMenuItem[]>([]);\n  const [selectedMenuItem, setSelectedMenuItem] = useState("");\n  const [itemQuantity, setItemQuantity] = useState("1");\n  const [billBusy, setBillBusy] = useState(false);
   const [nfcCards, setNfcCards] = useState<NfcCard[]>([]);
   const [branchId, setBranchId] = useState("");
   const [loading, setLoading] = useState(true);
@@ -58,14 +58,14 @@ export default function TablesPage() {
     if (ctx.disabled || !current) { setError("No active restaurant workspace is linked to this account."); setLoading(false); return; }
     if ((current as {status?:string}).status === "suspended") { router.replace("/billing?workspace=suspended"); return; }
     setRestaurant(current);
-    const [branchResult, tableResult, orderResult, cardResult] = await Promise.all([
+    const [branchResult, tableResult, orderResult, cardResult, menuResult] = await Promise.all([
       supabase.from("branches").select("*").eq("restaurant_id", current.restaurant_id).eq("active", true).order("created_at"),
       supabase.from("tables").select("*").eq("restaurant_id", current.restaurant_id).order("code"),
-      supabase.from("orders").select("table_id,status,created_at,order_no").eq("restaurant_id", current.restaurant_id).not("table_id", "is", null).not("status", "in", "(completed,cancelled,rejected)").order("created_at", { ascending: false }).limit(250),
+      supabase.from("orders").select("id,table_id,status,created_at,order_no,total_paise,payment_status,table_code").eq("restaurant_id", current.restaurant_id).not("table_id", "is", null).not("status", "in", "(completed,cancelled,rejected)").order("created_at", { ascending: false }).limit(250),
       supabase.from("nfc_cards").select("*").eq("restaurant_id", current.restaurant_id).eq("active", true),
     ]);
-    if (branchResult.error || tableResult.error || orderResult.error || cardResult.error) {
-      setError(branchResult.error?.message || tableResult.error?.message || orderResult.error?.message || cardResult.error?.message || "Unable to load floor data.");
+    if (branchResult.error || tableResult.error || orderResult.error || cardResult.error || menuResult.error) {
+      setError(branchResult.error?.message || tableResult.error?.message || orderResult.error?.message || cardResult.error?.message || menuResult.error?.message || "Unable to load floor data.");
       setLoading(false); return;
     }
     const branchRows = (branchResult.data ?? []) as Branch[];
@@ -80,7 +80,7 @@ export default function TablesPage() {
     setNfcCards(cardRows);
     setBranches(branchRows);
     setTables(tableRows);
-    setOrders((orderResult.data ?? []) as ActiveOrder[]);
+    const activeOrderRows = (orderResult.data ?? []) as ActiveOrder[];\n    setOrders(activeOrderRows);\n    setAvailableMenuItems((menuResult.data ?? []) as FloorMenuItem[]);\n    if (activeOrderRows.length) {\n      const itemResult = await supabase.from("order_items").select("id,order_id,name_snapshot,quantity,line_total_paise").eq("restaurant_id", current.restaurant_id).in("order_id", activeOrderRows.map(order => order.id));\n      if (itemResult.error) { setError(itemResult.error.message); setLoading(false); return; }\n      setOrderItems((itemResult.data ?? []) as FloorOrderItem[]);\n    } else setOrderItems([]);
     setBranchId((currentId) => branchRows.some(branch => branch.id === currentId) ? currentId : branchRows[0]?.id ?? "");
     setLoading(false);
   }, [router]);
@@ -189,6 +189,46 @@ export default function TablesPage() {
     setNotice(editingTable ? `Table ${code} updated.` : `Table ${code} added to your floor.`);
   }
 
+  const selectedTableOrders = selectedTable ? activeOrders.filter(order => order.table_id === selectedTable.id).sort((a,b) => Date.parse(a.created_at)-Date.parse(b.created_at)) : [];
+  const selectedTableTotal = selectedTableOrders.reduce((sum,order) => sum + order.total_paise,0);
+  const canSettleBill = ["owner","manager","cashier"].includes(restaurant?.role ?? "");
+
+  async function addItemToTableBill() {
+    const supabase = getSupabaseBrowserClient();
+    if (!supabase || !selectedTable || !selectedMenuItem || billBusy) return;
+    const targetOrder = [...selectedTableOrders].reverse().find(order => order.payment_status !== "paid");
+    if (!targetOrder) { setError("There is no unpaid running order on this table. Place a new table order first."); return; }
+    const quantity = Number(itemQuantity);
+    if (!Number.isInteger(quantity) || quantity < 1 || quantity > 50) { setError("Quantity must be between 1 and 50."); return; }
+    setBillBusy(true); setError(""); setNotice("");
+    const { data, error: addError } = await supabase.rpc("staff_add_item_to_table_order", { p_order_id: targetOrder.id, p_menu_item_id: selectedMenuItem, p_quantity: quantity });
+    setBillBusy(false);
+    if (addError) { setError(addError.message); return; }
+    const result = data as { item_name?: string; order_no?: number } | null;
+    setNotice((result?.item_name ?? "Item") + " added to Order #" + (result?.order_no ?? targetOrder.order_no) + ".");
+    setSelectedMenuItem(""); setItemQuantity("1");
+    await loadFloor(true);
+  }
+
+  async function settleTableBill() {
+    const supabase = getSupabaseBrowserClient();
+    if (!supabase || !selectedTable || !canSettleBill || billBusy) return;
+    const unpaid = selectedTableOrders.filter(order => order.payment_status !== "paid");
+    if (!unpaid.length) { setNotice("All running orders on this table are already marked paid."); return; }
+    if (!window.confirm("Confirm payment received for the full bill of " + money(selectedTableTotal) + " at Table " + selectedTable.code + "?")) return;
+    setBillBusy(true); setError(""); setNotice("");
+    for (const order of unpaid) {
+      const { error: paymentError } = await supabase.rpc("staff_mark_order_paid", { p_order_id: order.id });
+      if (paymentError) { setBillBusy(false); setError("Payment update stopped at Order #" + order.order_no + ": " + paymentError.message); await loadFloor(true); return; }
+      if (order.status === "served") {
+        const { error: closeError } = await supabase.rpc("staff_change_order_status", { p_order_id: order.id, p_to_status: "completed", p_note: "Table bill settled" });
+        if (closeError) { setBillBusy(false); setError("Payment saved, but Order #" + order.order_no + " still needs to be closed: " + closeError.message); await loadFloor(true); return; }
+      }
+    }
+    setBillBusy(false); setNotice("Table bill payment recorded. Served orders have been closed; unfinished orders remain in the live queue.");
+    await loadFloor(true);
+  }
+
   async function toggleTable(table: DiningTable) {
     const supabase = getSupabaseBrowserClient();
     if (!supabase || !canManage) return;
@@ -232,7 +272,19 @@ export default function TablesPage() {
       </section>
       <div className="floor-footnote">Occupancy is calculated from live orders linked to each table. Tables with active orders cannot be paused.</div>
     </div>
-    {selectedTable && <div className="floor-detail-backdrop" onClick={()=>setSelectedTable(null)}><section className="floor-detail-sheet" role="dialog" aria-modal="true" aria-label="Table details" onClick={event=>event.stopPropagation()}><div className="floor-detail-head"><div><span className="floor-kicker">TABLE DETAILS</span><h2>{selectedTable.label || "Table "+selectedTable.code}</h2><p>Table {selectedTable.code} · {selectedTable.seats} seats</p></div><button type="button" onClick={()=>setSelectedTable(null)} aria-label="Close table details"><X size={18}/></button></div><div className="floor-detail-status"><span className={`floor-map-live-dot ${!selectedTable.active?"paused":occupiedIds.has(selectedTable.id)?"busy":"free"}`}/><strong>{!selectedTable.active?"Paused":occupiedIds.has(selectedTable.id)?"Occupied":"Available"}</strong></div><div className="floor-detail-order"><span>ACTIVE ORDER</span>{activeOrders.find(row=>row.table_id===selectedTable.id)?<><strong>Order #{activeOrders.find(row=>row.table_id===selectedTable.id)?.order_no}</strong><small>Status: {activeOrders.find(row=>row.table_id===selectedTable.id)?.status.replace(/_/g," ")}</small><small>Started {new Date(activeOrders.find(row=>row.table_id===selectedTable.id)!.created_at).toLocaleString("en-IN",{dateStyle:"medium",timeStyle:"short"})}</small></>:<p>No active order is linked to this table right now.</p>}</div><div className="floor-detail-actions"><button className="floor-primary" onClick={()=>{setQrTable(selectedTable);setSelectedTable(null);}} disabled={!restaurant?.slug}><QrCode size={15}/> View table QR</button><a className="floor-secondary" href={restaurant?.slug?"/order/"+restaurant.slug+"?table="+encodeURIComponent(selectedTable.code):undefined} target="_blank" rel="noreferrer"><ExternalLink size={15}/> Open guest menu</a><button className="floor-secondary" onClick={()=>{setEditingTable(selectedTable);setTableCode(selectedTable.code);setTableLabel(selectedTable.label);setSeats(String(selectedTable.seats));setShowTableForm(true);setSelectedTable(null);}} disabled={!canManage||occupiedIds.has(selectedTable.id)}><Pencil size={15}/> Edit table</button></div></section></div>}
+    {selectedTable && <div className="floor-detail-backdrop" onClick={()=>setSelectedTable(null)}><section className="floor-detail-sheet floor-bill-sheet" role="dialog" aria-modal="true" aria-label="Table bill" onClick={event=>event.stopPropagation()}>
+      <div className="floor-detail-head"><div><span className="floor-kicker">TABLE BILL · LIVE</span><h2>{selectedTable.label || "Table "+selectedTable.code}</h2><p>Table {selectedTable.code} · {selectedTable.seats} seats · {selectedTableOrders.length} running orders</p></div><button type="button" onClick={()=>setSelectedTable(null)} aria-label="Close table details"><X size={18}/></button></div>
+      <div className="floor-detail-status"><span className={`floor-map-live-dot ${selectedTableOrders.length?"busy":"free"}`}/><strong>{selectedTableOrders.length?"Running bill":"No running bill"}</strong><strong className="floor-bill-total">{money(selectedTableTotal)}</strong></div>
+      {selectedTableOrders.length ? <div className="floor-bill-orders">{selectedTableOrders.map(order=><article className="floor-bill-order" key={order.id}>
+        <div className="floor-bill-order-head"><strong>Order #{order.order_no}</strong><span className={order.payment_status==="paid"?"floor-bill-paid":"floor-bill-pending"}>{order.payment_status==="paid"?"Paid":"Payment pending"}</span><b>{money(order.total_paise)}</b></div>
+        <small>{new Date(order.created_at).toLocaleString("en-IN",{dateStyle:"medium",timeStyle:"short"})} · {order.status.replaceAll("_"," ")}</small>
+        <div className="floor-bill-lines">{orderItems.filter(item=>item.order_id===order.id).map(item=><div key={item.id}><span>{item.quantity}× {item.name_snapshot}</span><b>{money(item.line_total_paise)}</b></div>)}</div>
+      </article>)}</div> : <p className="floor-bill-empty">No running order is linked to this table.</p>}
+      {selectedTableOrders.some(order=>order.payment_status!=="paid") && ["owner","manager","waiter"].includes(restaurant?.role??"") && <div className="floor-bill-add"><span className="floor-kicker">ADD ITEM TO THIS TABLE BILL</span><div><select value={selectedMenuItem} onChange={e=>setSelectedMenuItem(e.target.value)}><option value="">Choose an available menu item</option>{availableMenuItems.map(item=><option key={item.id} value={item.id}>{item.name} · {money(item.base_price_paise)}</option>)}</select><input aria-label="Quantity" type="number" min="1" max="50" value={itemQuantity} onChange={e=>setItemQuantity(e.target.value)}/></div><button className="floor-primary" disabled={!selectedMenuItem||billBusy} onClick={()=>void addItemToTableBill()}>{billBusy?"Saving…":"Add item to bill"}</button><small>Simple available items only. Items with required variants/customizations must be added through the full order flow.</small></div>}
+      {canSettleBill && selectedTableOrders.some(order=>order.payment_status!=="paid") && <button className="floor-primary floor-bill-pay" disabled={billBusy} onClick={()=>void settleTableBill()}>{billBusy?"Processing…":"Mark full table bill paid · "+money(selectedTableOrders.reduce((sum,order)=>sum+(order.payment_status==="paid"?0:order.total_paise),0))}</button>}
+      <div className="floor-bill-history"><a href="/orders">Open order history & all orders</a></div>
+      <div className="floor-detail-actions"><button className="floor-secondary" onClick={()=>{setQrTable(selectedTable);setSelectedTable(null);}} disabled={!restaurant?.slug}><QrCode size={15}/> View table QR</button><a className="floor-secondary" href={restaurant?.slug?"/order/"+restaurant.slug+"?table="+encodeURIComponent(selectedTable.code):undefined} target="_blank" rel="noreferrer"><ExternalLink size={15}/> Open guest menu</a></div>
+    </section></div>}
     {showQrSheet && restaurant?.slug && <div className="floor-qr-sheet-backdrop" onClick={()=>setShowQrSheet(false)}><section className="floor-qr-sheet" onClick={event=>event.stopPropagation()}><div className="floor-qr-sheet-head"><div><div className="floor-qr-brand">tapmenu<span>.</span></div><h2>{restaurant.name} · {branches.find(branch=>branch.id===branchId)?.name ?? "Dining floor"}</h2><p>Table QR cards · scan to open the guest menu</p></div><button onClick={()=>setShowQrSheet(false)}>Close</button></div><div className="floor-qr-sheet-grid">{branchTables.filter(table=>table.active).map(table=><article className="floor-qr-sheet-card" key={table.id}><QRCodeSVG value={(typeof window!=="undefined"?window.location.origin:"https://tapmenu.in")+guestTableUrl(table)} size={124} level="H" includeMargin/><strong>{table.label||"Table "+table.code}</strong><small>TABLE {table.code} · {table.seats} seats</small></article>)}</div><div className="floor-qr-sheet-actions"><button onClick={()=>window.print()}>Print all QR cards</button><button onClick={()=>setShowQrSheet(false)}>Close</button></div></section></div>}
     {qrTable && restaurant?.slug && <div className="floor-qr-backdrop" onClick={()=>setQrTable(null)}><section className="floor-qr-modal" onClick={event=>event.stopPropagation()}><div className="floor-qr-brand">tapmenu<span>.</span></div><h2>{restaurant.name}</h2><p>{qrTable.label || "Table "+qrTable.code}</p><div className="floor-qr-art"><QRCodeSVG value={typeof window!=="undefined"?window.location.origin+guestTableUrl(qrTable):"https://tapmenu.in"+guestTableUrl(qrTable)} size={230} level="H" includeMargin /></div><strong>SCAN TO VIEW MENU & ORDER</strong><small>Table {qrTable.code} · {qrTable.seats} seats</small><div className="floor-qr-actions"><button onClick={()=>window.print()}>Print QR card</button><button onClick={()=>setQrTable(null)}>Close</button></div></section></div>}
   <PortalMobileNav />
