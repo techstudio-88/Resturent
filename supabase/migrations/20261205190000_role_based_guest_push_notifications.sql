@@ -14,7 +14,7 @@ create table if not exists public.guest_push_subscriptions (
 );
 create unique index if not exists guest_push_order_endpoint_idx on public.guest_push_subscriptions(order_id,endpoint);\ncreate index if not exists guest_push_order_idx on public.guest_push_subscriptions(order_id);
 alter table public.guest_push_subscriptions enable row level security;
-revoke all on public.guest_push_subscriptions from public,anon,authenticated;
+revoke all on public.guest_push_subscriptions from public,anon,authenticated;\ngrant all on public.guest_push_subscriptions to service_role;
 
 create or replace function public.register_guest_order_push(p_public_token text,p_endpoint text,p_p256dh text,p_auth text,p_user_agent text default '')
 returns jsonb language plpgsql security definer set search_path=''
