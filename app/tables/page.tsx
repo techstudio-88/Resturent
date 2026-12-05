@@ -214,7 +214,7 @@ export default function TablesPage() {
   }
 
   const selectedTableOrders = selectedTable ? activeOrders.filter(order => order.table_id === selectedTable.id).sort((a,b) => Date.parse(a.created_at)-Date.parse(b.created_at)) : [];
-  const selectedTableTotal = selectedTableOrders.reduce((sum,order) => sum + order.total_paise,0);
+  const selectedTableTotal = selectedTableOrders.reduce((sum,order) => sum + order.total_paise,0);\n  const selectedTableDue = selectedTableOrders.reduce((sum,order) => sum + (order.payment_status === "paid" ? 0 : order.total_paise),0);
   const canSettleBill = ["owner","manager","cashier"].includes(restaurant?.role ?? "");
 
   async function addItemToTableBill() {
@@ -298,7 +298,7 @@ export default function TablesPage() {
     </div>
     {selectedTable && <div className="floor-detail-backdrop" onClick={()=>setSelectedTable(null)}><section className="floor-detail-sheet floor-bill-sheet" role="dialog" aria-modal="true" aria-label="Table bill" onClick={event=>event.stopPropagation()}>
       <div className="floor-detail-head"><div><span className="floor-kicker">TABLE BILL · LIVE</span><h2>{selectedTable.label || "Table "+selectedTable.code}</h2><p>Table {selectedTable.code} · {selectedTable.seats} seats · {selectedTableOrders.length} running orders</p></div><button type="button" onClick={()=>setSelectedTable(null)} aria-label="Close table details"><X size={18}/></button></div>
-      <div className="floor-detail-status"><span className={`floor-map-live-dot ${selectedTableOrders.length?"busy":"free"}`}/><strong>{selectedTableOrders.length?"Running bill":"No running bill"}</strong><strong className="floor-bill-total">{money(selectedTableTotal)}</strong></div>
+      <div className="floor-detail-status"><span className={`floor-map-live-dot ${selectedTableOrders.length?"busy":"free"}`}/><strong>{selectedTableOrders.length?"Running bill":"No running bill"}</strong><strong className="floor-bill-total">{money(selectedTableTotal)}<small>Bill total</small><small>Due {money(selectedTableDue)}</small></strong></div>
       {selectedTableOrders.length ? <div className="floor-bill-orders">{selectedTableOrders.map(order=><article className="floor-bill-order" key={order.id}>
         <div className="floor-bill-order-head"><strong>Order #{order.order_no}</strong><span className={order.payment_status==="paid"?"floor-bill-paid":"floor-bill-pending"}>{order.payment_status==="paid"?"Paid":"Payment pending"}</span><b>{money(order.total_paise)}</b></div>
         <small>{new Date(order.created_at).toLocaleString("en-IN",{dateStyle:"medium",timeStyle:"short"})} · {order.status.replaceAll("_"," ")}</small>
