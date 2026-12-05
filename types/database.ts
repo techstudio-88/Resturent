@@ -2142,6 +2142,14 @@ export type Database = {
         Args: { p_note?: string; p_order_id: string; p_to_status: string }
         Returns: Json
       }
+      staff_place_table_order: {
+        Args: { p_items: Json; p_notes?: string; p_table_code: string }
+        Returns: Json
+      }
+      staff_set_assistance_request_status: {
+        Args: { p_request_id: string; p_status: string }
+        Returns: Json
+      }
       staff_mark_order_paid: { Args: { p_order_id: string }; Returns: Json }
       staff_save_order_summary: {
         Args: { p_order_id: string; p_summary: string }
