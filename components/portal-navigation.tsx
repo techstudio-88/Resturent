@@ -4,7 +4,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
-import { BarChart3, ClipboardList, CreditCard, LayoutDashboard, BellRing, Package, QrCode, Settings2, ShieldCheck, Store, Users, UtensilsCrossed, Wallet } from "lucide-react";
+import { Activity, BarChart3, BellRing, ClipboardList, CreditCard, Home, LayoutDashboard, Package, QrCode, Settings2, ShieldCheck, Store, Users, UtensilsCrossed, Wallet, Armchair } from "lucide-react";
+import "@/app/waiter/waiter.css";
 
 const ownerItems = [
   { href: "/workspace", label: "Home", icon: LayoutDashboard },
@@ -14,9 +15,11 @@ const ownerItems = [
   { href: "/analytics", label: "Insights", icon: BarChart3 },
 ];
 const waiterItems = [
+  { href: "/waiter", label: "Dashboard", icon: Home },
   { href: "/orders", label: "Orders", icon: ClipboardList },
-  { href: "/tables", label: "Tables", icon: QrCode },
+  { href: "/tables", label: "Tables", icon: Armchair },
   { href: "/service-requests", label: "Requests", icon: BellRing },
+  { href: "/waiter/activity", label: "Activity", icon: Activity },
 ];
 const adminPlatformItems = [
   { href: "/platform#overview", label: "Overview", icon: LayoutDashboard },
@@ -64,27 +67,22 @@ export function PortalMobileNav() {
   const isWaiter = memberRole === "waiter";
   const items = isAdmin ? adminItems : isWaiter ? waiterItems : ownerItems;
   const desktopItems = isAdmin ? adminItems : isWaiter ? waiterItems : [...ownerItems.slice(0, 3), ...extraItems.filter(item => item.href !== "/analytics"), ...ownerItems.slice(3), { href: "/customers", label: "Customers", icon: Users }, { href: "/billing", label: "Billing", icon: Wallet }, { href: "/team", label: "Team", icon: Users }, { href: "/settings", label: "Settings", icon: Settings2 }];
-  // Workspace owns its own five-item mobile dock; never render a second dock there.
   const hasNativeWorkspaceDock = pathname === "/workspace";
   const isActive = (href: string) => {
     if (href.includes("#")) return pathname === "/platform" && activeHash === href.slice(href.indexOf("#"));
     return pathname === href || (href !== "/workspace" && pathname.startsWith(href + "/"));
   };
+  if (isWaiter && !isAdmin) return <>
+    <aside className="waiter-sidebar"><Link href="/waiter" className="waiter-brand"><span>TM</span><div><strong>TapMenu</strong><small>WAITER WORKSPACE</small></div></Link><div className="waiter-sidebar-label">SERVICE</div>{waiterItems.map(item => { const Icon=item.icon; const active=isActive(item.href); return <Link key={item.href} href={item.href} className={"waiter-side-link "+(active?"active":"")} aria-current={active?"page":undefined}><Icon size={17}/><span>{item.label}</span>{item.href==="/service-requests"&&<i/>}</Link>; })}<div className="waiter-sidebar-foot"><span className="waiter-live-dot"/> Live service workspace</div></aside>
+    <nav className="waiter-mobile-nav" aria-label="Waiter navigation">{waiterItems.map(item=>{const Icon=item.icon;const active=isActive(item.href);return <Link key={item.href} href={item.href} className={active?"active":""} aria-current={active?"page":undefined}><Icon size={18}/><span>{item.label}</span></Link>;})}</nav>
+  </>;
   return (
     <>
       <nav className="portal-desktop-dock" aria-label={isAdmin ? "Platform navigation" : "Workspace shortcuts"}>
-        {desktopItems.map((item) => {
-          const Icon = item.icon;
-          const active = isActive(item.href);
-          return <Link key={item.href} href={item.href} title={item.label} aria-label={item.label} aria-current={active ? "page" : undefined} className={active ? "active" : ""}><Icon size={17}/><span>{item.label}</span></Link>;
-        })}
+        {desktopItems.map((item) => { const Icon = item.icon; const active = isActive(item.href); return <Link key={item.href} href={item.href} title={item.label} aria-label={item.label} aria-current={active ? "page" : undefined} className={active ? "active" : ""}><Icon size={17}/><span>{item.label}</span></Link>; })}
       </nav>
       {!hasNativeWorkspaceDock && <nav className="portal-mobile-dock" aria-label={isAdmin ? "Platform navigation" : "Workspace navigation"}>
-        {items.map((item) => {
-          const Icon = item.icon;
-          const active = isActive(item.href);
-          return <Link key={item.href} href={item.href} title={item.label} aria-label={item.label} aria-current={active ? "page" : undefined} className={active ? "active" : ""}><Icon size={19} strokeWidth={active ? 2.3 : 1.8}/><span>{item.label}</span></Link>;
-        })}
+        {items.map((item) => { const Icon = item.icon; const active = isActive(item.href); return <Link key={item.href} href={item.href} title={item.label} aria-label={item.label} aria-current={active ? "page" : undefined} className={active ? "active" : ""}><Icon size={19} strokeWidth={active ? 2.3 : 1.8}/><span>{item.label}</span></Link>; })}
       </nav>}
     </>
   );
