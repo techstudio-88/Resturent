@@ -44,7 +44,8 @@ for select to authenticated using (
     )
  )
 );
-\ncreate table if not exists public.guest_push_subscriptions (
+
+create table if not exists public.guest_push_subscriptions (
  id uuid primary key default gen_random_uuid(),
  restaurant_id uuid not null references public.restaurants(id) on delete cascade,
  order_id uuid not null references public.orders(id) on delete cascade,
