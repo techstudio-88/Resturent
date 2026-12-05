@@ -281,6 +281,15 @@ export default function OrdersPage() {
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
+  const groupedOrders = useMemo(() => {
+    const groups = new Map<string, { key: string; label: string; orders: OrderRow[] }>();
+    for (const order of visibleOrders) {
+      const key = order.table_code ? `table:${order.table_code}` : "takeaway";
+      const group = groups.get(key) ?? { key, label: order.table_code ? `Table ${order.table_code}` : "Takeaway", orders: [] };
+      group.orders.push(order); groups.set(key, group);
+    }
+    return [...groups.values()].sort((a,b) => Date.parse(b.orders[0]?.created_at ?? "") - Date.parse(a.orders[0]?.created_at ?? ""));
+  }, [visibleOrders]);
   const branchOrders = orders.filter(order =>
     branchFilter === "all" ||
     (branchFilter === "unassigned" ? !order.branch_id : order.branch_id === branchFilter)
@@ -325,16 +334,23 @@ export default function OrdersPage() {
         {error && <div className="orders-error">{error}</div>}
         {loading ? <div className="orders-empty"><LoaderCircle className="orders-spin" size={22}/> Loading orders…</div> :
           visibleOrders.length === 0 ? <div className="orders-empty"><CheckCircle2 size={25}/><strong>No matching orders</strong><span>New orders will appear here when guests place them.</span></div> :
-          <div className="orders-list">{visibleOrders.map(order => {
-            const transition = nextStatus[order.status];
-            const orderItems = items.filter(item => item.order_id === order.id);
-            return <article className="order-card" key={order.id}>
-              <div className="order-card-top"><div><strong>#{order.order_no}</strong><span className={`order-status ${statusClass(order.status)}`}>{order.status.replaceAll("_"," ")}</span>{!["completed","cancelled","rejected"].includes(order.status)&&Date.parse(order.created_at)<=clockNow-20*60*1000&&<span className="order-aging-alert">WAITING {Math.floor((clockNow-Date.parse(order.created_at))/60000)}M+</span>}</div><time><Clock3 size={13}/>{new Date(order.created_at).toLocaleString("en-IN",{timeZone,day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"})}</time></div>
-              <div className="order-card-middle"><div><div className="order-table-label">{order.table_code ? `TABLE ${order.table_code}` : "TAKEAWAY"}</div><small className="order-branch-label">{order.branch_id ? (branches.find(branch => branch.id === order.branch_id)?.name ?? "Other branch") : "Unassigned branch"}</small></div><strong>{amount(order.total_paise)}</strong></div>
-              <div className="order-card-items">{orderItems.length ? orderItems.map((item,index) => <span key={`${order.id}-${index}`}><b>{item.quantity}×</b> {item.name_snapshot}{item.variant_name_snapshot&&<small>{item.variant_name_snapshot}</small>}{item.instructions&&<small className="order-item-note">Note: {item.instructions}</small>}</span>) : "Item details unavailable"}</div>
-              {order.notes && <div className="order-card-note">Note: {order.notes}</div>}
-              <div className="order-card-bottom"><span>Payment · {order.payment_status || "pending"}{order.payment_method ? ` · ${order.payment_method.toUpperCase()}` : ""}</span><button onClick={() => printOrder(order)}><Printer size={14}/> Print</button>{["owner","manager","cashier"].includes(restaurant?.role ?? "") && order.payment_status !== "paid" && <button onClick={() => void markPaid(order)} disabled={paymentBusyId===order.id}>{paymentBusyId===order.id ? <LoaderCircle className="orders-spin" size={14}/> : <Wallet size={14}/>} {paymentBusyId===order.id ? "Saving…" : "Mark paid"}</button>}{transition && <button onClick={() => void changeStatus(order)} disabled={busyId===order.id}>{busyId===order.id ? <LoaderCircle className="orders-spin" size={14}/> : <CheckCircle2 size={14}/>} {transition.label}</button>}{["owner","manager"].includes(restaurant?.role ?? "") && !["completed","cancelled"].includes(order.status) && <button className="order-cancel-action" onClick={() => void cancelOrder(order)} disabled={busyId===order.id}>{busyId===order.id ? <LoaderCircle className="orders-spin" size={14}/> : <XCircle size={14}/>} Cancel</button>}{!transition && <span className="order-closed"><XCircle size={13}/> Closed</span>}</div>
-            </article>;
+          <div className="orders-table-groups">{groupedOrders.map(group => {
+            const activeCount = group.orders.filter(order => !["completed","cancelled","rejected"].includes(order.status)).length;
+            const groupTotal = group.orders.reduce((sum, order) => sum + order.total_paise, 0);
+            return <details className="orders-table-group" key={group.key}>
+              <summary className="orders-table-summary"><div className="orders-table-summary-main"><span className="orders-table-name">{group.label}</span><span className="orders-table-count">{group.orders.length} {group.orders.length===1?"order":"orders"}</span><span className="orders-table-active">{activeCount} active</span></div><div className="orders-table-summary-side"><strong>{amount(groupTotal)}</strong><span>View orders⌄</span></div></summary>
+              <div className="orders-table-orders">{group.orders.map(order => {
+                const transition = nextStatus[order.status]; const orderItems = items.filter(item => item.order_id === order.id);
+                return <details className="order-card order-disclosure" key={order.id}>
+                  <summary className="order-compact-summary"><div className="order-compact-primary"><strong>#{order.order_no}</strong><span className={`order-status ${statusClass(order.status)}`}>{order.status.replaceAll("_"," ")}</span>{!["completed","cancelled","rejected"].includes(order.status)&&Date.parse(order.created_at)<=clockNow-20*60*1000&&<span className="order-aging-alert">WAITING {Math.floor((clockNow-Date.parse(order.created_at))/60000)}M+</span>}</div><div className="order-compact-secondary"><span>{orderItems.length ? orderItems.slice(0,2).map(item=>`${item.quantity}× ${item.name_snapshot}`).join(" · ") : "Item details unavailable"}</span><strong>{amount(order.total_paise)}</strong><time>{new Date(order.created_at).toLocaleTimeString("en-IN",{timeZone,hour:"2-digit",minute:"2-digit"})}</time></div><span className="order-expand-label">Open details⌄</span></summary>
+                  <div className="order-expanded-content"><div className="order-card-top"><div><strong>Order #{order.order_no}</strong><span className={`order-status ${statusClass(order.status)}`}>{order.status.replaceAll("_"," ")}</span></div><time><Clock3 size={13}/>{new Date(order.created_at).toLocaleString("en-IN",{timeZone,day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"})}</time></div>
+                    <div className="order-card-middle"><div><div className="order-table-label">{order.table_code ? `TABLE ${order.table_code}` : "TAKEAWAY"}</div><small className="order-branch-label">{order.branch_id ? (branches.find(branch => branch.id === order.branch_id)?.name ?? "Other branch") : "Unassigned branch"}</small></div><strong>{amount(order.total_paise)}</strong></div>
+                    <div className="order-card-items">{orderItems.length ? orderItems.map((item,index) => <span key={`${order.id}-${index}`}><b>{item.quantity}×</b> {item.name_snapshot}{item.variant_name_snapshot&&<small>{item.variant_name_snapshot}</small>}{item.instructions&&<small className="order-item-note">Note: {item.instructions}</small>}</span>) : "Item details unavailable"}</div>{order.notes && <div className="order-card-note">Note: {order.notes}</div>}
+                    <div className="order-card-bottom"><span>Payment · {order.payment_status || "pending"}{order.payment_method ? ` · ${order.payment_method.toUpperCase()}` : ""}</span><button onClick={() => printOrder(order)}><Printer size={14}/> Print</button>{["owner","manager","cashier"].includes(restaurant?.role ?? "") && order.payment_status !== "paid" && <button onClick={() => void markPaid(order)} disabled={paymentBusyId===order.id}>{paymentBusyId===order.id ? <LoaderCircle className="orders-spin" size={14}/> : <Wallet size={14}/>} {paymentBusyId===order.id ? "Saving…" : "Mark paid"}</button>}{transition && <button onClick={() => void changeStatus(order)} disabled={busyId===order.id}>{busyId===order.id ? <LoaderCircle className="orders-spin" size={14}/> : <CheckCircle2 size={14}/>} {transition.label}</button>}{["owner","manager"].includes(restaurant?.role ?? "") && !["completed","cancelled"].includes(order.status) && <button className="order-cancel-action" onClick={() => void cancelOrder(order)} disabled={busyId===order.id}>{busyId===order.id ? <LoaderCircle className="orders-spin" size={14}/> : <XCircle size={14}/>} Cancel</button>}{!transition && <span className="order-closed"><XCircle size={13}/> Closed</span>}</div>
+                  </div>
+                </details>;
+              })}</div>
+            </details>;
           })}</div>
         }
         {hasMoreOrders && !loading && <div className="orders-load-more"><button className="saas-button secondary" onClick={() => void loadMoreOrders()} disabled={loadingMore}>{loadingMore ? "Loading older orders…" : "Load 100 older orders"}</button></div>}
