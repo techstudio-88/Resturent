@@ -8,7 +8,7 @@ import { Activity, AlertTriangle, Check, ArrowDownRight, ArrowUpRight, Bell, Cal
 import { PortalMobileNav } from "@/components/portal-navigation";
 
 const nav = [
-  { label: "Workspace", items: [{ name: "Overview", icon: LayoutDashboard }, { name: "Live orders", icon: ClipboardList }, { name: "Kitchen display", icon: Flame }, { name: "Floor & tables", icon: QrCode }] },
+  { label: "Workspace", items: [{ name: "Overview", icon: LayoutDashboard }, { name: "Live orders", icon: ClipboardList }, { name: "Floor & tables", icon: QrCode }] },
   { label: "Manage", items: [{ name: "Menu & catalog", icon: UtensilsCrossed }, { name: "Customers", icon: Users }, { name: "Inventory", icon: Package }, { name: "Subscription & billing", icon: WalletCards }] },
   { label: "Business", items: [{ name: "Analytics", icon: Activity }, { name: "Team & access", icon: ShieldCheck }, { name: "Settings", icon: Settings2 }] },
 ];
@@ -17,7 +17,6 @@ const quickLinks = [
   { label: "Live orders", path: "/orders", hint: "Track and manage incoming orders" },
   { label: "Menu & catalog", path: "/menu", hint: "Items, categories and availability" },
   { label: "Floor & tables", path: "/tables", hint: "Tables and QR codes" },
-  { label: "Kitchen display", path: "/kitchen", hint: "Preparation queue" },
   { label: "Analytics", path: "/analytics", hint: "Revenue and performance" },
   { label: "Customers", path: "/customers", hint: "Guest directory" },
   { label: "Inventory", path: "/inventory", hint: "Stock and low-stock alerts" },
@@ -347,7 +346,7 @@ export default function DashboardPage() {
       </div>
     </section>
     <nav className="mobile-bottom-nav" aria-label="Workspace quick navigation">
-      {[{label:"Home",icon:LayoutDashboard,path:"/workspace"},{label:"Orders",icon:ClipboardList,path:"/orders"},{label:"Menu",icon:UtensilsCrossed,path:"/menu"},{label:"Tables",icon:QrCode,path:"/tables"},{label:"Kitchen",icon:Flame,path:"/kitchen"}].map(item=>{const Icon=item.icon;const selected=active===(item.label==="Home"?"Overview":item.label==="Orders"?"Live orders":item.label==="Menu"?"Menu & catalog":item.label==="Tables"?"Floor & tables":"Kitchen display");return <button type="button" key={item.label} className={selected?"active":""} aria-current={selected?"page":undefined} onClick={()=>{setActive(item.label==="Home"?"Overview":item.label==="Orders"?"Live orders":item.label==="Menu"?"Menu & catalog":item.label==="Tables"?"Floor & tables":"Kitchen display");router.push(item.path);}}><Icon size={19} strokeWidth={selected?2.3:1.8}/><span>{item.label}</span></button>})}
+      {[{label:"Home",icon:LayoutDashboard,path:"/workspace"},{label:"Orders",icon:ClipboardList,path:"/orders"},{label:"Menu",icon:UtensilsCrossed,path:"/menu"},{label:"Tables",icon:QrCode,path:"/tables"},{label:"Insights",icon:Activity,path:"/analytics"}].map(item=>{const Icon=item.icon;const selected=active===(item.label==="Home"?"Overview":item.label==="Orders"?"Live orders":item.label==="Menu"?"Menu & catalog":item.label==="Tables"?"Floor & tables" :"Analytics");return <button type="button" key={item.label} className={selected?"active":""} aria-current={selected?"page":undefined} onClick={()=>{setActive(item.label==="Home"?"Overview":item.label==="Orders"?"Live orders":item.label==="Menu"?"Menu & catalog":item.label==="Tables"?"Floor & tables" :"Analytics");router.push(item.path);}}><Icon size={19} strokeWidth={selected?2.3:1.8}/><span>{item.label}</span></button>})}
     </nav>
   <PortalMobileNav />
   </main>;
