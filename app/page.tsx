@@ -16,7 +16,8 @@ export default function LandingPage() {
   const { scrollYProgress } = useScroll();
   const scrollProgress = useSpring(scrollYProgress, { stiffness: 90, damping: 24, restDelta: 0.001 });
   const heroParallax = useTransform(scrollYProgress, [0, 0.38], [0, -64]);
-  return <main className="tm-landing">\n    <motion.div className="tm-scroll-progress" style={{ scaleX: scrollProgress }} aria-hidden="true"/>
+  return <main className="tm-landing">
+    <motion.div className="tm-scroll-progress" style={{ scaleX: scrollProgress }} aria-hidden="true"/>
     <div className="tm-noise" aria-hidden="true"/>
     <header className="tm-nav">
       <Link href="/" className="tm-logo"><span className="tm-logo-mark"><Utensils size={19}/></span><span>tapmenu<span className="tm-dot">.</span></span></Link>
