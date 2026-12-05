@@ -41,7 +41,7 @@ begin
   end if;
 
   select * into o from public.orders where id = p_order_id for update;
-  if o.id is null then raise exception 'Order not found'; end if;
+  if o.id is null then raise exception 'Order not found'; end if;\n  if o.table_id is null then raise exception 'This order is not linked to a dining table'; end if;\n  if not exists (select 1 from public.restaurants r where r.id = o.restaurant_id and r.status = 'active') then raise exception 'Restaurant workspace is not active'; end if;
   if o.status in ('completed','cancelled','rejected') then
     raise exception 'This table order is already closed';
   end if;
