@@ -59,7 +59,21 @@ export default function LoginPage() {
         return;
       }
       setLoading(false);
-      router.replace(membership.status === "suspended" ? "/billing?workspace=suspended" : "/workspace");
+      const staffDestination: Record<string,string> = {
+        kitchen: "/kitchen",
+        waiter: "/service-requests",
+        cashier: "/orders",
+        manager: "/workspace",
+      };
+      const destination = membership.status === "suspended"
+        ? "/billing?workspace=suspended"
+        : staffDestination[membership.role ?? ""] ?? "/login";
+      if (destination === "/login") {
+        await supabase.auth.signOut();
+        setError("This account does not have a supported staff role. Contact the restaurant owner.");
+        return;
+      }
+      router.replace(destination);
       router.refresh();
       return;
     }
