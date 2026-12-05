@@ -4,7 +4,7 @@ import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, ChefHat, Check, Clock3, Flame, LoaderCircle, Plus, Printer, RefreshCw, Search } from "lucide-react";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
-import { PortalMobileNav } from "@/components/portal-navigation";
+import "./kitchen.css";
 
 type KitchenSupabaseClient = NonNullable<ReturnType<typeof getSupabaseBrowserClient>>;
 type KitchenRpcResponse = { data: unknown; error: { message: string } | null };
@@ -37,6 +37,7 @@ export default function KitchenDisplayPage() {
   const [items, setItems] = useState<KitchenItem[]>([]);
   const [kitchenStatuses, setKitchenStatuses] = useState<KitchenStatus[]>([]);
   const [stationFilter, setStationFilter] = useState("all");
+  const [activeLane, setActiveLane] = useState<"new" | "preparing" | "ready">("new");
   const [assignedStationIds, setAssignedStationIds] = useState<string[]>([]);
   const [stationAssignmentsConfigured, setStationAssignmentsConfigured] = useState(false);
   const [stationStaff, setStationStaff] = useState<KitchenStaff[]>([]);
@@ -69,6 +70,7 @@ export default function KitchenDisplayPage() {
     const ctx = (context ?? {}) as { disabled?: boolean; memberships?: Membership[] };
     const current = ctx.memberships?.[0] ?? null;
     if (ctx.disabled || !current) { setError("No active restaurant workspace is linked to this account."); setLoading(false); return; }
+    if (!["kitchen", "owner", "manager"].includes(current.role)) { router.replace(current.role === "waiter" ? "/service-requests" : "/orders"); return; }
     if ((current as {status?:string}).status === "suspended") { router.replace("/billing?workspace=suspended"); return; }
     setRestaurant(current);
     const { data: restaurantConfig } = await supabase.from("restaurants").select("timezone").eq("id", current.restaurant_id).maybeSingle();
@@ -179,6 +181,16 @@ export default function KitchenDisplayPage() {
     return matchesBranch && matchesStation && matchesSearch && (!priorityOnly || order.priority);
   }), [orders, items, stationFilter, kitchenStatuses, kitchenSearch, priorityOnly, branchFilter, branches]);
 
+  const itemStatus = (itemId: string) => kitchenStatuses.find(row => row.order_item_id === itemId)?.status ?? "accepted";
+  const laneItems = (orderId: string, lane: "new" | "preparing" | "ready") => items.filter(item => {
+    if (item.order_id !== orderId) return false;
+    const resolvedStation = item.station_id ?? kitchenStatuses.find(row => row.order_item_id === item.id)?.station_id;
+    if (stationFilter !== "all" && resolvedStation !== stationFilter) return false;
+    const status = itemStatus(item.id);
+    return lane === "new" ? status === "accepted" : lane === "preparing" ? status === "preparing" : status === "ready";
+  });
+  const laneOrders = visibleOrders.filter(order => laneItems(order.id, activeLane).length > 0);
+  const laneCount = (lane: "new" | "preparing" | "ready") => visibleOrders.reduce((total, order) => total + laneItems(order.id, lane).length, 0);
   const branchScopedOrders = useMemo(() => orders.filter(order => branchFilter === "all" || (branchFilter === "unassigned" ? !order.branch_id : order.branch_id === branchFilter)), [orders, branchFilter]);
   const branchScopedIds = useMemo(() => new Set(branchScopedOrders.map(order => order.id)), [branchScopedOrders]);
   const branchScopedItems = useMemo(() => items.filter(item => branchScopedIds.has(item.order_id)), [items, branchScopedIds]);
@@ -296,34 +308,48 @@ export default function KitchenDisplayPage() {
   }
 
   return <main className="kds-page">
-    <header className="kds-topbar"><button onClick={() => router.push("/")}><ArrowLeft size={17}/> Workspace</button><div className="kds-brand"><span><ChefHat size={17}/></span> tapmenu<span>.</span><b>KITCHEN</b></div><div className="kds-right"><span><i/> {realtimeStatus === "live" ? "LIVE QUEUE" : realtimeStatus === "offline" ? "RECONNECTING" : "CONNECTING"}</span><button onClick={() => void loadKitchen()} disabled={loading}><RefreshCw size={14}/></button></div></header>
+    <header className="kds-topbar"><button onClick={() => router.push(restaurant?.role === "kitchen" ? "/login" : "/workspace")}><ArrowLeft size={17}/> Exit kitchen</button><div className="kds-brand"><span><ChefHat size={17}/></span> tapmenu<span>.</span><b>KITCHEN</b></div><div className="kds-right"><span><i/> {realtimeStatus === "live" ? "LIVE QUEUE" : realtimeStatus === "offline" ? "RECONNECTING" : "CONNECTING"}</span><button onClick={() => void loadKitchen()} disabled={loading}><RefreshCw size={14}/></button></div></header>
     <div className="kds-content">
-      <div className="kds-heading"><div><div className="kds-eyebrow">RESTAURANT OPERATIONS / KITCHEN</div><h1>Kitchen <em>display.</em></h1><p>{restaurant?.name ?? "Restaurant workspace"} · Starting the first station consumes configured recipe stock; insufficient stock blocks the start.</p></div>{canManage && <button className="kds-add" onClick={() => setShowStationForm(value => !value)}><Plus size={15}/> Add station</button>}</div>
+      <div className="kds-heading"><div><div className="kds-eyebrow">DEDICATED KITCHEN WORKSPACE</div><h1>Kitchen <em>control.</em></h1><p>{restaurant?.name ?? "Restaurant workspace"} · Select your station, then move each dish through its service stage.</p></div>{canManage && <button className="kds-add" onClick={() => setShowStationForm(value => !value)}><Plus size={15}/> Add station</button>}</div>
       <div className="kds-stats"><div><span>OPEN TICKETS</span><strong>{loading?"—":branchScopedOrders.length}</strong></div><div><span>ITEMS IN QUEUE</span><strong>{loading?"—":branchScopedItems.length}</strong></div><div><span>IN PREPARATION</span><strong>{loading?"—":kitchenStatuses.filter(row=>row.status==="preparing"&&branchScopedIds.has(row.order_id)).length}</strong></div><div><span>READY ITEMS</span><strong>{loading?"—":kitchenStatuses.filter(row=>row.status==="ready"&&branchScopedIds.has(row.order_id)).length}</strong></div></div>
       {showStationForm && <form className="kds-station-form" onSubmit={addStation}><input value={newStation} onChange={event=>setNewStation(event.target.value)} placeholder="Station name, e.g. Hot kitchen" required maxLength={60}/><button disabled={busy==="station"}>{busy==="station"?"Saving…":"Create station"}</button></form>}
       {notice && <div className="kds-notice">{notice}</div>}{error && <div className="kds-error">{error}</div>}
       <div className="kds-toolbar"><div><Flame size={16}/><strong>Station production</strong><span>{visibleOrders.length} active tickets</span></div><div className="kds-queue-tools"><label className="kds-branch-filter">Branch<select value={branchFilter} onChange={event=>setBranchFilter(event.target.value)}><option value="all">All branches</option>{branches.map(branch=><option key={branch.id} value={branch.id}>{branch.name}</option>)}<option value="unassigned">Unassigned</option></select></label><label className="kds-search"><Search size={14}/><input value={kitchenSearch} onChange={event=>setKitchenSearch(event.target.value)} placeholder="Search ticket or dish…"/></label><button className={priorityOnly?"kds-priority-filter active":"kds-priority-filter"} aria-pressed={priorityOnly} onClick={()=>setPriorityOnly(value=>!value)}>Priority only</button></div></div>
       <div className="kds-station-window"><div className="kds-station-window-head"><div><span className="kds-eyebrow">WORK WINDOW</span><strong>Select your station</strong></div><span>{stationFilter==="all"?"All stations":stations.find(station=>station.id===stationFilter)?.name ?? "Station"}</span></div><div className="kds-tabs">{canManage && <button className={stationFilter==="all"?"active":""} onClick={()=>setStationFilter("all")}>All stations</button>}{stations.filter(station=>!stationAssignmentsConfigured || assignedStationIds.includes(station.id)).map(station=><button key={station.id} className={stationFilter===station.id?"active":""} onClick={()=>{setStationFilter(station.id);setShowPreviousOrders(false);}}>{station.name}</button>)}</div></div>
       {canManage && stationStaff.length>0 && <section className="kds-staff-panel"><div className="kds-staff-panel-head"><div><span className="kds-eyebrow">TEAM ACCESS</span><strong>Station staff assignments</strong></div><small>Only assigned stations appear in a kitchen staff login</small></div><div className="kds-staff-grid">{stationStaff.map(member=><article key={member.user_id}><div><strong>{member.display_name}</strong><small>Kitchen staff</small></div><div className="kds-staff-stations">{stations.map(station=>{const assigned=member.station_ids.includes(station.id);return <button key={station.id} className={assigned?"assigned":""} disabled={busy===`${member.user_id}-${station.id}`} onClick={()=>void toggleStationAssignment(member.user_id,station.id,assigned)}>{assigned?"✓ ":"＋"}{station.name}</button>;})}</div></article>)}</div></section>}
-      <div className="kds-history-toggle"><button className={showPreviousOrders?"active":""} onClick={()=>{const next=!showPreviousOrders;setShowPreviousOrders(next);if(next)void loadPreviousOrders();}}><Clock3 size={15}/> Previous orders</button><span>Completed dishes and staff activity for this station</span></div>
-      {showPreviousOrders ? <section className="kds-history-panel">{historyLoading?<div className="kds-empty"><LoaderCircle className="kds-spin" size={22}/>Loading previous orders…</div>:previousOrders.length===0?<div className="kds-empty"><Clock3 size={25}/><strong>No completed dishes yet</strong><span>Completed station work will appear here with staff names.</span></div>:previousOrders.map(row=><article key={row.order_item_id} className="kds-history-row"><div><strong>#{row.order_no} · {row.dish_name}</strong><small>{row.table_code||"Takeaway"} · {row.quantity}× · {row.staff_name}</small></div><span>{row.completed_at?new Date(row.completed_at).toLocaleString("en-IN",{timeZone}):"Completed"}</span></article>)}</section> :
+      <div className="kds-history-toggle"><button className={showPreviousOrders?"active":""} onClick={()=>{const next=!showPreviousOrders;setShowPreviousOrders(next);if(next)void loadPreviousOrders();}}><Clock3 size={15}/> Completed history</button><span>Finished dishes and staff activity for this station</span></div>
+      {showPreviousOrders ? <section className="kds-history-panel">{historyLoading?<div className="kds-empty"><LoaderCircle className="kds-spin" size={22}/>Loading history…</div>:previousOrders.length===0?<div className="kds-empty"><Clock3 size={25}/><strong>No completed dishes yet</strong><span>Completed station work will appear here with staff names.</span></div>:previousOrders.map(row=><article key={row.order_item_id} className="kds-history-row"><div><strong>#{row.order_no} · {row.dish_name}</strong><small>{row.table_code||"Takeaway"} · {row.quantity}× · {row.staff_name}</small></div><span>{row.completed_at?new Date(row.completed_at).toLocaleString("en-IN",{timeZone}):"Completed"}</span></article>)}</section> :
       loading ? <div className="kds-empty"><LoaderCircle className="kds-spin" size={24}/> Loading kitchen queue…</div> :
       stations.length===0 ? <div className="kds-empty"><ChefHat size={30}/><strong>Set up your kitchen stations</strong><span>Create stations such as Roti, Tandoor, Chinese or Beverages to organise incoming tickets.</span><button onClick={()=>setShowStationForm(true)}>Create first station</button></div> :
-      stationFilter==="none" ? <div className="kds-empty"><ChefHat size={28}/><strong>No station assigned yet</strong><span>Ask your kitchen manager to assign your account to a station.</span></div> : visibleOrders.length===0 ? <div className="kds-empty"><Check size={28}/><strong>Station queue is clear</strong><span>Only dishes assigned to this station will appear here.</span></div> :
-      <div className="kds-ticket-grid">{visibleOrders.map(order=>{
-        const orderItems=items.filter(item=>item.order_id===order.id).filter(item=>{
-          const resolvedStation=item.station_id??kitchenStatuses.find(row=>row.order_item_id===item.id)?.station_id;
-          return stationFilter==="all" || resolvedStation===stationFilter;
-        });
-        return <article className={`kds-ticket ${order.priority?"priority":""}`} key={order.id}>
-          <div className="kds-ticket-head"><div><span className="kds-ticket-number">#{order.order_no}</span>{order.priority&&<i className="kds-priority">PRIORITY</i>}</div><div className="kds-ticket-head-actions"><span className={`kds-ticket-time ${clockNow-Date.parse(order.created_at)>=20*60*1000?"waiting":""}`} title="Time since order was placed"><Clock3 size={13}/>{elapsed(order.created_at)}</span></div></div>
-          <div className="kds-ticket-table">{order.table_code ? `TABLE ${order.table_code}` : "TAKEAWAY"} <small>{order.branch_id ? branches.find(branch=>branch.id===order.branch_id)?.name ?? "Other branch" : "Unassigned branch"}</small></div>
-          <div className="kds-ticket-items">{orderItems.map(item=>{const state=kitchenStatuses.find(row=>row.order_item_id===item.id)?.status??"accepted";return <div className={`kds-line kds-line-${state}`} key={item.id}><strong>{item.quantity}×</strong><div><b>{item.name_snapshot}</b>{item.variant_name_snapshot&&<small>{item.variant_name_snapshot}</small>}{item.instructions&&<small className="kds-instructions">Note: {item.instructions}</small>}<small className="kds-item-status">{state==="accepted"?"TO BE PREPARED":state==="preparing"?"BEING PREPARED":state==="ready"?"READY TO SERVE":state.toUpperCase()}</small></div>{state!=="ready"&&state!=="completed"&&<button className={state==="preparing"?"kds-ready-action":"kds-start-action"} disabled={busy===item.id} onClick={()=>void changeItemStatus(item,state==="preparing"?"ready":"preparing")}>{busy===item.id?<LoaderCircle size={13}/>:<Check size={13}/>} {state==="preparing"?"Mark ready":"Start preparing"}</button>}</div>;})}</div>
-          {order.notes&&<div className="kds-ticket-note">Order note: {order.notes}</div>}
-        </article>;
-      })}</div>}
+      stationFilter==="none" ? <div className="kds-empty"><ChefHat size={28}/><strong>No station assigned yet</strong><span>Ask your kitchen manager to assign your account to a station.</span></div> :
+      <section className="kds-workflow">
+        <div className="kds-lane-tabs" role="tablist" aria-label="Kitchen order stages">
+          <button type="button" className={activeLane==="new"?"active lane-new":"lane-new"} onClick={()=>setActiveLane("new")}><span>New Orders</span><b>{laneCount("new")}</b></button>
+          <button type="button" className={activeLane==="preparing"?"active lane-preparing":"lane-preparing"} onClick={()=>setActiveLane("preparing")}><span>Preparing</span><b>{laneCount("preparing")}</b></button>
+          <button type="button" className={activeLane==="ready"?"active lane-ready":"lane-ready"} onClick={()=>setActiveLane("ready")}><span>To Be Served</span><b>{laneCount("ready")}</b></button>
+        </div>
+        {laneOrders.length===0 ? <div className="kds-empty"><Check size={28}/><strong>{activeLane==="new"?"No new orders":activeLane==="preparing"?"Nothing is being prepared":"Nothing waiting to be served"}</strong><span>New dishes will appear here automatically when their status changes.</span></div> :
+        <div className="kds-ticket-grid">{laneOrders.map(order=>{
+          const orderItems=laneItems(order.id,activeLane);
+          const ageMinutes=Math.max(0,Math.floor((clockNow-Date.parse(order.created_at))/60000));
+          const ageTone=ageMinutes>=30?"critical":ageMinutes>=20?"late":ageMinutes>=10?"warm":"fresh";
+          return <article className={`kds-ticket kds-ticket-modern age-${ageTone} ${order.priority?"priority":""}`} key={order.id}>
+            <div className="kds-ticket-head"><div><span className="kds-ticket-number">#${order.order_no}</span>{order.priority&&<i className="kds-priority">PRIORITY</i>}</div><div className="kds-ticket-head-actions"><span className="kds-ticket-time"><Clock3 size={13}/>{elapsed(order.created_at)}</span></div></div>
+            <div className="kds-ticket-table">{order.table_code ? `TABLE ${order.table_code}` : "TAKEAWAY"} <small>{order.branch_id ? branches.find(branch=>branch.id===order.branch_id)?.name ?? "Other branch" : "Unassigned branch"}</small></div>
+            <div className="kds-ticket-items">{orderItems.map(item=>{const state=itemStatus(item.id);return <div className={`kds-line kds-line-${state}`} key={item.id}>
+              <strong>{item.quantity}×</strong><div className="kds-dish-detail"><b>{item.name_snapshot}</b>
+                {item.variant_name_snapshot&&<small className="kds-customization"><span>Variant</span>{item.variant_name_snapshot}</small>}
+                {item.instructions&&<small className="kds-instructions"><span>Customization / Note</span>{item.instructions}</small>}
+                <small className="kds-item-status">{state==="accepted"?"NEW ORDER":state==="preparing"?"PREPARING":"READY · TO BE SERVED"}</small>
+              </div>
+              <button className={activeLane==="new"?"kds-start-action":"kds-ready-action"} disabled={busy===item.id} onClick={()=>void changeItemStatus(item,activeLane==="new"?"preparing":"ready")}>{busy===item.id?<LoaderCircle size={14}/>:<Check size={14}/>} {busy===item.id?"Updating…":activeLane==="new"?"Start Preparing":"Mark Ready"}</button>
+            </div>;})}</div>
+            {order.notes&&<div className="kds-ticket-note"><b>Order note</b>{order.notes}</div>}
+            <div className="kds-ticket-footer"><span>{orderItems.length} dish{orderItems.length===1?"":"es"} in this station</span><button type="button" onClick={()=>printKitchenTicket(order,stationFilter==="all"?undefined:stationFilter)}><Printer size={13}/> Print ticket</button></div>
+          </article>;
+        })}</div>}
+      </section>}
       <footer className="kds-footer"><span>TapMenu · Kitchen operations</span><span>Updates are validated by Supabase kitchen permissions.</span></footer>
     </div>
-  <PortalMobileNav />
   </main>;
 }

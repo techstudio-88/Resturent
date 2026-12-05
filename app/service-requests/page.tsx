@@ -21,7 +21,7 @@ export default function ServiceRequestsPage() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const notifiedRequestIds = useRef<Set<string>>(new Set());
-  const canHandle = ["owner", "manager", "waiter"].includes(restaurant?.role ?? "");
+  const canHandle = restaurant?.role === "waiter";
 
   const load = useCallback(async (silent = false) => {
     const supabase = getSupabaseBrowserClient();
@@ -37,6 +37,7 @@ export default function ServiceRequestsPage() {
     const member = ctx.memberships?.[0] ?? null;
     if (!member) { router.replace(ctx.is_platform_admin ? "/platform" : "/onboarding"); return; }
     if (member.status === "suspended") { router.replace("/billing?workspace=suspended"); return; }
+    if (member.role !== "waiter") { router.replace(member.role === "kitchen" ? "/kitchen" : "/workspace"); return; }
     setRestaurant(member);
     const { data, error: queryError } = await supabase.from("assistance_requests")
       .select("id,restaurant_id,table_id,table_code,kind,message,status,created_at,resolved_at")
