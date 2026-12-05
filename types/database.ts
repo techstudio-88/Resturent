@@ -2026,6 +2026,7 @@ export type Database = {
     }
     Functions: {
       staff_add_item_to_table_order: { Args: { p_order_id: string; p_menu_item_id: string; p_quantity?: number }; Returns: Json }
+      staff_add_water_bottle_to_table_order: { Args: { p_order_id: string; p_price_paise: number; p_quantity?: number }; Returns: Json }
       create_public_assistance: {
         Args: {
           p_card_token: string
