@@ -95,7 +95,7 @@ export default function KitchenDisplayPage() {
     const stationName = stationFilter === "all" ? "किचन" : stations.find(station => station.id === stationFilter)?.name ?? "किचन";
     const dishLines = stationItems.map(item => {
       const details = [item.variant_name_snapshot, item.instructions].filter(Boolean).join("। ");
-      return `${item.quantity} ${item.name_snapshot}${details ? `। कस्टमाइजेशन: ${details}` : ""}`;
+      return `${item.station_name || stationName} स्टेशन पर ${item.quantity} ${item.name_snapshot}${details ? `। कस्टमाइजेशन: ${details}` : ""}`;
     }).join("। ");
     const orderText = `नया ऑर्डर। ${stationName} स्टेशन के लिए। ऑर्डर नंबर ${order.order_no}। ${order.table_code ? `टेबल नंबर ${order.table_code}` : "टेक अवे ऑर्डर"}। ${dishLines}। ${order.notes ? `ऑर्डर नोट: ${order.notes}।` : ""}`;
     window.speechSynthesis.cancel();
