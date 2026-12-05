@@ -28,6 +28,9 @@ export default function TablesPage() {
   const [availableMenuItems, setAvailableMenuItems] = useState<FloorMenuItem[]>([]);
   const [selectedMenuItem, setSelectedMenuItem] = useState("");
   const [itemQuantity, setItemQuantity] = useState("1");
+  const [waterPriceMode, setWaterPriceMode] = useState<"free" | "20" | "30" | "custom">("20");
+  const [customWaterPrice, setCustomWaterPrice] = useState("40");
+  const [waterQuantity, setWaterQuantity] = useState("1");
   const [billBusy, setBillBusy] = useState(false);
   const [nfcCards, setNfcCards] = useState<NfcCard[]>([]);
   const [branchId, setBranchId] = useState("");
@@ -236,6 +239,26 @@ export default function TablesPage() {
     await loadFloor(true);
   }
 
+  async function addWaterBottleToTableBill() {
+    const supabase = getSupabaseBrowserClient();
+    if (!supabase || !selectedTable || billBusy) return;
+    const targetOrder = [...selectedTableOrders].reverse().find(order => order.payment_status !== "paid");
+    if (!targetOrder) { setError("There is no unpaid running order on this table. Place a new table order first."); return; }
+    const quantity = Number(waterQuantity);
+    const customRupees = Number(customWaterPrice);
+    if (!Number.isInteger(quantity) || quantity < 1 || quantity > 50) { setError("Quantity must be between 1 and 50."); return; }
+    if (waterPriceMode === "custom" && (!Number.isFinite(customRupees) || customRupees < 0 || customRupees > 100000 || !/^\\d+(\\.\\d{1,2})?$/.test(customWaterPrice.trim()))) { setError("Enter a valid custom water bottle price."); return; }
+    const pricePaise = waterPriceMode === "free" ? 0 : waterPriceMode === "20" ? 2000 : waterPriceMode === "30" ? 3000 : Math.round(customRupees * 100);
+    setBillBusy(true); setError(""); setNotice("");
+    const { data, error: addError } = await supabase.rpc("staff_add_water_bottle_to_table_order", { p_order_id: targetOrder.id, p_price_paise: pricePaise, p_quantity: quantity });
+    setBillBusy(false);
+    if (addError) { setError(addError.message); return; }
+    const result = data as { item_name?: string; order_no?: number } | null;
+    setNotice((result?.item_name ?? "Water bottle") + " added to Order #" + (result?.order_no ?? targetOrder.order_no) + ".");
+    setWaterQuantity("1");
+    await loadFloor(true);
+  }
+
   async function settleTableBill() {
     const supabase = getSupabaseBrowserClient();
     if (!supabase || !selectedTable || !canSettleBill || billBusy) return;
@@ -306,6 +329,7 @@ export default function TablesPage() {
         <small>{new Date(order.created_at).toLocaleString("en-IN",{dateStyle:"medium",timeStyle:"short"})} · {order.status.replaceAll("_"," ")}</small>
         <div className="floor-bill-lines">{orderItems.filter(item=>item.order_id===order.id).map(item=><div key={item.id}><span>{item.quantity}× {item.name_snapshot}</span><b>{money(item.line_total_paise)}</b></div>)}</div>
       </article>)}</div> : <p className="floor-bill-empty">No running order is linked to this table.</p>}
+      {selectedTableOrders.some(order=>order.payment_status!=="paid") && ["owner","manager","waiter"].includes(restaurant?.role??"") && <div className="floor-bill-add floor-water-add"><span className="floor-kicker">WATER BOTTLE · QUICK BILL ADD</span><div className="floor-water-price-options" role="group" aria-label="Water bottle price">{([{value:"free",label:"Free",price:"₹0"},{value:"20",label:"+₹20",price:"₹20"},{value:"30",label:"+₹30",price:"₹30"},{value:"custom",label:"Custom",price:"Set price"}] as const).map(option=><button type="button" key={option.value} className={waterPriceMode===option.value?"selected":""} aria-pressed={waterPriceMode===option.value} onClick={()=>setWaterPriceMode(option.value)}><strong>{option.label}</strong><small>{option.price}</small></button>)}</div>{waterPriceMode==="custom" && <label className="floor-water-custom">Custom price (₹)<input type="number" min="0" max="100000" step="0.01" value={customWaterPrice} onChange={event=>setCustomWaterPrice(event.target.value)} placeholder="Enter amount"/></label>}<div className="floor-water-quantity"><label>Quantity<input type="number" min="1" max="50" value={waterQuantity} onChange={event=>setWaterQuantity(event.target.value)}/></label><button className="floor-primary" disabled={billBusy} onClick={()=>void addWaterBottleToTableBill()}>{billBusy?"Saving…":"Add water to bill"}</button></div><small>Added to the latest unpaid running order for this table. It will appear in the order and payment history.</small></div>}
       {selectedTableOrders.some(order=>order.payment_status!=="paid") && ["owner","manager","waiter"].includes(restaurant?.role??"") && <div className="floor-bill-add"><span className="floor-kicker">ADD ITEM TO THIS TABLE BILL</span><div><select value={selectedMenuItem} onChange={e=>setSelectedMenuItem(e.target.value)}><option value="">Choose an available menu item</option>{availableMenuItems.map(item=><option key={item.id} value={item.id}>{item.name} · {money(item.base_price_paise)}</option>)}</select><input aria-label="Quantity" type="number" min="1" max="50" value={itemQuantity} onChange={e=>setItemQuantity(e.target.value)}/></div><button className="floor-primary" disabled={!selectedMenuItem||billBusy} onClick={()=>void addItemToTableBill()}>{billBusy?"Saving…":"Add item to bill"}</button><small>Simple available items only. Items with required variants/customizations must be added through the full order flow.</small></div>}
       {canSettleBill && selectedTableOrders.some(order=>order.payment_status!=="paid") && <button className="floor-primary floor-bill-pay" disabled={billBusy} onClick={()=>void settleTableBill()}>{billBusy?"Processing…":"Mark full table bill paid · "+money(selectedTableOrders.reduce((sum,order)=>sum+(order.payment_status==="paid"?0:order.total_paise),0))}</button>}
       <div className="floor-bill-history"><a href="/orders">Open order history & all orders</a></div>
