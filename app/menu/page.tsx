@@ -52,6 +52,7 @@ export default function MenuManagementPage() {
   const [recipeSaving, setRecipeSaving] = useState(false);
   const canManage = ["owner", "manager"].includes(restaurant?.role ?? "");
   const [activeCategory, setActiveCategory] = useState("all");
+  const [displayLimit, setDisplayLimit] = useState(24);
   const [search, setSearch] = useState("");
   const [featuredOnly, setFeaturedOnly] = useState(false);
   const [foodPreferenceFilter, setFoodPreferenceFilter] = useState("all");
@@ -140,6 +141,8 @@ export default function MenuManagementPage() {
     (spiceFilter === "all" || item.spice_level === spiceFilter) &&
     (item.name.toLowerCase().includes(search.toLowerCase()) || (item.description ?? "").toLowerCase().includes(search.toLowerCase()) || (item.custom_tags ?? []).some(tag => tag.toLowerCase().includes(search.toLowerCase())))
   ), [items, activeCategory, search, featuredOnly, foodPreferenceFilter, spiceFilter]);
+
+  useEffect(() => { setDisplayLimit(24); }, [activeCategory, search, featuredOnly, foodPreferenceFilter, spiceFilter]);
 
   const customTagSuggestions = useMemo(() => Array.from(new Set(items.flatMap(item => item.custom_tags ?? []))).sort((a,b) => a.localeCompare(b)), [items]);
 
@@ -305,10 +308,10 @@ export default function MenuManagementPage() {
       setImageUploading(true);
       const extension = itemImageFile.name.split(".").pop()?.toLowerCase().replace(/[^a-z0-9]/g, "") || "jpg";
       const storagePath = `${restaurant.restaurant_id}/${crypto.randomUUID()}.${extension}`;
-      const { error: uploadError } = await supabase.storage.from("menu-images").upload(storagePath, itemImageFile, { contentType: itemImageFile.type, upsert: false });
+      const { error: uploadError } = await supabase.storage.from("tapmenu-menu-images").upload(storagePath, itemImageFile, { contentType: itemImageFile.type, upsert: false, cacheControl: "31536000" });
       setImageUploading(false);
-      if (uploadError) { setNotice(`Image upload failed: ${uploadError.message}. Check the menu-images storage bucket and its restaurant-scoped upload policy.`); return; }
-      imageUrl = supabase.storage.from("menu-images").getPublicUrl(storagePath).data.publicUrl;
+      if (uploadError) { setNotice(`Image upload failed: ${uploadError.message}. The upload bucket or restaurant permission is not configured correctly.`); return; }
+      imageUrl = supabase.storage.from("tapmenu-menu-images").getPublicUrl(storagePath).data.publicUrl;
     }
     const duplicateItem = items.some(row => row.id !== editingItem?.id && row.category_id === itemCategory && row.name.trim().toLocaleLowerCase() === itemName.trim().toLocaleLowerCase());
     if (duplicateItem) { setNotice("This menu category already contains an item with that name."); return; }
@@ -426,7 +429,7 @@ export default function MenuManagementPage() {
         {error && <div className="menu-error">{error}</div>}
         {loading ? <div className="menu-item-list menu-skeleton-grid" aria-label="Loading menu items" aria-busy="true">{Array.from({length:4},(_,index)=><article className="menu-item-card menu-item-skeleton" key={index}><div className="menu-skeleton-art"/><div className="menu-skeleton-copy"><i/><i/><i/></div><div className="menu-skeleton-price"/><div className="menu-skeleton-controls"><i/><i/><i/></div></article>)}</div> :
           visibleItems.length === 0 ? <div className="menu-empty"><Utensils size={24}/><strong>No menu items found</strong><span>Add your first item or change the search filter.</span></div> :
-          <div className="menu-item-list">{visibleItems.map(item => {
+          <div className="menu-item-list">{visibleItems.slice(0, displayLimit).map(item => {
             const category = categories.find(row => row.id === item.category_id);
             return <article className="menu-item-card" key={item.id}>
               <div className="menu-item-art">{item.image_url ? <img src={item.image_url} alt="" /> : <Utensils size={22}/>}</div>
@@ -443,6 +446,7 @@ export default function MenuManagementPage() {
             </article>;
           })}</div>
         }
+      {visibleItems.length > displayLimit && <div className="menu-load-more"><span>Showing {Math.min(displayLimit, visibleItems.length)} of {visibleItems.length} dishes</span><button type="button" onClick={() => setDisplayLimit(limit => Math.min(limit + 24, visibleItems.length))}>Load 24 more <Plus size={14}/></button></div>}
       </section>
       <footer className="menu-footer"><span>TapMenu · Restaurant OS</span><span>Changes are saved directly to your restaurant database.</span></footer>
     </div>
