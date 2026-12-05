@@ -2,11 +2,11 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Check, LoaderCircle, Minus, Plus, Search, ShoppingBag, Utensils, X } from "lucide-react";
+import { ArrowLeft, Check, LoaderCircle, Minus, Plus, Search, ShoppingBag, Utensils } from "lucide-react";
 import Link from "next/link";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { PortalMobileNav } from "@/components/portal-navigation";
-import "./waiter.css";
+import "../waiter.css";
 
 type Member = { restaurant_id: string; role: string; name: string };
 type DiningTable = { id: string; code: string; label: string; active: boolean; seats: number };
@@ -17,7 +17,6 @@ const rupees = (paise: number) => new Intl.NumberFormat("en-IN",{style:"currency
 
 export default function WaiterNewOrderPage() {
   const router = useRouter();
-  const [member,setMember] = useState<Member|null>(null);
   const [tables,setTables] = useState<DiningTable[]>([]);
   const [menu,setMenu] = useState<MenuItem[]>([]);
   const [tableCode,setTableCode] = useState("");
@@ -39,7 +38,6 @@ export default function WaiterNewOrderPage() {
     if (ctxError || context.disabled || !current || !["waiter","owner","manager"].includes(current.role)) {
       router.replace("/login"); return;
     }
-    setMember(current);
     const [tableResult,menuResult] = await Promise.all([
       supabase.from("tables").select("id,code,label,active,seats").eq("restaurant_id",current.restaurant_id).eq("active",true).order("code"),
       supabase.from("menu_items").select("id,name,description,base_price_paise,category_id,available").eq("restaurant_id",current.restaurant_id).eq("available",true).order("sort").limit(300)
