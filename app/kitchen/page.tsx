@@ -2,7 +2,7 @@
 
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, AudioLines, Bell, ChefHat, Check, Clock3, Flame, LoaderCircle, Plus, Printer, RefreshCw, Search, Volume2, VolumeX } from "lucide-react";
+import { ArrowLeft, AudioLines, Bell, ChefHat, Check, Clock3, Flame, LoaderCircle, Plus, Printer, RefreshCw, Search, Volume2 } from "lucide-react";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import "./kitchen.css";
 
