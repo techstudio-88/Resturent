@@ -21,7 +21,7 @@ export default function LoginPage() {
     setError("");
     const supabase = getSupabaseBrowserClient();
     if (!supabase) {
-      setError("Supabase is not configured. Add the project URL and publishable key to your environment.");
+      setError("Supabase connection is missing. Check NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY in this deployment, then redeploy.");
       return;
     }
     setLoading(true);
