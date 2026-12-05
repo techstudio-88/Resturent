@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
+import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Armchair, Check, CirclePlus, Clock3, LoaderCircle, MapPin, Plus, RefreshCw, Search, Users, Utensils, Copy, ExternalLink, QrCode, Pencil, X } from "lucide-react";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
@@ -50,6 +50,7 @@ export default function TablesPage() {
   const [copiedTable, setCopiedTable] = useState("");
   const [qrTable, setQrTable] = useState<DiningTable | null>(null);
   const [selectedTable, setSelectedTable] = useState<DiningTable | null>(null);
+  const autoOpenedTableRef = useRef(false);
   const [showQrSheet, setShowQrSheet] = useState(false);
   const [realtimeStatus, setRealtimeStatus] = useState<"connecting" | "live" | "offline">("connecting");
 
@@ -112,6 +113,14 @@ export default function TablesPage() {
     });
     return () => subscription.unsubscribe();
   }, [loadFloor, router]);
+
+  useEffect(() => {
+    if (loading || autoOpenedTableRef.current || typeof window === "undefined") return;
+    const requestedCode = new URLSearchParams(window.location.search).get("table")?.trim().toLowerCase();
+    if (!requestedCode) return;
+    const requestedTable = tables.find(table => table.code.toLowerCase() === requestedCode);
+    if (requestedTable) { setSelectedTable(requestedTable); autoOpenedTableRef.current = true; }
+  }, [loading, tables]);
 
   useEffect(() => {
     const supabase = getSupabaseBrowserClient();
