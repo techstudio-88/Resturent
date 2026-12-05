@@ -214,7 +214,8 @@ export default function TablesPage() {
   }
 
   const selectedTableOrders = selectedTable ? activeOrders.filter(order => order.table_id === selectedTable.id).sort((a,b) => Date.parse(a.created_at)-Date.parse(b.created_at)) : [];
-  const selectedTableTotal = selectedTableOrders.reduce((sum,order) => sum + order.total_paise,0);\n  const selectedTableDue = selectedTableOrders.reduce((sum,order) => sum + (order.payment_status === "paid" ? 0 : order.total_paise),0);
+  const selectedTableTotal = selectedTableOrders.reduce((sum,order) => sum + order.total_paise,0);
+  const selectedTableDue = selectedTableOrders.reduce((sum,order) => sum + (order.payment_status === "paid" ? 0 : order.total_paise),0);
   const canSettleBill = ["owner","manager","cashier"].includes(restaurant?.role ?? "");
 
   async function addItemToTableBill() {
