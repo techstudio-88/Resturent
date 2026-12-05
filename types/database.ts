@@ -2462,7 +2462,7 @@ export type Database = {
           p_code: string
           p_description: string
           p_features: Json
-          p_id: string
+          p_id: string | null
           p_interval: string
           p_is_active: boolean
           p_limits: Json
