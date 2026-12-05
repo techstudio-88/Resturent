@@ -6,7 +6,7 @@ import Link from "next/link";
 import { ArrowLeft, Droplets, LoaderCircle, Plus, Minus, CheckCircle2 } from "lucide-react";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { PortalMobileNav } from "@/components/portal-navigation";
-import "./waiter.css";
+import "../waiter.css";
 
 type Member={restaurant_id:string;role:string};
 type TableRow={id:string;code:string;label:string};
