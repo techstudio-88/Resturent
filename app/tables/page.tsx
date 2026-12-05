@@ -61,7 +61,7 @@ export default function TablesPage() {
     const [branchResult, tableResult, orderResult, cardResult] = await Promise.all([
       supabase.from("branches").select("*").eq("restaurant_id", current.restaurant_id).eq("active", true).order("created_at"),
       supabase.from("tables").select("*").eq("restaurant_id", current.restaurant_id).order("code"),
-      supabase.from("orders").select("table_id,status,created_at,order_no").eq("restaurant_id", current.restaurant_id).not("table_id", "is", null).order("created_at", { ascending: false }).limit(250),
+      supabase.from("orders").select("table_id,status,created_at,order_no").eq("restaurant_id", current.restaurant_id).not("table_id", "is", null).not("status", "in", "(completed,cancelled,rejected)").order("created_at", { ascending: false }).limit(250),
       supabase.from("nfc_cards").select("*").eq("restaurant_id", current.restaurant_id).eq("active", true),
     ]);
     if (branchResult.error || tableResult.error || orderResult.error || cardResult.error) {
