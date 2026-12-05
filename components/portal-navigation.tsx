@@ -63,7 +63,7 @@ export function PortalMobileNav() {
   const adminItems = isPlatformConsole ? adminPlatformItems : adminPortalItems;
   const isWaiter = memberRole === "waiter";
   const items = isAdmin ? adminItems : isWaiter ? waiterItems : ownerItems;
-  const desktopItems = isAdmin ? adminItems : isWaiter ? waiterItems : [...ownerItems.slice(0, 3), ...extraItems, ...ownerItems.slice(3), { href: "/customers", label: "Customers", icon: Users }, { href: "/billing", label: "Billing", icon: Wallet }, { href: "/team", label: "Team", icon: Users }, { href: "/settings", label: "Settings", icon: Settings2 }];
+  const desktopItems = isAdmin ? adminItems : isWaiter ? waiterItems : [...ownerItems.slice(0, 3), ...extraItems.filter(item => item.href !== "/analytics"), ...ownerItems.slice(3), { href: "/customers", label: "Customers", icon: Users }, { href: "/billing", label: "Billing", icon: Wallet }, { href: "/team", label: "Team", icon: Users }, { href: "/settings", label: "Settings", icon: Settings2 }];
   // Workspace owns its own five-item mobile dock; never render a second dock there.
   const hasNativeWorkspaceDock = pathname === "/workspace";
   const isActive = (href: string) => {
