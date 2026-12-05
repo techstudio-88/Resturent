@@ -72,6 +72,7 @@ export default function TablesPage() {
       supabase.from("tables").select("*").eq("restaurant_id", current.restaurant_id).order("code"),
       supabase.from("orders").select("id,table_id,status,created_at,order_no,total_paise,payment_status,table_code").eq("restaurant_id", current.restaurant_id).not("table_id", "is", null).not("status", "in", "(completed,cancelled,rejected)").order("created_at", { ascending: false }).limit(250),
       supabase.from("nfc_cards").select("*").eq("restaurant_id", current.restaurant_id).eq("active", true),
+      supabase.from("menu_items").select("id,name,base_price_paise").eq("restaurant_id", current.restaurant_id).eq("available", true).order("name").limit(300),
     ]);
     if (branchResult.error || tableResult.error || orderResult.error || cardResult.error || menuResult.error) {
       setError(branchResult.error?.message || tableResult.error?.message || orderResult.error?.message || cardResult.error?.message || menuResult.error?.message || "Unable to load floor data.");
