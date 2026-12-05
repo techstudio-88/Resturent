@@ -1,4 +1,5 @@
--- Role-aware staff alerts plus private guest order push subscriptions.\n
+-- Role-aware staff alerts plus private guest order push subscriptions.
+
 create table if not exists public.notification_reads (
  notification_id bigint not null references public.notifications(id) on delete cascade,
  user_id uuid not null references auth.users(id) on delete cascade,
