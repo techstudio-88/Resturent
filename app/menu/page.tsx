@@ -38,6 +38,16 @@ const spiceLevels = [
 ] as const;
 const preferenceLabel = (value: string) => foodPreferences.find(option => option.value === value)?.short ?? "Not set";
 const spiceLabel = (value: string) => spiceLevels.find(option => option.value === value)?.short ?? "Not set";
+type MenuPreset = { label:string; keywords:string[]; sizes:string[]; addons:{name:string;price:number}[] };
+const customizationPresets:MenuPreset[] = [
+ {label:"Pizza",keywords:["pizza"],sizes:["Small","Medium","Large"],addons:[{name:"Extra Cheese",price:40},{name:"Olives",price:25},{name:"Jalapeños",price:20},{name:"Mushrooms",price:30},{name:"Sweet Corn",price:25},{name:"Paneer",price:45}]},
+ {label:"Roti / Naan",keywords:["roti","naan","kulcha","paratha"],sizes:["Half","Full"],addons:[{name:"Butter",price:15},{name:"Extra Ghee",price:15},{name:"Cheese",price:35}]},
+ {label:"Beverage",keywords:["drink","juice","shake","coffee","tea","lassi"],sizes:["Small","Medium","Large"],addons:[{name:"Extra Ice",price:0},{name:"Less Sugar",price:0},{name:"Extra Shot",price:35}]},
+ {label:"Pasta",keywords:["pasta","macaroni"],sizes:["Small","Regular","Large"],addons:[{name:"Extra Cheese",price:35},{name:"Mushrooms",price:30},{name:"Olives",price:25},{name:"Jalapeños",price:20}]},
+ {label:"Burger / Sandwich",keywords:["burger","sandwich","wrap"],sizes:["Single","Double"],addons:[{name:"Extra Cheese",price:25},{name:"Extra Patty",price:60},{name:"Jalapeños",price:15}]},
+ {label:"Rice / Biryani",keywords:["rice","biryani","pulao"],sizes:["Half","Full"],addons:[{name:"Raita",price:25},{name:"Extra Gravy",price:30},{name:"Boiled Egg",price:20}]},
+];
+
 
 export default function MenuManagementPage() {
   const router = useRouter();
@@ -462,7 +472,7 @@ export default function MenuManagementPage() {
     {customItem && <div className="menu-modal-backdrop" onClick={() => setCustomItem(null)}><section className="menu-modal menu-custom-modal" onClick={event=>event.stopPropagation()}>
       <button className="menu-modal-close" onClick={()=>setCustomItem(null)} aria-label="Close"><X size={18}/></button>
       <div className="menu-modal-eyebrow">DISH CUSTOMISATION</div><h2>Sizes & add-ons · {customItem.name}</h2><p>Edit existing groups or create a new one. Saving updates the selected group instead of duplicating it.</p>
-      <form onSubmit={saveCustomization}><h3>Sizes / variants</h3>
+      <form onSubmit={saveCustomization}><h3>Quick setup · recommended presets</h3><div className="menu-preset-row">{customizationPresets.map(preset=><button type="button" key={preset.label} className="menu-preset-chip" onClick={()=>{setVariantDrafts(preset.sizes.map(name=>({name,price:"0"})));setAddonGroupName(preset.label==="Roti / Naan"?"Bread add-ons":preset.label+" add-ons");setAddonKind("multiple");setAddonRequired(false);setAddonAllowQuantity(true);setAddonOptions(preset.addons.map(option=>({name:option.name,price:String(option.price),available:true,is_default:false})));setSelectedGroupId(null);setNotice(preset.label+" preset loaded. Review prices and save to apply.");}}><span>✦</span>{preset.label}</button>)}</div><p className="menu-preset-hint">Presets are editable suggestions. Review each price and remove anything your restaurant does not offer.</p><h3>Sizes / variants</h3>
         {variantDrafts.map((row,index)=><div className="menu-custom-row" key={row.id??index}><label>Size<input required value={row.name} onChange={event=>setVariantDrafts(old=>old.map((v,i)=>i===index?{...v,name:event.target.value}:v))}/></label><label>Extra price (₹)<input type="number" min="0" step="0.01" value={row.price} onChange={event=>setVariantDrafts(old=>old.map((v,i)=>i===index?{...v,price:event.target.value}:v))}/></label><button type="button" onClick={()=>setVariantDrafts(old=>old.filter((_,i)=>i!==index))} aria-label="Remove size"><X size={15}/></button></div>)}
         <button type="button" className="menu-secondary" onClick={()=>setVariantDrafts(old=>[...old,{name:"",price:"0"}])}><Plus size={14}/> Add size</button>
         <div className="menu-custom-divider"/><h3>Existing customization groups</h3>

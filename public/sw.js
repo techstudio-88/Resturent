@@ -33,3 +33,46 @@ self.addEventListener("fetch", (event) => {
     return cached || network;
   }));
 });
+
+self.addEventListener("push", (event) => {
+  let payload = {};
+  try {
+    payload = event.data ? event.data.json() : {};
+  } catch {
+    payload = { title: "TapMenu update", body: event.data?.text() || "Open TapMenu to view the latest update." };
+  }
+  const title = typeof payload.title === "string" ? payload.title : "TapMenu update";
+  const options = {
+    body: typeof payload.body === "string" ? payload.body : "Open TapMenu to view the latest update.",
+    icon: typeof payload.icon === "string" ? payload.icon : "/icons/icon-192.png",
+    badge: typeof payload.badge === "string" ? payload.badge : "/icons/icon-192.png",
+    tag: typeof payload.tag === "string" ? payload.tag : "tapmenu-update",
+    renotify: true,
+    requireInteraction: true,
+    vibrate: [180, 90, 180],
+    data: payload.data && typeof payload.data === "object" ? payload.data : { url: "/" },
+  };
+  event.waitUntil(self.registration.showNotification(title, options));
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const rawTarget = event.notification.data?.url || "/workspace";
+  let target;
+  try {
+    target = new URL(rawTarget, self.location.origin);
+    if (target.origin !== self.location.origin) target = new URL("/workspace", self.location.origin);
+  } catch {
+    target = new URL("/workspace", self.location.origin);
+  }
+  event.waitUntil((async () => {
+    const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    for (const client of windows) {
+      if (client.url.startsWith(self.location.origin) && "focus" in client) {
+        if ("navigate" in client && client.url !== target.href) await client.navigate(target.href);
+        return client.focus();
+      }
+    }
+    return self.clients.openWindow(target.href);
+  })());
+});

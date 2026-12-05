@@ -95,7 +95,7 @@ export default function PlatformPage(){
  async function savePlan(e:FormEvent){e.preventDefault();const supabase=getSupabaseBrowserClient();if(!supabase||!admin)return;setSaving(true);setError("");setNotice("");
   const limits={maxTables:Math.max(0,Number(form.maxTables)||0),maxBranches:Math.max(0,Number(form.maxBranches)||0),maxEmployees:Math.max(0,Number(form.maxEmployees)||0),maxMenuItems:Math.max(0,Number(form.maxMenuItems)||0)};
   const features=form.features.split(",").map(x=>x.trim()).filter(Boolean);
-  const {error:saveError}=await supabase.rpc("platform_upsert_plan",{p_id:form.id||null,p_code:form.code.trim().toLowerCase(),p_name:form.name.trim(),p_description:form.description.trim(),p_price_paise:Math.round(Number(form.price||0)*100),p_interval:form.interval,p_limits:limits,p_features:features,p_is_active:form.active});
+  const {error:saveError}=await supabase.rpc("platform_upsert_plan",{p_id:form.id,p_code:form.code.trim().toLowerCase(),p_name:form.name.trim(),p_description:form.description.trim(),p_price_paise:Math.round(Number(form.price||0)*100),p_interval:form.interval,p_limits:limits,p_features:features,p_is_active:form.active});
   setSaving(false);if(saveError){setError(saveError.message);return;}setNotice("Subscription plan saved. Changes are recorded in the platform audit log.");setEditor(false);await load();
  }
 

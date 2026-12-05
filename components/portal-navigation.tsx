@@ -21,6 +21,23 @@ const waiterItems = [
   { href: "/service-requests", label: "Requests", icon: BellRing },
   { href: "/waiter/activity", label: "Activity", icon: Activity },
 ];
+const managerItems = [
+  { href: "/workspace", label: "Overview", icon: LayoutDashboard },
+  { href: "/orders", label: "Orders", icon: ClipboardList },
+  { href: "/tables", label: "Floor", icon: Armchair },
+  { href: "/team", label: "Team", icon: Users },
+  { href: "/inventory", label: "Stock", icon: Package },
+  { href: "/menu", label: "Menu", icon: UtensilsCrossed },
+  { href: "/customers", label: "Guests", icon: Users },
+  { href: "/analytics", label: "Reports", icon: BarChart3 },
+];
+const cashierItems = [
+  { href: "/cashier", label: "Home", icon: LayoutDashboard },
+  { href: "/cashier#billing", label: "Billing", icon: ClipboardList },
+  { href: "/cashier#payments", label: "Payments", icon: Wallet },
+  { href: "/cashier#shift", label: "My Shift", icon: CreditCard },
+  { href: "/cashier#history", label: "History", icon: Activity },
+];
 const adminPlatformItems = [
   { href: "/platform#overview", label: "Overview", icon: LayoutDashboard },
   { href: "/platform#tenants", label: "Tenants", icon: Store },
@@ -65,11 +82,13 @@ export function PortalMobileNav() {
   const isPlatformConsole = pathname.startsWith("/platform");
   const adminItems = isPlatformConsole ? adminPlatformItems : adminPortalItems;
   const isWaiter = memberRole === "waiter";
-  const items = isAdmin ? adminItems : isWaiter ? waiterItems : ownerItems;
-  const desktopItems = isAdmin ? adminItems : isWaiter ? waiterItems : [...ownerItems.slice(0, 3), ...extraItems.filter(item => item.href !== "/analytics"), ...ownerItems.slice(3), { href: "/customers", label: "Customers", icon: Users }, { href: "/billing", label: "Billing", icon: Wallet }, { href: "/team", label: "Team", icon: Users }, { href: "/settings", label: "Settings", icon: Settings2 }];
+  const isCashier = memberRole === "cashier";
+  const isManager = memberRole === "manager";
+  const items = isAdmin ? adminItems : isWaiter ? waiterItems : isCashier ? cashierItems : isManager ? managerItems.slice(0,5) : ownerItems;
+  const desktopItems = isAdmin ? adminItems : isWaiter ? waiterItems : isCashier ? cashierItems : isManager ? managerItems : [...ownerItems.slice(0, 3), ...extraItems.filter(item => item.href !== "/analytics"), ...ownerItems.slice(3), { href: "/customers", label: "Customers", icon: Users }, { href: "/billing", label: "Billing", icon: Wallet }, { href: "/team", label: "Team", icon: Users }, { href: "/settings", label: "Settings", icon: Settings2 }];
   const hasNativeWorkspaceDock = pathname === "/workspace";
   const isActive = (href: string) => {
-    if (href.includes("#")) return pathname === "/platform" && activeHash === href.slice(href.indexOf("#"));
+    if (href.includes("#")) return pathname === href.slice(0,href.indexOf("#")) && (pathname === "/platform" ? activeHash : (typeof window !== "undefined" ? window.location.hash : "")) === href.slice(href.indexOf("#"));
     return pathname === href || (href !== "/workspace" && pathname.startsWith(href + "/"));
   };
   if (isWaiter && !isAdmin) return <>
