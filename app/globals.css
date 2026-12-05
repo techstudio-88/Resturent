@@ -1901,3 +1901,12 @@ button,a,[role="button"]{-webkit-tap-highlight-color:transparent}
 @media(max-width:980px){.orders-page .orders-summary{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:760px){.orders-page .orders-summary{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.orders-page .orders-summary>div{padding:9px}.orders-page .orders-summary strong{font-size:16px}.orders-page .orders-board{min-height:420px}}
 @media(max-width:430px){.orders-page .orders-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.orders-page .orders-summary>div{padding:8px 10px}}
+
+/* Direct order stage selector */
+.orders-page .order-stage-control{display:inline-flex;align-items:center;gap:6px;min-height:34px;padding:0 9px;border:1px solid #e6d4dc;border-radius:9px;background:#fff8fa;color:#714052;font-size:9px;font-weight:800}
+.orders-page .order-stage-control select{min-width:112px;min-height:30px;border:0;outline:0;background:transparent;color:#722c47;font:700 10px Manrope,system-ui;cursor:pointer}
+.orders-page .order-stage-control:focus-within{outline:2px solid rgba(167,67,100,.18);border-color:#ba7890}
+.orders-page .order-stage-control:has(select:disabled){opacity:.6;cursor:wait}
+.orders-page .order-expanded-content .order-card-bottom .order-stage-control{flex:0 1 auto}
+@media(max-width:520px){.orders-page .order-stage-control{flex:1 1 100%;justify-content:space-between;min-height:38px}.orders-page .order-stage-control select{flex:1;text-align:right}}
+@media(prefers-reduced-motion:reduce){.orders-page .orders-table-group,.orders-page .order-disclosure{transition:none}.orders-page .order-expanded-content{animation:none}}
