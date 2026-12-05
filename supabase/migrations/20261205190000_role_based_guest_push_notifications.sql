@@ -28,7 +28,23 @@ with check(user_id=(select auth.uid()) and exists(
  where n.id=notification_reads.notification_id and tapmenu_private.is_restaurant_member(n.restaurant_id)
 ));
 
-create table if not exists public.guest_push_subscriptions (
+
+drop policy if exists notifications_member_read on public.notifications;
+create policy notifications_member_read on public.notifications
+for select to authenticated using (
+ exists(
+  select 1 from public.restaurant_members rm
+  where rm.restaurant_id=notifications.restaurant_id
+    and rm.user_id=(select auth.uid()) and rm.is_active=true
+    and (
+      rm.role in ('owner','manager')
+      or (rm.role='waiter' and notifications.type in ('new_order','assist','service_request','order_accepted','order_preparing','order_ready','order_served','order_cancelled','order_rejected'))
+      or (rm.role='kitchen' and notifications.type in ('new_order','order_accepted','order_preparing','order_ready','order_cancelled','order_rejected'))
+      or (rm.role='cashier' and notifications.type in ('new_order','payment_received','order_completed','order_cancelled','order_rejected'))
+    )
+ )
+);
+\ncreate table if not exists public.guest_push_subscriptions (
  id uuid primary key default gen_random_uuid(),
  restaurant_id uuid not null references public.restaurants(id) on delete cascade,
  order_id uuid not null references public.orders(id) on delete cascade,
