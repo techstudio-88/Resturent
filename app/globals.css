@@ -2208,3 +2208,21 @@ button,a,[role="button"]{-webkit-tap-highlight-color:transparent}
 .guest-discover-game{min-height:175px;display:flex;align-items:center;gap:16px}.guest-discover-emoji{width:66px;height:66px;flex-shrink:0;display:grid;place-items:center;border-radius:18px;background:#f8eee8;font-size:31px}.guest-discover-game>div{flex:1;min-width:0}.guest-discover-game h3{font:800 17px Manrope;margin:6px 0}.guest-discover-game p{font-size:10px;line-height:1.6;color:#8d7c83;margin:0}.guest-games-footnote{font-size:8px;color:#a18e96;margin:12px 0 0;text-align:center}
 @media(max-width:600px){.guest-games{margin:0 14px 20px;padding:17px 13px}.guest-games-heading h2{font-size:19px}.guest-game-stage{padding:12px}.guest-memory-grid{grid-template-columns:repeat(4,minmax(0,1fr))}.guest-quiz-options{grid-template-columns:1fr}.guest-discover-game{align-items:flex-start;flex-wrap:wrap}.guest-discover-game>div{min-width:calc(100% - 85px)}.guest-discover-game>button{margin-left:82px}.guest-success{margin:6vh 14px}.guest-success-confetti{height:90px}}
 @media(prefers-reduced-motion:reduce){.guest-item,.guest-cart,.guest-success,.guest-success-icon,.guest-success-confetti i,.guest-tap-target{animation:none!important;transition:none!important}.guest-item:hover,.guest-item-copy>button:active,.guest-tap-target:active{transform:none}}
+
+
+/* Guest menu filters and live order-state feedback */
+.guest-menu-tools{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0 16px;border-bottom:1px solid #eee5e8}
+.guest-diet-filters{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}
+.guest-diet-filters button{flex-shrink:0;padding:8px 12px;border:1px solid #eadde1;border-radius:24px;background:#fff;color:#765e68;font-size:10px;font-weight:750;transition:background .18s ease,color .18s ease,transform .18s ease}
+.guest-diet-filters button.active{background:#351522;border-color:#351522;color:#fff}
+.guest-diet-filters button:active{transform:scale(.96)}
+.guest-sort-control{display:flex;align-items:center;gap:7px;white-space:nowrap;color:#8b7881;font-size:9px;font-weight:700}
+.guest-sort-control select{max-width:150px;padding:9px 25px 9px 10px;border:1px solid #eadde1;border-radius:9px;background:#fff;color:#49323d;font-size:10px;outline-offset:2px}
+.guest-empty{animation:guest-success-in .25s ease both}
+.guest-track-status-live{transition:background .25s ease,color .25s ease,transform .25s ease;animation:guest-status-arrive .35s cubic-bezier(.16,1,.3,1) both}
+@keyframes guest-status-arrive{from{opacity:.65;transform:translateY(5px) scale(.98)}to{opacity:1;transform:translateY(0) scale(1)}}
+.guest-track-step{transition:background .25s ease,transform .25s ease}
+.guest-track-step.current{animation:guest-current-step .9s ease-in-out infinite alternate}
+@keyframes guest-current-step{from{filter:brightness(1)}to{filter:brightness(1.07)}}
+@media(max-width:600px){.guest-menu-tools{align-items:flex-start;flex-direction:column}.guest-sort-control{width:100%;justify-content:space-between}.guest-sort-control select{max-width:none;flex:1}.guest-diet-filters{width:100%}}
+@media(prefers-reduced-motion:reduce){.guest-diet-filters button,.guest-track-status-live,.guest-track-step.current{animation:none!important;transition:none!important}.guest-diet-filters button:active{transform:none}}
