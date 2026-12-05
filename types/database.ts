@@ -2346,10 +2346,12 @@ export type Database = {
         }
         Returns: Json
       }
-      cashier_open_shift: {
-        Args: { p_opening_cash_paise?: number }
-        Returns: Json
-      }
+      cashier_open_shift:
+        | { Args: { p_opening_cash_paise?: number }; Returns: Json }
+        | {
+            Args: { p_opening_cash_paise?: number; p_restaurant_id: string }
+            Returns: Json
+          }
       cashier_record_cash_movement: {
         Args: {
           p_amount_paise: number
