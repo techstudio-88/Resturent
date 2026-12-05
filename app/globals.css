@@ -1939,3 +1939,19 @@ button,a,[role="button"]{-webkit-tap-highlight-color:transparent}
 .orders-page .order-status.status-cancelled,.orders-page .order-status.status-rejected{background:#fff0f0;color:#a43a43;border-color:#f2d3d5}
 @media(max-width:680px){.menu-page .menu-item-list{grid-template-columns:1fr;gap:9px}.menu-page .menu-item-summary{grid-template-columns:60px minmax(0,1fr) auto;gap:10px;min-height:82px;padding:10px}.menu-page .menu-item-summary .menu-item-art{width:60px;height:60px;min-width:60px}.menu-page .menu-item-summary .menu-item-copy h3{font-size:13px}.menu-page .menu-item-summary-side{min-width:80px;max-width:96px}.menu-page .menu-quick-availability{min-height:32px;max-width:96px;padding:6px 8px;font-size:9px}}
 @media(max-width:380px){.menu-page .menu-item-summary{grid-template-columns:52px minmax(0,1fr) auto;gap:8px;padding:9px}.menu-page .menu-item-summary .menu-item-art{width:52px;height:52px;min-width:52px}.menu-page .menu-item-summary .menu-item-copy h3{font-size:12px}.menu-page .menu-item-summary-side{min-width:76px;max-width:84px}.menu-page .menu-quick-availability{font-size:8px;padding:6px}}
+
+
+/* Full order-list card colour coding by live status */
+.orders-page .order-status-card{border:1px solid var(--order-tone-border,#e7e0e3);border-left:4px solid var(--order-tone,#8a8790);border-radius:12px;background:var(--order-tone-bg,#fff);transition:border-color .18s ease,background .18s ease,box-shadow .18s ease}
+.orders-page .order-status-card .order-compact-summary{background:transparent}
+.orders-page .order-status-card .order-compact-primary>strong{color:var(--order-tone-text,#713047)}
+.orders-page .order-status-card .order-expanded-content{border-top-color:var(--order-tone-border,#eee5e8)}
+.orders-page .order-status-card[open]{border-color:var(--order-tone-border);box-shadow:0 5px 16px color-mix(in srgb,var(--order-tone) 12%,transparent)}
+.orders-page .order-status-card.status-placed,.orders-page .order-status-card.status-new{--order-tone:#3978bd;--order-tone-bg:#f2f7ff;--order-tone-border:#d6e6fa;--order-tone-text:#285d9c}
+.orders-page .order-status-card.status-accepted{--order-tone:#6567ba;--order-tone-bg:#f5f5ff;--order-tone-border:#e0e0fa;--order-tone-text:#4c52a0}
+.orders-page .order-status-card.status-preparing{--order-tone:#d1842d;--order-tone-bg:#fff8ed;--order-tone-border:#f3dfc3;--order-tone-text:#98520f}
+.orders-page .order-status-card.status-ready{--order-tone:#3b9863;--order-tone-bg:#f0faf3;--order-tone-border:#d0ead9;--order-tone-text:#267348}
+.orders-page .order-status-card.status-served{--order-tone:#9164c2;--order-tone-bg:#f8f3ff;--order-tone-border:#e7daf8;--order-tone-text:#7042a3}
+.orders-page .order-status-card.status-completed{--order-tone:#858b95;--order-tone-bg:#f7f8f9;--order-tone-border:#e3e5e8;--order-tone-text:#626873}
+.orders-page .order-status-card.status-cancelled,.orders-page .order-status-card.status-rejected{--order-tone:#c65b62;--order-tone-bg:#fff5f5;--order-tone-border:#f1d6d8;--order-tone-text:#a43a43}
+@media(prefers-reduced-motion:reduce){.orders-page .order-status-card{transition:none}}
