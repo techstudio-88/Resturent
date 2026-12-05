@@ -54,24 +54,35 @@ export default function WaiterNewOrderPage(){
  const optionTotal=optionIds.reduce((sum,id)=>{const o=options.find(x=>x.id===id);return sum+(o?optionPrice(o,configVariant):0);},0);
  const unit=(configItem?.base_price_paise??0)+(configVariant?.price_delta_paise??0)+optionTotal;
  const invalid=linkedGroups.some(g=>(selections[g.id]??[]).length<g.min_select||(g.max_select>0&&(selections[g.id]??[]).length>g.max_select));
+ function pruneSelections(next:Record<string,string[]>,variant:Variant|null,itemId:string|null){
+  if(!itemId)return next;const clean={...next};const chosen=Object.values(clean).flat();
+  for(const g of groups.filter(group=>links.some(link=>link.item_id===itemId&&link.group_id===group.id))){
+   const rule=g.rule??{};const sizes=Array.isArray(rule.variantNames)?rule.variantNames as string[]:[];
+   const conditional=Array.isArray(rule.whenOptionIds)?rule.whenOptionIds as string[]:[];
+   const visible=(!sizes.length||sizes.some(size=>size.toLowerCase()===(variant?.name??"").toLowerCase()))&&(!conditional.length||conditional.some(id=>chosen.includes(id)));
+   if(!visible)delete clean[g.id];
+  }
+  return clean;
+ }
  function configure(item:MenuItem){
   const vs=variants.filter(v=>v.item_id===item.id);const defaults:Record<string,string[]>={};
   for(const g of groups.filter(g=>links.some(l=>l.item_id===item.id&&l.group_id===g.id))){const opts=options.filter(o=>o.group_id===g.id&&o.is_default);if(opts.length)defaults[g.id]=g.max_select===1?[opts[0].id]:opts.map(o=>o.id);}
   setConfigItem(item);setConfigVariant(vs.find(v=>v.is_default)??vs[0]??null);setSelections(defaults);setDishNote("");setDishQty(1);
  }
  function toggle(g:Group,o:Option){
-  setSelections(old=>{const a=old[g.id]??[];const exists=a.includes(o.id);
-   if(g.max_select===1)return {...old,[g.id]:exists?[]:[o.id]};
-   if(exists)return {...old,[g.id]:a.filter(id=>id!==o.id)};
-   if(g.max_select>0&&a.length>=g.max_select)return old;
-   return {...old,[g.id]:[...a,o.id]};
+  setSelections(old=>{const a=old[g.id]??[];const exists=a.includes(o.id);let next:Record<string,string[]>;
+   if(g.max_select===1)next={...old,[g.id]:exists?[]:[o.id]};
+   else if(exists)next={...old,[g.id]:a.filter(id=>id!==o.id)};
+   else if(g.max_select>0&&a.length>=g.max_select)return old;
+   else next={...old,[g.id]:[...a,o.id]};
+   return pruneSelections(next,configVariant,configItem?.id??null);
   });
  }
  function qtyOption(g:Group,o:Option,d:number){
   setSelections(old=>{const a=old[g.id]??[],count=a.filter(id=>id===o.id).length;
    if(d>0&&(count>=g.max_qty||(g.max_select>0&&a.length>=g.max_select)))return old;
-   if(d<0){const index=a.indexOf(o.id);return {...old,[g.id]:index<0?a:a.filter((_,i)=>i!==index)};}
-   return {...old,[g.id]:[...a,o.id]};
+   if(d<0){const index=a.indexOf(o.id);return pruneSelections({...old,[g.id]:index<0?a:a.filter((_,i)=>i!==index)},configVariant,configItem?.id??null);}
+   return pruneSelections({...old,[g.id]:[...a,o.id]},configVariant,configItem?.id??null);
   });
  }
  function addConfigured(){
@@ -102,7 +113,7 @@ export default function WaiterNewOrderPage(){
  </section>
  {configItem&&<div className="waiter-config-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setConfigItem(null);}}><section className="waiter-config-modal" role="dialog" aria-modal="true" aria-labelledby="waiter-config-title">
   <header><div><span>PERSONALIZE DISH</span><h2 id="waiter-config-title">{configItem.name}</h2><p>{configItem.description}</p></div><button type="button" onClick={()=>setConfigItem(null)} aria-label="Close"><X size={19}/></button></header>
-  {variants.some(v=>v.item_id===configItem.id)&&<section className="waiter-config-group"><div className="waiter-config-group-title"><strong>Choose size</strong><small>Required</small></div><div className="waiter-config-options">{variants.filter(v=>v.item_id===configItem.id).map(v=><button type="button" key={v.id} className={configVariant?.id===v.id?"selected":""} onClick={()=>setConfigVariant(v)}><span>{v.name}</span><b>{v.price_delta_paise?((v.price_delta_paise>0?"+":"")+rupees(v.price_delta_paise)):"Included"}</b></button>)}</div></section>}
+  {variants.some(v=>v.item_id===configItem.id)&&<section className="waiter-config-group"><div className="waiter-config-group-title"><strong>Choose size</strong><small>Required</small></div><div className="waiter-config-options">{variants.filter(v=>v.item_id===configItem.id).map(v=><button type="button" key={v.id} className={configVariant?.id===v.id?"selected":""} onClick={()=>{setConfigVariant(v);setSelections(old=>pruneSelections(old,v,configItem.id));}}><span>{v.name}</span><b>{v.price_delta_paise?((v.price_delta_paise>0?"+":"")+rupees(v.price_delta_paise)):"Included"}</b></button>)}</div></section>}
   {linkedGroups.map(g=>{const selected=selections[g.id]??[];return <section className="waiter-config-group" key={g.id}><div className="waiter-config-group-title"><strong>{g.name}</strong><small>{g.min_select>0?"Required":"Optional"}{g.max_select>0?" · up to "+g.max_select:""}</small></div><div className="waiter-config-options">{options.filter(o=>o.group_id===g.id).map(o=>{const count=selected.filter(id=>id===o.id).length;return <div className={"waiter-config-option "+(count?"selected":"")} key={o.id}><button type="button" className="waiter-option-pick" onClick={()=>toggle(g,o)}><span>{o.name}</span><b>{optionPrice(o,configVariant)>0?"+"+rupees(optionPrice(o,configVariant)):"Included"}</b></button>{g.allow_quantity&&g.max_select!==1&&<div className="waiter-qty"><button type="button" disabled={!count} onClick={()=>qtyOption(g,o,-1)}><Minus size={12}/></button><b>{count}</b><button type="button" disabled={count>=g.max_qty} onClick={()=>qtyOption(g,o,1)}><Plus size={12}/></button></div>}</div>;})}</div>{g.min_select>selected.length&&<small className="waiter-config-validation">Choose at least {g.min_select} option(s)</small>}</section>;})}
   <label className="waiter-notes-label">Dish instructions<textarea value={dishNote} onChange={e=>setDishNote(e.target.value)} maxLength={300} placeholder="Less spicy, no onion, extra crispy…"/></label>
   <div className="waiter-config-footer"><div className="waiter-qty"><button type="button" onClick={()=>setDishQty(q=>Math.max(1,q-1))}><Minus size={14}/></button><b>{dishQty}</b><button type="button" onClick={()=>setDishQty(q=>Math.min(50,q+1))}><Plus size={14}/></button></div><strong>{rupees(unit*dishQty)}</strong><button type="button" disabled={invalid} onClick={addConfigured}>Add to order <Plus size={16}/></button></div>
