@@ -239,7 +239,7 @@ export default function KitchenDisplayPage() {
     });
     setBusy("");
     if (assignmentError) { setError(assignmentError.message); return; }
-    const { data, error: refreshError } = await supabase.rpc("staff_list_kitchen_station_assignments");
+    const { data, error: refreshError } = await kitchenRpc(supabase, "staff_list_kitchen_station_assignments");
     if (refreshError) { setError(refreshError.message); return; }
     setStationStaff((Array.isArray(data) ? data : []) as KitchenStaff[]);
     setNotice("Kitchen station assignment updated.");
