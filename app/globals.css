@@ -1982,3 +1982,17 @@ button,a,[role="button"]{-webkit-tap-highlight-color:transparent}
 .floor-bill-history a{color:#8a3b59;font-size:11px;font-weight:800;text-decoration:underline;text-underline-offset:3px}
 .floor-bill-sheet .floor-detail-actions{display:flex;flex-wrap:wrap;gap:8px}
 @media(max-width:420px){.floor-bill-sheet{width:calc(100vw - 18px);padding:15px}.floor-bill-order{padding:10px}.floor-bill-order-head{gap:6px}.floor-bill-add>div{grid-template-columns:minmax(0,1fr) 64px}}
+
+
+/* Water bottle quick-charge choices in the live table bill */
+.floor-water-add{margin-top:12px}
+.floor-water-price-options{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin:10px 0}
+.floor-water-price-options button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-width:0;min-height:54px;padding:8px 5px;border:1px solid #e8dfe3;border-radius:11px;background:#fff;color:#593342}
+.floor-water-price-options button strong{font-size:13px}
+.floor-water-price-options button small{font-size:10px;color:#8e7c84}
+.floor-water-price-options button.selected{border-color:#9d526d;background:#fbf0f4;box-shadow:inset 0 0 0 1px #9d526d;color:#782d49}
+.floor-water-custom,.floor-water-quantity label{display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:700;color:#6f5962}
+.floor-water-custom input,.floor-water-quantity input{width:100%;min-height:42px;padding:9px 11px;border:1px solid #e6dce1;border-radius:10px;background:#fff;color:#35232b}
+.floor-water-quantity{display:grid;grid-template-columns:90px minmax(0,1fr);align-items:end;gap:9px;margin-top:9px}
+.floor-water-quantity .floor-primary{min-height:42px;white-space:normal}
+@media(max-width:380px){.floor-water-price-options{gap:5px}.floor-water-price-options button{min-height:50px;padding:7px 3px}.floor-water-price-options button strong{font-size:12px}}
