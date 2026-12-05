@@ -1,3 +1,4 @@
+// @ts-nocheck -- Supabase Edge Function runs in the Deno runtime, not the Next.js TypeScript runtime.
 import webpush from "npm:web-push@3.6.7";
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
