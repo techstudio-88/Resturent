@@ -3,7 +3,7 @@ create table if not exists public.guest_push_subscriptions (
  id uuid primary key default gen_random_uuid(),
  restaurant_id uuid not null references public.restaurants(id) on delete cascade,
  order_id uuid not null references public.orders(id) on delete cascade,
- endpoint text not null unique,
+ endpoint text not null,
  p256dh text not null,
  auth text not null,
  user_agent text not null default '',
@@ -12,7 +12,7 @@ create table if not exists public.guest_push_subscriptions (
  constraint guest_push_endpoint_https check(endpoint like 'https://%'),
  constraint guest_push_keys_length check(length(p256dh) between 20 and 256 and length(auth) between 8 and 256)
 );
-create index if not exists guest_push_order_idx on public.guest_push_subscriptions(order_id);
+create unique index if not exists guest_push_order_endpoint_idx on public.guest_push_subscriptions(order_id,endpoint);\ncreate index if not exists guest_push_order_idx on public.guest_push_subscriptions(order_id);
 alter table public.guest_push_subscriptions enable row level security;
 revoke all on public.guest_push_subscriptions from public,anon,authenticated;
 
@@ -30,7 +30,7 @@ begin
  if not exists(select 1 from public.restaurants r where r.id=v_order.restaurant_id and r.status='active') then raise exception 'Restaurant is not active'; end if;
  insert into public.guest_push_subscriptions(restaurant_id,order_id,endpoint,p256dh,auth,user_agent,updated_at)
  values(v_order.restaurant_id,v_order.id,p_endpoint,p_p256dh,p_auth,left(coalesce(p_user_agent,''),400),now())
- on conflict(endpoint) do update set restaurant_id=excluded.restaurant_id,order_id=excluded.order_id,p256dh=excluded.p256dh,auth=excluded.auth,user_agent=excluded.user_agent,updated_at=now();
+ on conflict(order_id,endpoint) do update set restaurant_id=excluded.restaurant_id,order_id=excluded.order_id,p256dh=excluded.p256dh,auth=excluded.auth,user_agent=excluded.user_agent,updated_at=now();
  return jsonb_build_object('ok',true);
 end;
 $$;
