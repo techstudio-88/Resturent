@@ -176,22 +176,24 @@ export default function OrdersPage() {
     setLoadingMore(false);
   }
 
-  async function changeStatus(order: OrderRow) {
+  async function changeStatus(order: OrderRow, requestedStatus?: string) {
     const transition = nextStatus[order.status];
+    const targetStatus = requestedStatus ?? transition?.status;
+    const allowedStages = ["accepted","preparing","ready","served","completed"];
     const supabase = getSupabaseBrowserClient();
-    if (!transition || !supabase) return;
+    if (!supabase || !targetStatus || !allowedStages.includes(targetStatus) || targetStatus === order.status) return;
     setBusyId(order.id); setMessage(""); setError("");
     const { data, error: actionError } = await supabase.rpc("staff_change_order_status", {
       p_order_id: order.id,
-      p_to_status: transition.status,
-      p_note: "Updated from TapMenu order workspace",
+      p_to_status: targetStatus,
+      p_note: requestedStatus ? "Stage selected directly from TapMenu order workspace" : "Advanced from TapMenu order workspace",
     });
     setBusyId("");
     if (actionError) { setError(actionError.message); return; }
     const result = data as { ok?: boolean; status?: string } | null;
-    if (!result?.ok) { setError("The order status could not be updated."); return; }
-    setMessage(`Order #${order.order_no} moved to ${transition.status}.`);
-    await loadOrders();
+    if (!result?.ok) { setError("The order stage could not be updated."); return; }
+    setMessage(`Order #${order.order_no} moved directly to ${targetStatus.replaceAll("_"," ")}.`);
+    await loadOrders(true);
   }
 
   async function cancelOrder(order: OrderRow) {
@@ -346,7 +348,7 @@ export default function OrdersPage() {
                   <div className="order-expanded-content"><div className="order-card-top"><div><strong>Order #{order.order_no}</strong><span className={`order-status ${statusClass(order.status)}`}>{order.status.replaceAll("_"," ")}</span></div><time><Clock3 size={13}/>{new Date(order.created_at).toLocaleString("en-IN",{timeZone,day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"})}</time></div>
                     <div className="order-card-middle"><div><div className="order-table-label">{order.table_code ? `TABLE ${order.table_code}` : "TAKEAWAY"}</div><small className="order-branch-label">{order.branch_id ? (branches.find(branch => branch.id === order.branch_id)?.name ?? "Other branch") : "Unassigned branch"}</small></div><strong>{amount(order.total_paise)}</strong></div>
                     <div className="order-card-items">{orderItems.length ? orderItems.map((item,index) => <span key={`${order.id}-${index}`}><b>{item.quantity}×</b> {item.name_snapshot}{item.variant_name_snapshot&&<small>{item.variant_name_snapshot}</small>}{item.instructions&&<small className="order-item-note">Note: {item.instructions}</small>}</span>) : "Item details unavailable"}</div>{order.notes && <div className="order-card-note">Note: {order.notes}</div>}
-                    <div className="order-card-bottom"><span>Payment · {order.payment_status || "pending"}{order.payment_method ? ` · ${order.payment_method.toUpperCase()}` : ""}</span><button onClick={() => printOrder(order)}><Printer size={14}/> Print</button>{["owner","manager","cashier"].includes(restaurant?.role ?? "") && order.payment_status !== "paid" && <button onClick={() => void markPaid(order)} disabled={paymentBusyId===order.id}>{paymentBusyId===order.id ? <LoaderCircle className="orders-spin" size={14}/> : <Wallet size={14}/>} {paymentBusyId===order.id ? "Saving…" : "Mark paid"}</button>}{transition && <button onClick={() => void changeStatus(order)} disabled={busyId===order.id}>{busyId===order.id ? <LoaderCircle className="orders-spin" size={14}/> : <CheckCircle2 size={14}/>} {transition.label}</button>}{["owner","manager"].includes(restaurant?.role ?? "") && !["completed","cancelled"].includes(order.status) && <button className="order-cancel-action" onClick={() => void cancelOrder(order)} disabled={busyId===order.id}>{busyId===order.id ? <LoaderCircle className="orders-spin" size={14}/> : <XCircle size={14}/>} Cancel</button>}{!transition && <span className="order-closed"><XCircle size={13}/> Closed</span>}</div>
+                    <div className="order-card-bottom"><span>Payment · {order.payment_status || "pending"}{order.payment_method ? ` · ${order.payment_method.toUpperCase()}` : ""}</span><button onClick={() => printOrder(order)}><Printer size={14}/> Print</button>{["owner","manager","cashier"].includes(restaurant?.role ?? "") && order.payment_status !== "paid" && <button onClick={() => void markPaid(order)} disabled={paymentBusyId===order.id}>{paymentBusyId===order.id ? <LoaderCircle className="orders-spin" size={14}/> : <Wallet size={14}/>} {paymentBusyId===order.id ? "Saving…" : "Mark paid"}</button>}{["owner","manager","kitchen","waiter"].includes(restaurant?.role ?? "") && !["completed","cancelled","rejected"].includes(order.status) && <label className="order-stage-control"><span>Move to</span><select aria-label={`Choose stage for order ${order.order_no}`} value={order.status === "placed" || order.status === "new" ? "accepted" : order.status} disabled={busyId===order.id} onChange={event => void changeStatus(order,event.target.value)}><option value="accepted">Accepted</option><option value="preparing">Preparing</option><option value="ready">Ready</option><option value="served">Served</option><option value="completed">Completed</option></select>{busyId===order.id&&<LoaderCircle className="orders-spin" size={13}/>}</label>}{["owner","manager"].includes(restaurant?.role ?? "") && !["completed","cancelled"].includes(order.status) && <button className="order-cancel-action" onClick={() => void cancelOrder(order)} disabled={busyId===order.id}>{busyId===order.id ? <LoaderCircle className="orders-spin" size={14}/> : <XCircle size={14}/>} Cancel</button>}{!transition && <span className="order-closed"><XCircle size={13}/> Closed</span>}</div>
                   </div>
                 </details>;
               })}</div>
