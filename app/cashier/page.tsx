@@ -107,7 +107,7 @@ export default function CashierPage(){
   <header className="cashier-header"><div><span className="waiter-eyebrow">TAPMENU · CASHIER DESK</span><h1>Cashier <em>Workspace</em></h1><p>Live bills, secure payment collection and shift reconciliation.</p></div><button type="button" className="cashier-refresh" onClick={()=>void load(true)} disabled={refreshing}><RefreshCw size={15} className={refreshing?"cashier-spin":""}/> Refresh</button></header>
   {error&&<div className="cashier-alert error">{error}</div>}{notice&&<div className="cashier-alert success"><CheckCircle2 size={16}/>{notice}<button type="button" onClick={()=>setNotice("")}><X size={14}/></button></div>}
   <div className="cashier-stat-grid">
-   <article><span>Today's sales</span><strong>{inr(todaySales)}</strong><small>Orders created today</small></article>
+   <article><span>Today&apos;s sales</span><strong>{inr(todaySales)}</strong><small>Orders created today</small></article>
    <article><span>Collected today</span><strong>{inr(collectedToday)}</strong><small>Verified payments only</small></article>
    <article><span>Pending balance</span><strong>{inr(pendingTotal)}</strong><small>Across current bills</small></article>
    <article><span>Open bills</span><strong>{orders.filter(o=>dueFor(o)>0).length}</strong><small>Awaiting collection</small></article>
