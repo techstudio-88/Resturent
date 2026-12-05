@@ -7,7 +7,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { PortalMobileNav } from "@/components/portal-navigation";
-import { Activity, ArrowUpRight, BellRing, CheckCircle2, Clock3, ClipboardList, RefreshCw, Utensils, Users, Armchair, PlusCircle, Droplets } from "lucide-react";
+import { Activity, ArrowUpRight, BellRing, CheckCircle2, Clock3, ClipboardList, RefreshCw, Utensils, Armchair, PlusCircle, Droplets } from "lucide-react";
 
 type Membership = { restaurant_id: string; name: string; role: string; status?: string };
 type Order = { id: string; order_no: number; status: string; table_code: string | null; created_at: string; total_paise: number; payment_status: string };
