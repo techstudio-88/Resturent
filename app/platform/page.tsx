@@ -89,6 +89,15 @@ export default function PlatformPage(){
  const duplicateUtrs=useMemo(()=>{const counts=new Map<string,number>();payments.forEach(p=>{const key=p.utr_reference.trim().toLowerCase();if(key)counts.set(key,(counts.get(key)??0)+1);});return counts;},[payments]);
  const pendingPayments=useMemo(()=>payments.filter(p=>p.status==="pending"),[payments]);
  const pendingPaymentAmount=pendingPayments.reduce((sum,p)=>sum+(p.amount_paise||0),0);
+ const nowMs=Date.now();const dayMs=86400000;
+ const renewalsDue7Days=subscriptions.filter(s=>["active","trialing","past_due"].includes(s.status)&&s.current_period_end&&new Date(s.current_period_end).getTime()>nowMs&&new Date(s.current_period_end).getTime()<=nowMs+7*dayMs);
+ const renewalsDue30Days=subscriptions.filter(s=>["active","trialing","past_due"].includes(s.status)&&s.current_period_end&&new Date(s.current_period_end).getTime()>nowMs&&new Date(s.current_period_end).getTime()<=nowMs+30*dayMs);
+ const overdueSubscriptions=subscriptions.filter(s=>s.status==="past_due"||(["active","trialing"].includes(s.status)&&s.current_period_end&&new Date(s.current_period_end).getTime()<=nowMs));
+ const trialsEndingSoon=subscriptions.filter(s=>s.status==="trialing"&&s.current_period_end&&new Date(s.current_period_end).getTime()>nowMs&&new Date(s.current_period_end).getTime()<=nowMs+7*dayMs);
+ const verifiedRevenue30d=payments.filter(p=>p.status==="approved"&&new Date(p.created_at).getTime()>=nowMs-30*dayMs).reduce((sum,p)=>sum+(p.amount_paise||0),0);
+ const resolvedPayments=payments.filter(p=>p.status==="approved"||p.status==="rejected");
+ const paymentApprovalRate=resolvedPayments.length?Math.round(payments.filter(p=>p.status==="approved").length/resolvedPayments.length*100):null;
+ const openSupportCount=requests.filter(r=>r.status==="open"||r.status==="in_progress").length;
  const oldestPendingHours=pendingPayments.length?Math.max(0,Math.floor((Date.now()-Math.min(...pendingPayments.map(p=>new Date(p.created_at).getTime())))/3600000)):0;
  const duplicatePendingUtrs=useMemo(()=>{const counts=new Map<string,number>();pendingPayments.forEach(p=>{const key=p.utr_reference.trim().toLowerCase();if(key)counts.set(key,(counts.get(key)??0)+1);});return new Set([...counts].filter(([,count])=>count>1).map(([key])=>key));},[pendingPayments]);
 
@@ -188,6 +197,37 @@ export default function PlatformPage(){
   <article className="platform-kpi"><span>SUSPENDED TENANTS</span><strong>{restaurants.filter(r=>r.status==="suspended").length}</strong><small>Workspace access paused</small></article>
   <article className="platform-kpi"><span>EXPIRED / ENDED</span><strong>{subscriptionCounts.expired}</strong><small>Require renewal or review</small></article>
  </div>
+ <section className="platform-panel" id="platform-health" style={{marginTop:14}}>
+  <div className="platform-panel-head"><div><h2><Activity size={16} style={{verticalAlign:"-3px",marginRight:7}}/>Business health & action centre</h2><p>Prioritised operational signals from the latest data loaded into this console</p></div><span className="saas-pill">Live snapshot</span></div>
+  <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(210px,1fr))",gap:12}}>
+   <div style={{border:"1px solid #f0e8eb",borderRadius:11,padding:13}}>
+    <strong style={{fontSize:11,color:"#6e5961"}}>Needs attention</strong>
+    <div style={{display:"grid",gap:9,marginTop:10,fontSize:10}}>
+     <div style={{display:"flex",justifyContent:"space-between",gap:8}}><span>Pending payment reviews</span><strong>{pendingPayments.length}</strong></div>
+     <div style={{display:"flex",justifyContent:"space-between",gap:8}}><span>Oldest payment waiting</span><strong>{pendingPayments.length?oldestPendingHours+"h":"—"}</strong></div>
+     <div style={{display:"flex",justifyContent:"space-between",gap:8}}><span>Past-due / expired access</span><strong>{overdueSubscriptions.length}</strong></div>
+     <div style={{display:"flex",justifyContent:"space-between",gap:8}}><span>Trials ending in 7 days</span><strong>{trialsEndingSoon.length}</strong></div>
+     <div style={{display:"flex",justifyContent:"space-between",gap:8}}><span>Open support requests</span><strong>{openSupportCount}</strong></div>
+     <div style={{display:"flex",justifyContent:"space-between",gap:8}}><span>Duplicate pending UTRs</span><strong style={{color:duplicatePendingUtrs.size?"#a15b22":"inherit"}}>{duplicatePendingUtrs.size}</strong></div>
+    </div>
+    <div style={{display:"flex",gap:7,flexWrap:"wrap",marginTop:12}}>
+     <a className="saas-button secondary" href="#payments">Review payments</a><a className="saas-button secondary" href="#subscriptions">Manage renewals</a><a className="saas-button secondary" href="#support">Open support</a>
+    </div>
+   </div>
+   <div style={{border:"1px solid #f0e8eb",borderRadius:11,padding:13}}>
+    <strong style={{fontSize:11,color:"#6e5961"}}>Renewal pipeline</strong>
+    <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10,marginTop:12}}>
+     <div><small className="saas-eyebrow">NEXT 7 DAYS</small><strong style={{display:"block",font:"800 22px Manrope",marginTop:4}}>{renewalsDue7Days.length}</strong></div>
+     <div><small className="saas-eyebrow">NEXT 30 DAYS</small><strong style={{display:"block",font:"800 22px Manrope",marginTop:4}}>{renewalsDue30Days.length}</strong></div>
+    </div>
+    <div style={{height:1,background:"#f0e8eb",margin:"12px 0"}}/>
+    <small className="saas-eyebrow">VERIFIED MANUAL PAYMENTS · LAST 30 DAYS</small>
+    <strong style={{display:"block",font:"800 22px Manrope",marginTop:4}}>{money(verifiedRevenue30d)}</strong>
+    <div style={{fontSize:9,color:"#95878d",marginTop:5}}>{paymentApprovalRate===null?"No resolved payment reviews yet":paymentApprovalRate+"% approval rate"} · based on latest {payments.length} loaded submissions</div>
+    <p className="saas-note" style={{marginTop:10}}>MRR above is an estimated recurring run-rate, not collected cash. Payment totals use the latest 50 records loaded by this page.</p>
+   </div>
+  </div>
+ </section>
  <div className="platform-grid">
   <section className="platform-panel" id="tenants"><div className="platform-panel-head"><div><h2><Building2 size={16} style={{verticalAlign:"-3px",marginRight:7}}/>Restaurant tenants</h2><p>Every restaurant account registered on TapMenu</p></div><span className="saas-pill">{restaurants.length} tenants</span></div>
    <div style={{display:"flex",gap:7,flexWrap:"wrap",marginBottom:10}}><span className="saas-pill">{filtered.length} matching</span><span className="saas-pill active">{restaurants.filter(r=>r.status==="active").length} active</span><span className="saas-pill">{restaurants.filter(r=>r.status!=="active").length} other status</span></div>
