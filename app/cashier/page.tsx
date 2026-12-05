@@ -58,7 +58,11 @@ export default function CashierPage(){
  const paidToday=payments.filter(p=>p.status==="paid"&&p.paid_at&&today(p.paid_at));
  const collectedToday=paidToday.reduce((s,p)=>s+p.amount_paise,0);
  const pendingTotal=orders.reduce((s,o)=>s+dueFor(o),0);
- const todaySales=orders.filter(o=>today(o.created_at)).reduce((s,o)=>s+o.total_paise,0);
+ const todaySales=orders.filter(o=>today(o.created_at)&&o.status!=="cancelled").reduce((s,o)=>s+o.total_paise,0);
+ const shiftCashPaid=shift?payments.filter(p=>p.status==="paid"&&p.method==="cash"&&p.recorded_by===userId&&p.paid_at&&new Date(p.paid_at)>=new Date(shift.opened_at)).reduce((s,p)=>s+p.amount_paise,0):0;
+ const shiftCashIn=movements.filter(m=>m.movement_type==="cash_in").reduce((s,m)=>s+m.amount_paise,0);
+ const shiftCashOut=movements.filter(m=>m.movement_type==="cash_out").reduce((s,m)=>s+m.amount_paise,0);
+ const shiftExpectedCash=shift?Math.max(0,shift.opening_cash_paise+shiftCashPaid+shiftCashIn-shiftCashOut):0;
  const selectedDue=selected?dueFor(selected):0;
  async function collectPayment(){
   const s=getSupabaseBrowserClient();if(!s||!selected)return;
@@ -118,7 +122,7 @@ export default function CashierPage(){
   </section>}
   {tab==="shift"&&<section className="cashier-panel"><div className="cashier-panel-heading"><div><span>DRAWER CONTROL</span><h2>Shift & cash reconciliation</h2></div>{shift&&<span className="cashier-live-pill">● SHIFT OPEN</span>}</div>
    {!shift?<div className="cashier-empty">No open shift. Start a shift using the opening cash field above.</div>:<>
-    <div className="cashier-shift-metrics"><article><span>Opening cash</span><strong>{inr(shift.opening_cash_paise)}</strong></article><article><span>Expected cash (live)</span><strong>{inr(shift.expected_cash_paise)}</strong></article><article><span>Cash movements</span><strong>{movements.length}</strong></article></div>
+    <div className="cashier-shift-metrics"><article><span>Opening cash</span><strong>{inr(shift.opening_cash_paise)}</strong></article><article><span>Expected cash (live)</span><strong>{inr(shiftExpectedCash)}</strong></article><article><span>Cash movements</span><strong>{movements.length}</strong></article></div>
     <div className="cashier-shift-actions"><button type="button" className="cashier-secondary" onClick={()=>{setMovementType("cash_in");setShowMovement(v=>!v);}}><ArrowDownLeft size={15}/> Record cash in/out</button></div>
     {showMovement&&<div className="cashier-movement-form"><select value={movementType} onChange={e=>setMovementType(e.target.value)}><option value="cash_in">Cash in</option><option value="cash_out">Cash out</option></select><input value={movementAmount} onChange={e=>setMovementAmount(e.target.value)} inputMode="decimal" placeholder="Amount ₹"/><input value={movementReason} onChange={e=>setMovementReason(e.target.value)} placeholder="Reason (required)"/><button type="button" disabled={busy} onClick={()=>void recordMovement()}>Save movement</button></div>}
     <div className="cashier-movement-list">{movements.map(m=><div key={m.id}><span className={m.movement_type}>{m.movement_type==="cash_in"?<ArrowDownLeft size={15}/>:<ArrowUpRight size={15}/>}</span><div><strong>{m.reason}</strong><small>{new Date(m.created_at).toLocaleString("en-IN")}</small></div><b>{m.movement_type==="cash_in"?"+":"−"}{inr(m.amount_paise)}</b></div>)}</div>
