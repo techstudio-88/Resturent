@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback,useEffect,useMemo,useState } from "react";
+import { useCallback,useEffect,useMemo,useRef,useState } from "react";
 import { usePathname,useRouter } from "next/navigation";
 import { BellRing,CheckCheck,ClipboardList,CreditCard,Package,RefreshCw,UtensilsCrossed,X } from "lucide-react";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
@@ -15,9 +15,10 @@ type QueryBuilder={
  limit:(count:number)=>Promise<QueryResult<Array<Record<string,unknown>>>>;
  upsert:(values:Record<string,unknown>[],options:{onConflict:string})=>Promise<QueryResult<unknown>>;
 };
+type RealtimePayload={new?:Record<string,unknown>};
 type DynamicClient={
  from:(table:string)=>QueryBuilder;
- channel:(name:string)=>{on:(event:string,filter:Record<string,string>,callback:()=>void)=>{subscribe:()=>unknown}};
+ channel:(name:string)=>{on:(event:string,filter:Record<string,string>,callback:(payload:RealtimePayload)=>void)=>{subscribe:()=>unknown}};
  removeChannel:(channel:unknown)=>Promise<unknown>;
 };
 const iconFor=(type:string)=>type.includes("payment")?<CreditCard size={17}/>:type.includes("stock")?<Package size={17}/>:type.includes("order")||type==="new_order"?<UtensilsCrossed size={17}/>:<ClipboardList size={17}/>;
@@ -26,9 +27,12 @@ export function NotificationCenter(){
  const pathname=usePathname();const router=useRouter();
  const [restaurantId,setRestaurantId]=useState("");const [userId,setUserId]=useState("");
  const [items,setItems]=useState<NotificationRow[]>([]);const [readIds,setReadIds]=useState<number[]>([]);
- const [open,setOpen]=useState(false);const [loading,setLoading]=useState(false);
+ const [open,setOpen]=useState(false);const [loading,setLoading]=useState(false);const [toast,setToast]=useState<NotificationRow|null>(null);
+ const audioContext=useRef<AudioContext|null>(null);const toastTimer=useRef<ReturnType<typeof setTimeout>|null>(null);
  const hidden=pathname.startsWith("/track/")||pathname.startsWith("/order/")||pathname.startsWith("/login")||pathname.startsWith("/signup");
  const db=useMemo(()=>{const s=getSupabaseBrowserClient();return s?{supabase:s,dynamic:s as unknown as DynamicClient}:null;},[]);
+ const playAlert=useCallback(()=>{try{const AudioContextConstructor=window.AudioContext;if(!audioContext.current)audioContext.current=new AudioContextConstructor();const context=audioContext.current;if(context.state==="suspended")void context.resume();const oscillator=context.createOscillator();const gain=context.createGain();oscillator.type="sine";oscillator.frequency.setValueAtTime(880,context.currentTime);oscillator.frequency.setValueAtTime(1174,context.currentTime+0.09);gain.gain.setValueAtTime(0.0001,context.currentTime);gain.gain.exponentialRampToValueAtTime(0.12,context.currentTime+0.02);gain.gain.exponentialRampToValueAtTime(0.0001,context.currentTime+0.24);oscillator.connect(gain);gain.connect(context.destination);oscillator.start();oscillator.stop(context.currentTime+0.25);}catch{/* Sound is optional when browser audio is unavailable. */}},[]);
+ useEffect(()=>{const unlock=()=>{if(!audioContext.current&&"AudioContext" in window)audioContext.current=new AudioContext();if(audioContext.current?.state==="suspended")void audioContext.current.resume();};window.addEventListener("pointerdown",unlock,{once:true});window.addEventListener("keydown",unlock,{once:true});return()=>{window.removeEventListener("pointerdown",unlock);window.removeEventListener("keydown",unlock);if(toastTimer.current)clearTimeout(toastTimer.current);};},[]);
  const load=useCallback(async()=>{
   if(!db||!restaurantId||!userId)return;
   setLoading(true);
@@ -52,12 +56,30 @@ export function NotificationCenter(){
   });
   return()=>{alive=false;};
  },[db,hidden]);
- useEffect(()=>{if(!db||!restaurantId||hidden)return;void load();const channel=db.dynamic.channel("tapmenu-notifications-"+restaurantId).on("postgres_changes",{event:"INSERT",schema:"public",table:"notifications",filter:"restaurant_id=eq."+restaurantId},()=>void load()).subscribe();return()=>{void db.dynamic.removeChannel(channel);};},[db,restaurantId,hidden,load]);
+ useEffect(()=>{
+  if(!db||!restaurantId||hidden)return;
+  void load();
+  const channel=db.dynamic.channel("tapmenu-notifications-"+restaurantId).on("postgres_changes",{event:"INSERT",schema:"public",table:"notifications",filter:"restaurant_id=eq."+restaurantId},payload=>{
+   const row=payload.new as unknown as NotificationRow|undefined;
+   if(row&&typeof row.id==="number"&&row.title){
+    setToast(row);playAlert();
+    if(toastTimer.current)clearTimeout(toastTimer.current);
+    toastTimer.current=setTimeout(()=>setToast(null),6500);
+   }
+   void load();
+  }).subscribe();
+  return()=>{void db.dynamic.removeChannel(channel);};
+ },[db,restaurantId,hidden,load,playAlert]);
  const unread=items.filter(item=>!readIds.includes(item.id));
- async function markRead(item:NotificationRow){if(!db||!userId)return;await db.dynamic.from("notification_reads").upsert([{notification_id:item.id,user_id:userId,read_at:new Date().toISOString()}],{onConflict:"notification_id,user_id"});setReadIds(old=>old.includes(item.id)?old:[...old,item.id]);setOpen(false);router.push(destination(item));}
+ async function markRead(item:NotificationRow){if(!db||!userId)return;await db.dynamic.from("notification_reads").upsert([{notification_id:item.id,user_id:userId,read_at:new Date().toISOString()}],{onConflict:"notification_id,user_id"});setReadIds(old=>old.includes(item.id)?old:[...old,item.id]);setOpen(false);setToast(null);router.push(destination(item));}
  async function markAllRead(){if(!db||!userId||!unread.length)return;const rows=unread.map(item=>({notification_id:item.id,user_id:userId,read_at:new Date().toISOString()}));const {error}=await db.dynamic.from("notification_reads").upsert(rows,{onConflict:"notification_id,user_id"});if(!error)setReadIds(old=>[...old,...unread.map(item=>item.id)]);}
  if(hidden||!restaurantId)return null;
  return <div style={{position:"fixed",zIndex:90,top:12,right:14,fontFamily:"inherit"}}>
+  {toast&&<div role="status" aria-live="polite" style={{position:"fixed",top:66,right:14,width:"min(360px,calc(100vw - 28px))",padding:"13px 14px",borderRadius:17,background:"#fffaf7",border:"1px solid #ead9d7",boxShadow:"0 16px 48px rgba(33,11,18,.22)",display:"flex",gap:11,alignItems:"flex-start",color:"#32151e",animation:"tm-notification-in .24s ease-out"}}>
+   <span style={{width:35,height:35,flex:"0 0 35px",borderRadius:12,background:"#f5e5e4",color:"#96364c",display:"grid",placeItems:"center"}}>{iconFor(toast.type)}</span>
+   <button type="button" onClick={()=>void markRead(toast)} style={{minWidth:0,flex:1,textAlign:"left",border:0,background:"transparent",padding:0,color:"inherit",cursor:"pointer"}}><strong style={{display:"block",fontSize:12.5}}>{toast.title}</strong><span style={{display:"block",fontSize:11.5,color:"#755e61",lineHeight:1.4,marginTop:3}}>{toast.body}</span><small style={{display:"block",fontSize:10,color:"#96364c",marginTop:6}}>Tap to open</small></button>
+   <button type="button" aria-label="Dismiss notification" onClick={()=>setToast(null)} style={{border:0,background:"transparent",color:"#765e61",padding:2,cursor:"pointer"}}><X size={16}/></button>
+  </div>}
   <button type="button" aria-label={`Notifications, ${unread.length} unread`} aria-expanded={open} onClick={()=>setOpen(value=>!value)} style={{width:44,height:44,borderRadius:16,border:"1px solid rgba(255,255,255,.18)",background:"#2b101a",color:"#fff",boxShadow:"0 8px 24px rgba(25,7,13,.22)",display:"grid",placeItems:"center",position:"relative",cursor:"pointer"}}>
    <BellRing size={19}/>{unread.length>0&&<span style={{position:"absolute",right:-4,top:-4,minWidth:18,height:18,padding:"0 4px",borderRadius:99,background:"#c53d5d",color:"#fff",fontSize:10,fontWeight:800,display:"grid",placeItems:"center"}}>{unread.length>99?"99+":unread.length}</span>}
   </button>
