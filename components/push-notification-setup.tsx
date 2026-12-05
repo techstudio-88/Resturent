@@ -118,7 +118,7 @@ export function PushNotificationSetup() {
     <span className="tm-push-setup-icon">{enabled ? <Check size={17}/> : <BellRing size={17}/>}</span>
     <span className="tm-push-setup-copy">
       <strong>{enabled ? "Device notifications enabled" : "Get restaurant alerts"}</strong>
-      <small>{message || (enabled ? "New orders and service updates can reach this device." : "Allow alerts for new orders, ready tickets and service requests.")}</small>
+      <small>{message || (enabled ? "New orders, kitchen progress, payments and service requests can reach this device." : "Choose Enable to receive role-specific restaurant alerts, even when TapMenu is closed.")}</small>
     </span>
     {!enabled && <button type="button" onClick={() => void enable()} disabled={busy}>{busy ? <LoaderCircle size={14} className="tm-spin"/> : <Smartphone size={14}/>} Enable</button>}
   </aside>;
