@@ -6,11 +6,13 @@ import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 
 const VAPID_PUBLIC_KEY = "BJHqY6TvyFv37f6gxd0Wvi0LE40YtabphAVHCYE3tOP4_d2fACO612P-4C1bSVKyl-05UH2OqnG-9lA2-sCNqQg";
 
-function applicationServerKey(value: string): Uint8Array {
+function applicationServerKey(value: string): ArrayBuffer {
   const padding = "=".repeat((4 - value.length % 4) % 4);
   const base64 = (value + padding).replace(/-/g, "+").replace(/_/g, "/");
   const raw = window.atob(base64);
-  return Uint8Array.from(raw, (character) => character.charCodeAt(0));
+  const bytes = new Uint8Array(raw.length);
+  for (let index = 0; index < raw.length; index += 1) bytes[index] = raw.charCodeAt(index);
+  return bytes.buffer as ArrayBuffer;
 }
 
 export function PushNotificationSetup() {
@@ -25,8 +27,8 @@ export function PushNotificationSetup() {
     const json = subscription.toJSON();
     const keys = json.keys;
     if (!json.endpoint || !keys?.p256dh || !keys.auth) throw new Error("This device did not return a valid push subscription.");
-    // @ts-expect-error push_subscriptions is introduced by the paired web-push database migration.
-    const { error } = await supabase.from("push_subscriptions").upsert({
+    const pushTable = supabase as unknown as { from: (table: string) => { upsert: (values: Record<string, unknown>, options: { onConflict: string }) => Promise<{ error: { message: string } | null }> } };
+    const { error } = await pushTable.from("push_subscriptions").upsert({
       restaurant_id: restaurantId,
       user_id: userId,
       endpoint: json.endpoint,
@@ -35,7 +37,7 @@ export function PushNotificationSetup() {
       user_agent: navigator.userAgent.slice(0, 400),
       updated_at: new Date().toISOString(),
     }, { onConflict: "endpoint" });
-    if (error) throw error;
+    if (error) throw new Error(error.message);
   }, [supabase]);
 
   const syncExistingPermission = useCallback(async () => {
