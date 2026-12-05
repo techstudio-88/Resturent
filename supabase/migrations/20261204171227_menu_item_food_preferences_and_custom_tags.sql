@@ -63,3 +63,8 @@ begin
  return result;
 end;
 $function$;
+
+-- Preserve the existing manager/member RLS model for the new columns.
+GRANT SELECT (food_preference, spice_level, custom_tags) ON public.menu_items TO authenticated, service_role;
+GRANT INSERT (food_preference, spice_level, custom_tags) ON public.menu_items TO authenticated, service_role;
+GRANT UPDATE (food_preference, spice_level, custom_tags) ON public.menu_items TO authenticated, service_role;
