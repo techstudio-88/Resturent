@@ -88,7 +88,18 @@ export default function ServiceRequestsPage() {
   }, [restaurant?.restaurant_id, load]);
 
   const visible = useMemo(() => rows.filter(row => filter === "all" || (filter === "open" ? openStatuses.includes(row.status) : row.status === "resolved")), [rows, filter]);
-  async function acknowledge(row: RequestRow) {\n    const supabase = getSupabaseBrowserClient();\n    if (!supabase || !canHandle) return;\n    setBusyId(row.id); setError(""); setNotice("");\n    const { error: updateError } = await supabase.rpc("staff_set_assistance_request_status", { p_request_id: row.id, p_status: "in_progress" });\n    setBusyId("");\n    if (updateError) { setError(updateError.message); return; }\n    setNotice("Request acknowledged. Please attend the table.");\n    await load(true);\n  }\n\n  async function resolve(row: RequestRow, resolved: boolean) {
+  async function acknowledge(row: RequestRow) {
+    const supabase = getSupabaseBrowserClient();
+    if (!supabase || !canHandle) return;
+    setBusyId(row.id); setError(""); setNotice("");
+    const { error: updateError } = await supabase.rpc("staff_set_assistance_request_status", { p_request_id: row.id, p_status: "in_progress" });
+    setBusyId("");
+    if (updateError) { setError(updateError.message); return; }
+    setNotice("Request acknowledged. Please attend the table.");
+    await load(true);
+  }
+
+  async function resolve(row: RequestRow, resolved: boolean) {
     const supabase = getSupabaseBrowserClient();
     if (!supabase || !canHandle) return;
     setBusyId(row.id); setError(""); setNotice("");
