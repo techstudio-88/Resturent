@@ -1,5 +1,6 @@
-import "./waiter.css";
 "use client";
+
+import "./waiter.css";
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
