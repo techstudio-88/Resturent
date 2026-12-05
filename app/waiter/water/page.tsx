@@ -40,7 +40,6 @@ export default function WaiterWaterPage(){
  },[router]);
  useEffect(()=>{void load();},[load]);
  const tableOrders=useMemo(()=>orders.filter(o=>o.table_code===tableCode),[orders,tableCode]);
- useEffect(()=>{setOrderId(tableOrders[0]?.id??"");},[tableOrders]);
  async function addWater(){
   const sb=getSupabaseBrowserClient();if(!sb||!orderId)return;
   setSaving(true);setError("");setSuccess("");
@@ -55,7 +54,7 @@ export default function WaiterWaterPage(){
   <header className="waiter-topbar"><div><span className="waiter-eyebrow">TABLE SERVICE</span><h1>Water service</h1><p>Record bottled water on the selected table bill.</p></div><Link href="/waiter" className="waiter-refresh"><ArrowLeft size={15}/> Dashboard</Link></header>
   {error&&<div className="waiter-error">{error}</div>}{success&&<div className="waiter-order-success"><CheckCircle2 size={17}/>{success}</div>}
   <section className="waiter-panel waiter-water-panel"><div className="waiter-panel-head"><div><span>STEP 1</span><h2>Select guest table</h2></div><Droplets size={20}/></div>
-   {loading?<div className="waiter-empty">Loading active table orders…</div>:<div className="waiter-table-picker">{tables.map(t=><button key={t.id} type="button" className={tableCode===t.code?"selected":""} onClick={()=>setTableCode(t.code)}><strong>{t.label||"Table "+t.code}</strong><small>{orders.filter(o=>o.table_code===t.code).length} active bills</small></button>)}</div>}
+   {loading?<div className="waiter-empty">Loading active table orders…</div>:<div className="waiter-table-picker">{tables.map(t=><button key={t.id} type="button" className={tableCode===t.code?"selected":""} onClick={()=>{setTableCode(t.code);setOrderId(orders.find(o=>o.table_code===t.code)?.id??"");}}><strong>{t.label||"Table "+t.code}</strong><small>{orders.filter(o=>o.table_code===t.code).length} active bills</small></button>)}</div>}
    {tableCode&&<div className="waiter-water-details"><label>Open bill<select value={orderId} onChange={e=>setOrderId(e.target.value)}><option value="">Choose an unpaid order</option>{tableOrders.map(o=><option key={o.id} value={o.id}>Order #{o.order_no} · {o.status} · {money(o.total_paise)}</option>)}</select></label>
     <div className="waiter-water-price"><span>Water bottle price</span><div>{[{value:0,label:"Complimentary"},{value:2000,label:"₹20"},{value:3000,label:"₹30"}].map(p=><button key={p.value} type="button" className={price===p.value?"selected":""} onClick={()=>setPrice(p.value)}>{p.label}</button>)}</div></div>
     <div className="waiter-water-qty"><span>Quantity</span><button type="button" onClick={()=>setQty(q=>Math.max(1,q-1))}><Minus size={15}/></button><strong>{qty}</strong><button type="button" onClick={()=>setQty(q=>Math.min(50,q+1))}><Plus size={15}/></button></div>
