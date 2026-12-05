@@ -68,11 +68,15 @@ grant all on public.guest_push_subscriptions to service_role;
 create or replace function public.register_guest_order_push(p_public_token text,p_endpoint text,p_p256dh text,p_auth text,p_user_agent text default '')
 returns jsonb language plpgsql security definer set search_path=''
 as $$
-declare v_order public.orders%rowtype;
+declare v_order public.orders%rowtype; v_host text;
 begin
+ v_host:=lower(split_part(split_part(coalesce(p_endpoint,''),'://',2),'/',1));
  if length(coalesce(p_public_token,'')) not between 32 and 128 or coalesce(p_endpoint,'') not like 'https://%'
  or length(coalesce(p_endpoint,'')) not between 20 and 2048 or length(coalesce(p_p256dh,'')) not between 20 and 256
- or length(coalesce(p_auth,'')) not between 8 and 256 then raise exception 'Invalid notification subscription'; end if;
+ or length(coalesce(p_auth,'')) not between 8 and 256
+ or not (v_host in ('fcm.googleapis.com','web.push.apple.com','updates.push.services.mozilla.com','push.services.mozilla.com','push.api.opera.com')
+   or v_host like '%.notify.windows.com' or v_host like '%.push.services.mozilla.com') then
+  raise exception 'Invalid notification subscription'; end if;
  select * into v_order from public.orders where public_token=p_public_token limit 1;
  if v_order.id is null then raise exception 'Order link is invalid'; end if;
  if v_order.status in ('completed','cancelled','rejected') then raise exception 'Notifications are no longer available for this closed order'; end if;
