@@ -2329,6 +2329,12 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      accept_restaurant_invitation: { Args: { p_token: string }; Returns: Json }
+      get_public_restaurant_payment_profile: { Args: { p_slug: string }; Returns: Json }
+      owner_save_restaurant_payment_profile: { Args: { p_restaurant_id: string; p_upi_id: string | null; p_qr_image_url: string | null; p_payment_instructions: string }; Returns: Json }
+      get_restaurant_team_audit: { Args: { p_restaurant_id: string }; Returns: Json }
+      staff_update_team_member: { Args: { p_restaurant_id: string; p_member_id: string; p_role?: string | null; p_is_active?: boolean | null }; Returns: Json }
+
       cashier_close_shift: {
         Args: {
           p_counted_cash_paise: number
