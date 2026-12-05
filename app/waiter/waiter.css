@@ -49,3 +49,31 @@
 .waiter-water-qty{justify-content:flex-start}.waiter-water-qty>span{margin-right:auto}
 .waiter-water-hint{font-size:13px;color:#82757a;line-height:1.5}
 @media(max-width:760px){.waiter-order-layout{grid-template-columns:1fr}.waiter-order-layout .waiter-cart-panel{grid-column:auto}.waiter-menu-picker{max-height:320px}}
+
+/* Waiter dish customizer */
+.waiter-config-backdrop{position:fixed;inset:0;z-index:100;display:grid;place-items:center;padding:18px;background:#160a10a8;backdrop-filter:blur(8px);animation:waiterFadeIn .18s ease}
+.waiter-config-modal{width:min(620px,100%);max-height:min(88vh,850px);overflow:auto;background:#fffaf7;border:1px solid #eadde0;border-radius:20px;padding:22px;box-shadow:0 24px 80px #17071055;animation:waiterModalIn .22s cubic-bezier(.2,.8,.2,1)}
+.waiter-config-modal>header{display:flex;justify-content:space-between;gap:14px;padding-bottom:16px;border-bottom:1px solid #eee3e4}
+.waiter-config-modal>header span,.waiter-config-group-title small{font-size:9px;letter-spacing:1.1px;color:#9a6b7b;font-weight:900;text-transform:uppercase}
+.waiter-config-modal>header h2{font:800 22px Manrope,sans-serif;color:#38212b;margin:6px 0}
+.waiter-config-modal>header p{font-size:11px;color:#897b80;margin:0;line-height:1.5}
+.waiter-config-modal>header>button{width:34px;height:34px;border:1px solid #eadde0;border-radius:10px;background:#fff;color:#6d263f}
+.waiter-config-group{padding:16px 0;border-bottom:1px solid #eee4e5}
+.waiter-config-group-title{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px}
+.waiter-config-group-title strong{font-size:13px;color:#392630}
+.waiter-config-options{display:grid;gap:7px}
+.waiter-config-options>button,.waiter-config-option{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:42px;padding:8px 11px;border:1px solid #eadfe1;border-radius:11px;background:#fff;color:#47363c}
+.waiter-config-options>button.selected,.waiter-config-option.selected{border-color:#9d4962;background:#fbf0f2;box-shadow:inset 0 0 0 1px #9d496222}
+.waiter-config-options>button span,.waiter-option-pick span{font-size:11px;font-weight:750}
+.waiter-config-options>button b,.waiter-option-pick b{font-size:10px;color:#8a4a60}
+.waiter-config-option{padding:4px 6px 4px 11px}
+.waiter-option-pick{flex:1;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border:0;background:transparent;text-align:left}
+.waiter-config-validation{display:block;margin-top:7px;color:#b33d52;font-size:10px;font-weight:700}
+.waiter-config-footer{position:sticky;bottom:-22px;display:flex;align-items:center;gap:13px;margin:16px -22px -22px;padding:14px 22px;background:#fffaf7;border-top:1px solid #eadde0}
+.waiter-config-footer>strong{margin-left:auto;font:800 16px Manrope;color:#38212b}
+.waiter-config-footer>button{display:flex;align-items:center;gap:7px;padding:11px 14px;border:0;border-radius:10px;background:linear-gradient(120deg,#762a45,#a43d5b);color:#fff;font-size:11px;font-weight:800}
+.waiter-config-footer>button:disabled{opacity:.45;cursor:not-allowed}
+@keyframes waiterFadeIn{from{opacity:0}to{opacity:1}}
+@keyframes waiterModalIn{from{opacity:0;transform:translateY(10px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}
+@media(max-width:560px){.waiter-config-backdrop{padding:8px;align-items:end}.waiter-config-modal{max-height:90vh;border-radius:18px 18px 12px 12px;padding:17px}.waiter-config-footer{bottom:-17px;margin:14px -17px -17px;padding:12px 17px}.waiter-config-footer>button{font-size:10px;padding:10px}.waiter-config-footer>strong{font-size:14px}}
+@media(prefers-reduced-motion:reduce){.waiter-config-backdrop,.waiter-config-modal{animation:none}}
