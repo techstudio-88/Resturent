@@ -6,7 +6,7 @@ import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 type GuestOrder={id:string;order_no:number;status:string;payment_status:string;total_paise:number;currency:string;payment_method:string;table_code:string;notes:string;created_at:string;items:{id:string;name:string;quantity:number;unit_price_paise:number;line_total_paise:number;instructions:string;status:string}[]};
 type Payload={order:GuestOrder;feedback:{rating:number;comment:string}|null;restaurant:{name:string;slug:string;primary_color:string;accent_color:string}|null};
 const money=(n:number)=>new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR",maximumFractionDigits:0}).format(n/100);
-const steps=["placed","accepted","preparing","ready","served","completed"];
+const steps=["placed","accepted","preparing","ready","served","completed"];\nconst VAPID_PUBLIC_KEY="BJHqY6TvyFv37f6gxd0Wvi0LE40YtabphAVHCYE3tOP4_d2fACO612P-4C1bSVKyl-05UH2OqnG-9lA2-sCNqQg";\nfunction applicationServerKey(value:string):ArrayBuffer{const padding="=".repeat((4-value.length%4)%4);const raw=window.atob((value+padding).replace(/-/g,"+").replace(/_/g,"/"));const bytes=new Uint8Array(raw.length);for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);return bytes.buffer as ArrayBuffer;}
 const labels:Record<string,string>={placed:"Order received",accepted:"Accepted by restaurant",preparing:"Being prepared",ready:"Ready to serve",served:"Served",completed:"Completed",cancelled:"Cancelled",rejected:"Rejected"};
 export default function TrackOrderPage(){
  const params=useParams<{token:string}>();const token=String(params.token??"");
