@@ -66,6 +66,73 @@ export type Database = {
           },
         ]
       }
+      billing_payment_submissions: {
+        Row: {
+          admin_note: string
+          amount_paise: number
+          created_at: string
+          customer_note: string
+          id: string
+          plan_id: string
+          proof_url: string
+          restaurant_id: string
+          reviewed_at: string | null
+          reviewed_by: string | null
+          status: string
+          submitted_by: string
+          updated_at: string
+          utr_reference: string
+        }
+        ComputedFields: never
+        Insert: {
+          admin_note?: string
+          amount_paise: number
+          created_at?: string
+          customer_note?: string
+          id?: string
+          plan_id: string
+          proof_url?: string
+          restaurant_id: string
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: string
+          submitted_by: string
+          updated_at?: string
+          utr_reference: string
+        }
+        Update: {
+          admin_note?: string
+          amount_paise?: number
+          created_at?: string
+          customer_note?: string
+          id?: string
+          plan_id?: string
+          proof_url?: string
+          restaurant_id?: string
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: string
+          submitted_by?: string
+          updated_at?: string
+          utr_reference?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "billing_payment_submissions_plan_id_fkey"
+            columns: ["plan_id"]
+            isOneToOne: false
+            referencedRelation: "subscription_plans"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "billing_payment_submissions_restaurant_id_fkey"
+            columns: ["restaurant_id"]
+            isOneToOne: false
+            referencedRelation: "restaurants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       branches: {
         Row: {
           active: boolean
@@ -509,6 +576,102 @@ export type Database = {
           },
         ]
       }
+      inventory_movements: {
+        Row: {
+          actor_user_id: string | null
+          created_at: string
+          delta: number
+          id: string
+          inventory_item_id: string
+          movement_type: string
+          order_id: string | null
+          reason: string
+          restaurant_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          actor_user_id?: string | null
+          created_at?: string
+          delta: number
+          id?: string
+          inventory_item_id: string
+          movement_type?: string
+          order_id?: string | null
+          reason?: string
+          restaurant_id: string
+        }
+        Update: {
+          actor_user_id?: string | null
+          created_at?: string
+          delta?: number
+          id?: string
+          inventory_item_id?: string
+          movement_type?: string
+          order_id?: string | null
+          reason?: string
+          restaurant_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "inventory_movements_inventory_item_id_fkey"
+            columns: ["inventory_item_id"]
+            isOneToOne: false
+            referencedRelation: "inventory_items"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "inventory_movements_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "inventory_movements_restaurant_id_fkey"
+            columns: ["restaurant_id"]
+            isOneToOne: false
+            referencedRelation: "restaurants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      inventory_order_consumption: {
+        Row: {
+          order_id: string
+          processed_at: string
+          restaurant_id: string
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          order_id: string
+          processed_at?: string
+          restaurant_id: string
+          status?: string
+        }
+        Update: {
+          order_id?: string
+          processed_at?: string
+          restaurant_id?: string
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "inventory_order_consumption_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: true
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "inventory_order_consumption_restaurant_id_fkey"
+            columns: ["restaurant_id"]
+            isOneToOne: false
+            referencedRelation: "restaurants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       kitchen_order_items: {
         Row: {
           created_at: string
@@ -823,11 +986,10 @@ export type Database = {
           base_price_paise: number
           category_id: string
           created_at: string
+          custom_tags: string[]
           description: string
           featured: boolean
           food_preference: string
-          spice_level: string
-          custom_tags: string[]
           id: string
           image_asset_id: string | null
           image_url: string | null
@@ -837,6 +999,7 @@ export type Database = {
           prep_minutes: number
           restaurant_id: string
           sort: number
+          spice_level: string
           station_id: string | null
           translations: NonNullable<Json>
           visual: string
@@ -849,11 +1012,10 @@ export type Database = {
           base_price_paise?: number
           category_id: string
           created_at?: string
+          custom_tags?: string[]
           description?: string
           featured?: boolean
           food_preference?: string
-          spice_level?: string
-          custom_tags?: string[]
           id?: string
           image_asset_id?: string | null
           image_url?: string | null
@@ -863,6 +1025,7 @@ export type Database = {
           prep_minutes?: number
           restaurant_id: string
           sort?: number
+          spice_level?: string
           station_id?: string | null
           translations?: NonNullable<Json>
           visual?: string
@@ -874,11 +1037,10 @@ export type Database = {
           base_price_paise?: number
           category_id?: string
           created_at?: string
+          custom_tags?: string[]
           description?: string
           featured?: boolean
           food_preference?: string
-          spice_level?: string
-          custom_tags?: string[]
           id?: string
           image_asset_id?: string | null
           image_url?: string | null
@@ -888,6 +1050,7 @@ export type Database = {
           prep_minutes?: number
           restaurant_id?: string
           sort?: number
+          spice_level?: string
           station_id?: string | null
           translations?: NonNullable<Json>
           visual?: string
@@ -1079,6 +1242,66 @@ export type Database = {
           },
           {
             foreignKeyName: "order_item_customizations_restaurant_id_fkey"
+            columns: ["restaurant_id"]
+            isOneToOne: false
+            referencedRelation: "restaurants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      order_item_recipe_snapshots: {
+        Row: {
+          created_at: string
+          id: string
+          inventory_item_id: string
+          order_id: string
+          order_item_id: string
+          quantity_per_item: number
+          restaurant_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          inventory_item_id: string
+          order_id: string
+          order_item_id: string
+          quantity_per_item: number
+          restaurant_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          inventory_item_id?: string
+          order_id?: string
+          order_item_id?: string
+          quantity_per_item?: number
+          restaurant_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "order_item_recipe_snapshots_inventory_item_id_fkey"
+            columns: ["inventory_item_id"]
+            isOneToOne: false
+            referencedRelation: "inventory_items"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "order_item_recipe_snapshots_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "order_item_recipe_snapshots_order_item_id_fkey"
+            columns: ["order_item_id"]
+            isOneToOne: false
+            referencedRelation: "order_items"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "order_item_recipe_snapshots_restaurant_id_fkey"
             columns: ["restaurant_id"]
             isOneToOne: false
             referencedRelation: "restaurants"
@@ -1381,99 +1604,6 @@ export type Database = {
           },
         ]
       }
-      // Manual QR/UPI billing tables.
-      billing_payment_submissions: {
-        Row: {
-          admin_note: string
-          amount_paise: number
-          created_at: string
-          customer_note: string
-          id: string
-          plan_id: string
-          proof_url: string
-          restaurant_id: string
-          reviewed_at: string | null
-          reviewed_by: string | null
-          status: string
-          submitted_by: string
-          updated_at: string
-          utr_reference: string
-        }
-        ComputedFields: never
-        Insert: {
-          admin_note?: string
-          amount_paise: number
-          created_at?: string
-          customer_note?: string
-          id?: string
-          plan_id: string
-          proof_url?: string
-          restaurant_id: string
-          reviewed_at?: string | null
-          reviewed_by?: string | null
-          status?: string
-          submitted_by: string
-          updated_at?: string
-          utr_reference: string
-        }
-        Update: {
-          admin_note?: string
-          amount_paise?: number
-          created_at?: string
-          customer_note?: string
-          id?: string
-          plan_id?: string
-          proof_url?: string
-          restaurant_id?: string
-          reviewed_at?: string | null
-          reviewed_by?: string | null
-          status?: string
-          submitted_by?: string
-          updated_at?: string
-          utr_reference?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "billing_payment_submissions_plan_id_fkey"
-            columns: ["plan_id"]
-            isOneToOne: false
-            referencedRelation: "subscription_plans"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "billing_payment_submissions_restaurant_id_fkey"
-            columns: ["restaurant_id"]
-            isOneToOne: false
-            referencedRelation: "restaurants"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      platform_billing_settings: {
-        Row: {
-          id: boolean
-          payment_instructions: string
-          qr_image_url: string
-          updated_at: string
-          whatsapp_number: string
-        }
-        ComputedFields: never
-        Insert: {
-          id?: boolean
-          payment_instructions?: string
-          qr_image_url?: string
-          updated_at?: string
-          whatsapp_number?: string
-        }
-        Update: {
-          id?: boolean
-          payment_instructions?: string
-          qr_image_url?: string
-          updated_at?: string
-          whatsapp_number?: string
-        }
-        Relationships: []
-      }
       platform_audit_logs: {
         Row: {
           action: string
@@ -1515,6 +1645,31 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      platform_billing_settings: {
+        Row: {
+          id: boolean
+          payment_instructions: string
+          qr_image_url: string
+          updated_at: string
+          whatsapp_number: string
+        }
+        ComputedFields: never
+        Insert: {
+          id?: boolean
+          payment_instructions?: string
+          qr_image_url?: string
+          updated_at?: string
+          whatsapp_number?: string
+        }
+        Update: {
+          id?: boolean
+          payment_instructions?: string
+          qr_image_url?: string
+          updated_at?: string
+          whatsapp_number?: string
+        }
+        Relationships: []
       }
       platform_config: {
         Row: {
@@ -2025,6 +2180,15 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      create_billing_payment_submission: {
+        Args: {
+          p_customer_note?: string
+          p_plan_id: string
+          p_proof_url?: string
+          p_utr_reference: string
+        }
+        Returns: string
+      }
       create_public_assistance: {
         Args: {
           p_card_token: string
@@ -2035,41 +2199,19 @@ export type Database = {
         }
         Returns: Json
       }
-      staff_resolve_assistance_request: { Args: { p_request_id: string; p_resolved?: boolean }; Returns: Json }
-      create_restaurant_invitation: { Args: { p_restaurant_id: string; p_email: string; p_role: string }; Returns: Json }
-      accept_restaurant_invitation: { Args: { p_token: string }; Returns: Json }
-      owner_save_restaurant_payment_profile: { Args: { p_restaurant_id: string; p_upi_id: string | null; p_qr_image_url: string | null; p_payment_instructions: string }; Returns: Json }
-      get_public_restaurant_payment_profile: { Args: { p_slug: string }; Returns: Json }
+      create_restaurant_workspace: { Args: { p_name: string }; Returns: Json }
       get_guest_order_status: {
         Args: { p_public_token: string }
         Returns: Json
       }
-      create_billing_payment_submission: {
-        Args: { p_plan_id: string; p_utr_reference: string; p_proof_url?: string; p_customer_note?: string }
-        Returns: string
-      }
-      platform_review_billing_payment: {
-        Args: { p_submission_id: string; p_decision: string; p_admin_note?: string }
-        Returns: undefined
-      }
-      create_restaurant_workspace: { Args: { p_name: string }; Returns: Json }
-      platform_set_restaurant_status: { Args: { p_restaurant_id: string; p_status: string; p_admin_note: string }; Returns: Json }
-      platform_list_admins: { Args: Record<PropertyKey, never>; Returns: Json }
-      platform_manage_admin: { Args: { p_email: string; p_is_admin: boolean; p_admin_note: string }; Returns: Json }
-      platform_upsert_plan: {
-        Args: { p_id: string | null; p_code: string; p_name: string; p_description: string; p_price_paise: number; p_interval: string; p_limits: Json; p_features: Json; p_is_active: boolean }
-        Returns: string
-      }
-      get_restaurant_team: { Args: { p_restaurant_id: string }; Returns: Json }
-      get_restaurant_team_audit: { Args: { p_restaurant_id: string }; Returns: Json }
-      staff_update_team_member: {
-        Args: { p_restaurant_id: string; p_member_id: string; p_role?: string | null; p_is_active?: boolean | null }
+      get_inventory_movements: {
+        Args: { p_restaurant_id: string }
         Returns: Json
       }
-      get_inventory_movements: { Args: { p_restaurant_id: string }; Returns: Json }
-      staff_adjust_inventory: { Args: { p_item_id: string; p_delta: number; p_reason?: string }; Returns: Json }
-      staff_save_menu_recipe: { Args: { p_menu_item_id: string; p_ingredients: Json }; Returns: Json }
-      get_my_billing_context: { Args: Record<PropertyKey, never>; Returns: Json }
+      get_my_billing_context: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       get_my_tapmenu_context: {
         Args: Record<PropertyKey, never>
         Returns: Json
@@ -2080,6 +2222,7 @@ export type Database = {
       }
       get_public_menu: { Args: { p_slug: string }; Returns: Json }
       get_public_menu_unchecked: { Args: { p_slug: string }; Returns: Json }
+      get_restaurant_team: { Args: { p_restaurant_id: string }; Returns: Json }
       place_guest_order:
         | {
             Args: {
@@ -2106,6 +2249,28 @@ export type Database = {
             }
             Returns: Json
           }
+      platform_review_billing_payment: {
+        Args: {
+          p_admin_note?: string
+          p_decision: string
+          p_submission_id: string
+        }
+        Returns: undefined
+      }
+      platform_upsert_plan: {
+        Args: {
+          p_code: string
+          p_description: string
+          p_features: Json
+          p_id: string
+          p_interval: string
+          p_is_active: boolean
+          p_limits: Json
+          p_name: string
+          p_price_paise: number
+        }
+        Returns: string
+      }
       quote_public_coupon: {
         Args: { p_code: string; p_slug: string; p_subtotal: number }
         Returns: Json
@@ -2124,12 +2289,20 @@ export type Database = {
         Returns: Json
       }
       seed_starter_menu: { Args: { p_restaurant_id: string }; Returns: Json }
-      staff_assign_order: {
-        Args: { p_employee_id: string; p_order_id: string }
+      staff_add_item_to_table_order: {
+        Args: {
+          p_menu_item_id: string
+          p_order_id: string
+          p_quantity?: number
+        }
         Returns: Json
       }
-      staff_sync_kitchen_order_items: {
-        Args: { p_order_id: string }
+      staff_adjust_inventory: {
+        Args: { p_delta: number; p_item_id: string; p_reason?: string }
+        Returns: Json
+      }
+      staff_assign_order: {
+        Args: { p_employee_id: string; p_order_id: string }
         Returns: Json
       }
       staff_change_kitchen_status: {
@@ -2141,12 +2314,20 @@ export type Database = {
         Returns: Json
       }
       staff_mark_order_paid: { Args: { p_order_id: string }; Returns: Json }
+      staff_save_menu_recipe: {
+        Args: { p_ingredients: Json; p_menu_item_id: string }
+        Returns: Json
+      }
       staff_save_order_summary: {
         Args: { p_order_id: string; p_summary: string }
         Returns: Json
       }
       staff_set_order_priority: {
         Args: { p_order_id: string; p_priority: boolean }
+        Returns: Json
+      }
+      staff_sync_kitchen_order_items: {
+        Args: { p_order_id: string }
         Returns: Json
       }
       submit_guest_feedback: {
