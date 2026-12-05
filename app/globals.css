@@ -2036,3 +2036,10 @@ button,a,[role="button"]{-webkit-tap-highlight-color:transparent}
 .team-created-credentials{display:grid;gap:9px;margin-top:14px}
 .team-created-credentials b{overflow-wrap:anywhere}
 @media(max-width:560px){.team-staff-form{grid-template-columns:1fr}.team-staff-actions{display:grid;grid-template-columns:1fr}.team-staff-actions button{width:100%}}
+
+.tm-signin-showcase{perspective:1200px}
+.tm-signin-showcase .tm-static-3d-art{transform:rotateY(-7deg) rotateX(2deg);transform-style:preserve-3d;filter:drop-shadow(0 30px 38px #13070c35)}
+.tm-signin-showcase .tm-demo-screen{transform:translateZ(28px);box-shadow:0 35px 65px #12070c55,0 0 0 1px #ffffff2b}
+.tm-signin-showcase .tm-demo-sticker{transform:translateZ(58px) rotate(-5deg)}
+.tm-showcase-staff-note{margin-top:16px;color:#e5cbd2;font-size:11px;letter-spacing:.2px}
+@media(max-width:900px){.tm-signin-showcase .tm-static-3d-art{transform:none}.tm-signin-showcase .tm-demo-sticker{transform:rotate(-4deg)}}
