@@ -2081,3 +2081,50 @@ button,a,[role="button"]{-webkit-tap-highlight-color:transparent}
 
 .guest-page:not([data-guest-tab="previous"]) .guest-history-panel{display:none}
 .guest-page[data-guest-tab="previous"] .guest-history-panel{display:block}
+
+/* Kitchen station windows, staff access and item-level production states */
+.kds-queue-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.kds-branch-filter,.kds-search{height:32px;display:flex;align-items:center;gap:7px;padding:0 9px;border:1px solid #e9e1e3;border-radius:8px;background:#fff;color:#92858b;font-size:9px}
+.kds-branch-filter select,.kds-search input{border:0;outline:0;background:transparent;color:#594a51;font:600 9px 'DM Sans';min-width:0}
+.kds-search input{width:130px}
+.kds-priority-filter{height:32px;padding:0 10px;border:1px solid #e9e1e3;border-radius:8px;background:#fff;color:#8b7c82;font-size:9px;font-weight:700}
+.kds-priority-filter.active{background:#fff0e9;border-color:#f0c9b7;color:#ad583b}
+.kds-station-window,.kds-staff-panel,.kds-history-panel{background:#fff;border:1px solid #ebe4e6;border-radius:13px;padding:15px 16px;margin:12px 0 16px;box-shadow:0 5px 18px #32151b05}
+.kds-station-window-head,.kds-staff-panel-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+.kds-station-window-head>div,.kds-staff-panel-head>div{display:flex;flex-direction:column;gap:4px}
+.kds-station-window-head strong,.kds-staff-panel-head strong{font:800 13px Manrope;color:#392a31}
+.kds-station-window-head>span{font-size:9px;font-weight:800;color:#8e2945;background:#fbedf1;border-radius:20px;padding:7px 10px}
+.kds-station-window .kds-tabs{gap:7px;flex-wrap:nowrap}
+.kds-station-window .kds-tabs button{padding:9px 14px;font-size:9px}
+.kds-staff-panel-head small{font-size:9px;color:#9b8d92}
+.kds-staff-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.kds-staff-grid article{border:1px solid #f0e9eb;border-radius:9px;padding:11px;min-width:0}
+.kds-staff-grid article>div:first-child{display:flex;justify-content:space-between;gap:8px;margin-bottom:9px}
+.kds-staff-grid article strong{font-size:10px;color:#46363d}
+.kds-staff-grid article small{font-size:8px;color:#9c9095}
+.kds-staff-stations{display:flex;gap:5px;flex-wrap:wrap}
+.kds-staff-stations button{border:1px solid #eee5e8;background:#fff;border-radius:20px;padding:6px 8px;color:#8d7c83;font-size:8px;font-weight:700}
+.kds-staff-stations button.assigned{background:#edf7f1;border-color:#cde8d8;color:#287452}
+.kds-history-toggle{display:flex;align-items:center;gap:10px;margin:18px 0 10px}
+.kds-history-toggle button{height:34px;display:flex;align-items:center;gap:7px;border:1px solid #e9e1e3;border-radius:8px;background:#fff;padding:0 11px;color:#786970;font-size:9px;font-weight:800}
+.kds-history-toggle button.active{background:#2c2026;color:#fff;border-color:#2c2026}
+.kds-history-toggle>span{font-size:9px;color:#a09599}
+.kds-history-panel{padding:4px 14px}
+.kds-history-row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 2px;border-bottom:1px solid #f2edef}
+.kds-history-row:last-child{border-bottom:0}
+.kds-history-row>div{display:flex;flex-direction:column;gap:4px;min-width:0}
+.kds-history-row strong{font:700 10px Manrope;color:#43343b}
+.kds-history-row small,.kds-history-row>span{font-size:8px;color:#95898e}
+.kds-history-row>span{text-align:right;white-space:nowrap}
+.kds-line{align-items:center}
+.kds-line-preparing{background:linear-gradient(90deg,#fff9ed,transparent);border-radius:7px;padding-left:7px;padding-right:7px}
+.kds-line-ready{background:linear-gradient(90deg,#eff8f2,transparent);border-radius:7px;padding-left:7px;padding-right:7px}
+.kds-item-status{width:max-content;padding:4px 6px;border-radius:4px;font-size:7px!important;font-weight:800;letter-spacing:.5px}
+.kds-line-accepted .kds-item-status{background:#fff4e7;color:#a76b25}
+.kds-line-preparing .kds-item-status{background:#fff0d7;color:#a66b21}
+.kds-line-ready .kds-item-status{background:#e5f4eb;color:#267b57}
+.kds-start-action,.kds-ready-action{height:31px;padding:0 9px;border:0;border-radius:7px;display:flex;align-items:center;gap:5px;white-space:nowrap;font-size:8px;font-weight:800}
+.kds-start-action{background:#8b2945;color:white}
+.kds-ready-action{background:#21815d;color:white}
+.kds-ticket-actions{display:none}
+@media(max-width:700px){.kds-queue-tools{width:100%}.kds-branch-filter,.kds-search{flex:1;min-width:0}.kds-search input{width:100%}.kds-priority-filter{flex:0 0 auto}.kds-staff-grid{grid-template-columns:1fr}.kds-station-window-head,.kds-staff-panel-head{align-items:flex-start;flex-direction:column}.kds-line{flex-wrap:wrap}.kds-line>div{flex:1 1 calc(100% - 45px)}.kds-line>button{margin-left:31px}.kds-history-row{align-items:flex-start;flex-direction:column}.kds-history-row>span{text-align:left}.kds-history-toggle{align-items:flex-start;flex-direction:column}}
