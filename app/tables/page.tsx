@@ -247,7 +247,7 @@ export default function TablesPage() {
     const quantity = Number(waterQuantity);
     const customRupees = Number(customWaterPrice);
     if (!Number.isInteger(quantity) || quantity < 1 || quantity > 50) { setError("Quantity must be between 1 and 50."); return; }
-    if (waterPriceMode === "custom" && (!Number.isFinite(customRupees) || customRupees < 0 || customRupees > 100000 || !/^\\d+(\\.\\d{1,2})?$/.test(customWaterPrice.trim()))) { setError("Enter a valid custom water bottle price."); return; }
+    if (waterPriceMode === "custom" && (!Number.isFinite(customRupees) || customRupees < 0 || customRupees > 100000 || !(/^[0-9]+([.][0-9]{1,2})?$/.test(customWaterPrice.trim())))) { setError("Enter a valid custom water bottle price."); return; }
     const pricePaise = waterPriceMode === "free" ? 0 : waterPriceMode === "20" ? 2000 : waterPriceMode === "30" ? 3000 : Math.round(customRupees * 100);
     setBillBusy(true); setError(""); setNotice("");
     const { data, error: addError } = await supabase.rpc("staff_add_water_bottle_to_table_order", { p_order_id: targetOrder.id, p_price_paise: pricePaise, p_quantity: quantity });
