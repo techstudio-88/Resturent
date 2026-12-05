@@ -1910,3 +1910,32 @@ button,a,[role="button"]{-webkit-tap-highlight-color:transparent}
 .orders-page .order-expanded-content .order-card-bottom .order-stage-control{flex:0 1 auto}
 @media(max-width:520px){.orders-page .order-stage-control{flex:1 1 100%;justify-content:space-between;min-height:38px}.orders-page .order-stage-control select{flex:1;text-align:right}}
 @media(prefers-reduced-motion:reduce){.orders-page .orders-table-group,.orders-page .order-disclosure{transition:none}.orders-page .order-expanded-content{animation:none}}
+
+
+/* 2026-12 menu and live-order alignment pass */
+.menu-page .menu-item-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start}
+.menu-page .menu-item-disclosure{min-width:0;width:100%;border:1px solid #eadfe3;border-radius:16px;background:#fff;box-shadow:0 3px 12px rgba(48,17,29,.035)}
+.menu-page .menu-item-summary{display:grid;grid-template-columns:68px minmax(0,1fr) auto;align-items:center;gap:12px;min-height:92px;padding:12px}
+.menu-page .menu-item-summary .menu-item-art{position:relative;display:grid;place-items:center;width:68px;height:68px;min-width:68px;overflow:hidden;border-radius:12px;background:#f7eef1;color:#9b5369}
+.menu-page .menu-item-summary .menu-item-art img{position:static;display:block;width:100%;height:100%;max-width:none;max-height:none;object-fit:cover;border-radius:inherit}
+.menu-page .menu-item-summary .menu-item-copy{display:block;min-width:0;overflow:hidden}
+.menu-page .menu-item-summary .menu-item-copy h3{display:block;margin:4px 0 6px;font-size:14px;line-height:1.3;white-space:normal;overflow-wrap:anywhere}
+.menu-page .menu-item-category{font-size:9px;line-height:1.3;letter-spacing:.07em}
+.menu-page .menu-item-summary .menu-item-expand-hint{display:block;font-size:9px;line-height:1.3;color:#9b8790}
+.menu-page .menu-item-summary-side{display:flex;align-items:flex-end;justify-content:center;min-width:86px;max-width:112px}
+.menu-page .menu-quick-availability{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:34px;max-width:112px;padding:7px 9px;border:1px solid #d8eadf;border-radius:10px;background:#edf8f1;color:#28734a;font-size:10px;font-weight:800;white-space:normal;line-height:1.15}
+.menu-page .menu-quick-availability:not(.on){border-color:#f0d9dc;background:#fff1f2;color:#a43a4c}
+.menu-page .menu-quick-availability span{width:7px;height:7px;flex:0 0 7px;border-radius:50%;background:currentColor}
+.menu-page .menu-detail-price{margin:12px 0 4px;color:#742b42;font-size:20px;font-weight:850}
+.menu-page .menu-detail-heading{color:#8c7780;font-size:10px;line-height:1.5}
+.menu-page .menu-item-detail{padding:0 14px 14px}
+.menu-page .menu-item-detail .menu-item-controls{align-items:stretch}
+.orders-page .order-status.status-placed,.orders-page .order-status.status-new{background:#eaf3ff;color:#285d9c;border-color:#d4e5fb}
+.orders-page .order-status.status-accepted{background:#eef0ff;color:#4c52a0;border-color:#dfe1ff}
+.orders-page .order-status.status-preparing{background:#fff2df;color:#a45a12;border-color:#f6dfbd}
+.orders-page .order-status.status-ready{background:#e9f7ee;color:#267348;border-color:#cfead8}
+.orders-page .order-status.status-served{background:#f2eaff;color:#7042a3;border-color:#e3d4fa}
+.orders-page .order-status.status-completed{background:#f0f1f3;color:#626873;border-color:#e1e3e7}
+.orders-page .order-status.status-cancelled,.orders-page .order-status.status-rejected{background:#fff0f0;color:#a43a43;border-color:#f2d3d5}
+@media(max-width:680px){.menu-page .menu-item-list{grid-template-columns:1fr;gap:9px}.menu-page .menu-item-summary{grid-template-columns:60px minmax(0,1fr) auto;gap:10px;min-height:82px;padding:10px}.menu-page .menu-item-summary .menu-item-art{width:60px;height:60px;min-width:60px}.menu-page .menu-item-summary .menu-item-copy h3{font-size:13px}.menu-page .menu-item-summary-side{min-width:80px;max-width:96px}.menu-page .menu-quick-availability{min-height:32px;max-width:96px;padding:6px 8px;font-size:9px}}
+@media(max-width:380px){.menu-page .menu-item-summary{grid-template-columns:52px minmax(0,1fr) auto;gap:8px;padding:9px}.menu-page .menu-item-summary .menu-item-art{width:52px;height:52px;min-width:52px}.menu-page .menu-item-summary .menu-item-copy h3{font-size:12px}.menu-page .menu-item-summary-side{min-width:76px;max-width:84px}.menu-page .menu-quick-availability{font-size:8px;padding:6px}}
