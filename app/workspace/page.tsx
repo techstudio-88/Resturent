@@ -117,6 +117,15 @@ export default function DashboardPage() {
       if (ctx.disabled) { setDashboardError("This account is disabled. Please contact your workspace administrator."); setDashboardLoading(false); return; }
       const memberships = Array.isArray(ctx.memberships) ? ctx.memberships : [];
       const selected = memberships[0] ?? null;
+      if (selected && !["owner","manager"].includes(selected.role)) {
+        const roleDestination: Record<string,string> = {
+          kitchen: "/kitchen",
+          waiter: "/service-requests",
+          cashier: "/orders",
+        };
+        router.replace(roleDestination[selected.role] ?? "/login");
+        return;
+      }
       setRestaurant(selected);
       const displayName = authData.user?.user_metadata?.display_name || authData.user?.email?.split("@")[0] || "Workspace member";
       setProfileName(String(displayName));
