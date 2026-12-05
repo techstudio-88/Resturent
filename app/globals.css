@@ -1996,3 +1996,43 @@ button,a,[role="button"]{-webkit-tap-highlight-color:transparent}
 .floor-water-quantity{display:grid;grid-template-columns:90px minmax(0,1fr);align-items:end;gap:9px;margin-top:9px}
 .floor-water-quantity .floor-primary{min-height:42px;white-space:normal}
 @media(max-width:380px){.floor-water-price-options{gap:5px}.floor-water-price-options button{min-height:50px;padding:7px 3px}.floor-water-price-options button strong{font-size:12px}}
+
+
+/* Stable menu item disclosure layout: image, title and availability stay in their own columns. */
+.menu-page .menu-item-card.menu-item-disclosure{display:block!important;min-width:0;overflow:hidden;padding:0;min-height:0}
+.menu-page .menu-item-summary{display:grid;grid-template-columns:76px minmax(0,1fr) auto;align-items:center;gap:12px;padding:13px 15px;list-style:none;cursor:pointer;min-width:0}
+.menu-page .menu-item-summary::-webkit-details-marker{display:none}
+.menu-page .menu-item-summary::marker{content:""}
+.menu-page .menu-item-summary .menu-item-art{position:relative;grid-column:1;grid-row:1;width:76px;height:76px;min-width:0;aspect-ratio:1;overflow:hidden;border-radius:12px;background:#f6eff0;display:grid;place-items:center}
+.menu-page .menu-item-summary .menu-item-art img{position:absolute;inset:0;width:100%;height:100%;max-width:none;object-fit:cover;display:block}
+.menu-page .menu-item-summary .menu-item-copy{grid-column:2;grid-row:1;min-width:0;overflow:hidden}
+.menu-page .menu-item-summary .menu-item-copy h3{margin:4px 0 5px;overflow-wrap:anywhere;line-height:1.25}
+.menu-page .menu-item-summary .menu-item-expand-hint{display:inline-flex;align-items:center;gap:5px;font-size:10px;color:#98858d}
+.menu-page .menu-item-summary-side{grid-column:3;grid-row:1;min-width:0;display:flex;align-items:center;justify-content:flex-end}
+.menu-page .menu-item-summary-side .availability-toggle{min-width:0;white-space:nowrap;padding:8px 10px}
+.menu-page .menu-item-detail{padding:0 16px 15px;border-top:1px solid #f1e8eb;min-width:0}
+.menu-page .menu-item-controls{display:flex;flex-wrap:wrap;gap:7px;min-width:0}
+@media(max-width:520px){
+ .menu-page .menu-item-summary{grid-template-columns:64px minmax(0,1fr);gap:10px;padding:11px}
+ .menu-page .menu-item-summary .menu-item-art{width:64px;height:64px;grid-column:1;grid-row:1}
+ .menu-page .menu-item-summary .menu-item-copy{grid-column:2;grid-row:1;min-width:0}
+ .menu-page .menu-item-summary-side{grid-column:1/-1;grid-row:2;justify-content:flex-start}
+ .menu-page .menu-item-summary-side .availability-toggle{min-height:32px}
+ .menu-page .menu-item-detail{padding:0 12px 13px}
+}
+@media(max-width:360px){
+ .menu-page .menu-item-summary{grid-template-columns:54px minmax(0,1fr);gap:8px;padding:9px}
+ .menu-page .menu-item-summary .menu-item-art{width:54px;height:54px}
+ .menu-page .menu-item-summary .menu-item-copy h3{font-size:13px}
+}
+/* Sign-in mode tabs and owner-generated staff credential panel. */
+.auth-mode-switch{display:grid;grid-template-columns:1fr 1fr;gap:7px;padding:5px;margin:18px 0 20px;border:1px solid #eee2e7;border-radius:13px;background:#faf6f7}
+.auth-mode-switch button{border:0;border-radius:9px;padding:11px 9px;background:transparent;color:#816d76;font-size:12px;font-weight:800}
+.auth-mode-switch button.active{background:linear-gradient(135deg,#4a1729,#8d3152);color:#fff;box-shadow:0 7px 16px #42152625}
+.team-staff-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.team-staff-field{display:grid;gap:6px;min-width:0;font-size:11px;font-weight:800;color:#715c65}
+.team-staff-field input,.team-staff-field select{width:100%;min-width:0;min-height:42px;border:1px solid #e9dfe3;border-radius:9px;padding:9px 11px;background:#fff;color:#382832;font:inherit;font-weight:600}
+.team-staff-actions{grid-column:1/-1;display:flex;gap:9px;flex-wrap:wrap}
+.team-created-credentials{display:grid;gap:9px;margin-top:14px}
+.team-created-credentials b{overflow-wrap:anywhere}
+@media(max-width:560px){.team-staff-form{grid-template-columns:1fr}.team-staff-actions{display:grid;grid-template-columns:1fr}.team-staff-actions button{width:100%}}
