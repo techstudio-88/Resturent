@@ -13,7 +13,7 @@ type Branch = Tables<"branches">;
 type DiningTable = Tables<"tables">;
 type ActiveOrder = { id: string; table_id: string | null; status: string; created_at: string; order_no: number; total_paise: number; payment_status: string; table_code: string };\ntype FloorOrderItem = { id: string; order_id: string; name_snapshot: string; quantity: number; line_total_paise: number };\ntype FloorMenuItem = { id: string; name: string; base_price_paise: number };
 type NfcCard = Tables<"nfc_cards">;
-const terminal = ["completed", "cancelled", "rejected"];
+const terminal = ["completed", "cancelled", "rejected"];\nconst money = (paise: number) => new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 2 }).format(paise / 100);
 
 export default function TablesPage() {
   const router = useRouter();
