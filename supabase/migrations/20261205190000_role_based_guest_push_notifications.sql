@@ -17,7 +17,7 @@ create policy notification_reads_insert_self on public.notification_reads
 for insert to authenticated with check(
  user_id=(select auth.uid()) and exists(
   select 1 from public.notifications n
-  where n.id=notification_reads.notification_id and tapmenu_private.is_restaurant_member(n.restaurant_id)
+  where n.id=notification_reads.notification_id
  )
 );
 drop policy if exists notification_reads_update_self on public.notification_reads;
@@ -36,6 +36,7 @@ for select to authenticated using (
   select 1 from public.restaurant_members rm
   where rm.restaurant_id=notifications.restaurant_id
     and rm.user_id=(select auth.uid()) and rm.is_active=true
+    and notifications.type not like 'guest_%'
     and (
       rm.role in ('owner','manager')
       or (rm.role='waiter' and notifications.type in ('new_order','assist','service_request','order_accepted','order_preparing','order_ready','order_served','order_cancelled','order_rejected'))
@@ -111,3 +112,5 @@ $$;
 drop trigger if exists orders_notify_lifecycle on public.orders;
 create trigger orders_notify_lifecycle after update of status,payment_status on public.orders
 for each row execute function tapmenu_private.notify_order_lifecycle();
+
+notify pgrst, 'reload schema';
