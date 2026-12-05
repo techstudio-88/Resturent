@@ -6,6 +6,12 @@ import { ArrowLeft, ChefHat, Check, Clock3, Flame, LoaderCircle, Plus, Printer, 
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { PortalMobileNav } from "@/components/portal-navigation";
 
+type KitchenSupabaseClient = NonNullable<ReturnType<typeof getSupabaseBrowserClient>>;
+type KitchenRpcResponse = { data: unknown; error: { message: string } | null };
+const kitchenRpc = (client: KitchenSupabaseClient, name: string, args?: Record<string, unknown>) =>
+  (client.rpc as unknown as (rpcName: string, rpcArgs?: Record<string, unknown>) => Promise<KitchenRpcResponse>)(name, args);
+
+
 type Membership = { restaurant_id: string; name: string; role: string };
 type Branch = { id: string; name: string };
 type Station = { id: string; name: string; active: boolean; sort: number };
@@ -81,7 +87,7 @@ export default function KitchenDisplayPage() {
     const orderRows = (orderResult.data ?? []) as KitchenOrder[];
     setStations(stationRows); setOrders(orderRows);
     if (current.role === "kitchen") {
-      const { data: stationContext, error: assignmentError } = await supabase.rpc("staff_get_my_kitchen_station_context");
+      const { data: stationContext, error: assignmentError } = await kitchenRpc(supabase, "staff_get_my_kitchen_station_context");
       if (assignmentError) setError(assignmentError.message);
       const contextValue = (stationContext ?? {}) as { has_assignments?: boolean; station_ids?: string[] };
       const assigned = contextValue.station_ids ?? [];
@@ -92,7 +98,7 @@ export default function KitchenDisplayPage() {
       setStationAssignmentsConfigured(false);
       setAssignedStationIds(stationRows.map(station => station.id));
       if (["owner", "manager"].includes(current.role)) {
-        const { data: staffRows, error: staffError } = await supabase.rpc("staff_list_kitchen_station_assignments");
+        const { data: staffRows, error: staffError } = await kitchenRpc(supabase, "staff_list_kitchen_station_assignments");
         if (staffError) setError(staffError.message);
         setStationStaff((Array.isArray(staffRows) ? staffRows : []) as KitchenStaff[]);
       }
@@ -214,7 +220,7 @@ export default function KitchenDisplayPage() {
     const supabase = getSupabaseBrowserClient();
     if (!supabase) return;
     setBusy(item.id); setError(""); setNotice("");
-    const { data, error: actionError } = await supabase.rpc("staff_change_kitchen_item_status", {
+    const { data, error: actionError } = await kitchenRpc(supabase, "staff_change_kitchen_item_status", {
       p_order_item_id: item.id, p_to_status: nextStatus,
     });
     setBusy("");
@@ -228,7 +234,7 @@ export default function KitchenDisplayPage() {
     const supabase = getSupabaseBrowserClient();
     if (!supabase) return;
     setBusy(`${userId}-${stationId}`); setError(""); setNotice("");
-    const { error: assignmentError } = await supabase.rpc("staff_assign_kitchen_station", {
+    const { error: assignmentError } = await kitchenRpc(supabase, "staff_assign_kitchen_station", {
       p_user_id: userId, p_station_id: stationId, p_assigned: !assigned,
     });
     setBusy("");
@@ -244,7 +250,7 @@ export default function KitchenDisplayPage() {
     const targetStation = stationFilter === "all" ? stations[0]?.id : stationFilter;
     if (!supabase || !targetStation) return;
     setHistoryLoading(true);
-    const { data, error: historyError } = await supabase.rpc("staff_get_kitchen_history", {
+    const { data, error: historyError } = await kitchenRpc(supabase, "staff_get_kitchen_history", {
       p_station_id: targetStation, p_limit: 60,
     });
     setHistoryLoading(false);
