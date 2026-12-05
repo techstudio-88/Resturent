@@ -1,7 +1,7 @@
 "use client";
 import { useCallback,useEffect,useMemo,useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft,Check,LoaderCircle,RefreshCw,Search,ShieldCheck,UserCog,Users,Mail,Copy } from "lucide-react";
+import { ArrowLeft,Check,LoaderCircle,RefreshCw,Search,ShieldCheck,UserCog,Users } from "lucide-react";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { PortalMobileNav } from "@/components/portal-navigation";
 type Member={id:string;user_id:string;email:string;display_name:string;role:"owner"|"manager"|"kitchen"|"waiter"|"cashier";is_active:boolean;created_at:string};
