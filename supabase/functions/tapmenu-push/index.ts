@@ -9,8 +9,8 @@ function targetRoles(type:string):string[]{
  if(type==="assist"||type==="service_request")return ["owner","manager","waiter"];
  if(type.includes("payment"))return ["owner","manager","cashier"];
  if(type.includes("stock"))return ["owner","manager"];
- if(type==="order_ready")return ["waiter"];
- if(type==="order_preparing"||type==="order_accepted")return ["owner","manager","kitchen"];
+ if(type==="order_ready")return ["owner","manager","waiter","kitchen"];
+ if(type==="order_preparing"||type==="order_accepted")return ["owner","manager","kitchen","waiter"];
  if(type==="order_served")return ["owner","manager","waiter"];
  if(type==="order_completed")return ["owner","manager","cashier"];
  if(type==="order_cancelled"||type==="order_rejected")return ["owner","manager","waiter","kitchen","cashier"];
