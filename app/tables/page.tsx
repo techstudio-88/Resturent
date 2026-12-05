@@ -11,16 +11,24 @@ import { PortalMobileNav } from "@/components/portal-navigation";
 type Membership = { restaurant_id: string; name: string; role: string; slug?: string };
 type Branch = Tables<"branches">;
 type DiningTable = Tables<"tables">;
-type ActiveOrder = { id: string; table_id: string | null; status: string; created_at: string; order_no: number; total_paise: number; payment_status: string; table_code: string };\ntype FloorOrderItem = { id: string; order_id: string; name_snapshot: string; quantity: number; line_total_paise: number };\ntype FloorMenuItem = { id: string; name: string; base_price_paise: number };
+type ActiveOrder = { id: string; table_id: string | null; status: string; created_at: string; order_no: number; total_paise: number; payment_status: string; table_code: string };
+type FloorOrderItem = { id: string; order_id: string; name_snapshot: string; quantity: number; line_total_paise: number };
+type FloorMenuItem = { id: string; name: string; base_price_paise: number };
 type NfcCard = Tables<"nfc_cards">;
-const terminal = ["completed", "cancelled", "rejected"];\nconst money = (paise: number) => new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 2 }).format(paise / 100);
+const terminal = ["completed", "cancelled", "rejected"];
+const money = (paise: number) => new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 2 }).format(paise / 100);
 
 export default function TablesPage() {
   const router = useRouter();
   const [restaurant, setRestaurant] = useState<Membership | null>(null);
   const [branches, setBranches] = useState<Branch[]>([]);
   const [tables, setTables] = useState<DiningTable[]>([]);
-  const [orders, setOrders] = useState<ActiveOrder[]>([]);\n  const [orderItems, setOrderItems] = useState<FloorOrderItem[]>([]);\n  const [availableMenuItems, setAvailableMenuItems] = useState<FloorMenuItem[]>([]);\n  const [selectedMenuItem, setSelectedMenuItem] = useState("");\n  const [itemQuantity, setItemQuantity] = useState("1");\n  const [billBusy, setBillBusy] = useState(false);
+  const [orders, setOrders] = useState<ActiveOrder[]>([]);
+  const [orderItems, setOrderItems] = useState<FloorOrderItem[]>([]);
+  const [availableMenuItems, setAvailableMenuItems] = useState<FloorMenuItem[]>([]);
+  const [selectedMenuItem, setSelectedMenuItem] = useState("");
+  const [itemQuantity, setItemQuantity] = useState("1");
+  const [billBusy, setBillBusy] = useState(false);
   const [nfcCards, setNfcCards] = useState<NfcCard[]>([]);
   const [branchId, setBranchId] = useState("");
   const [loading, setLoading] = useState(true);
@@ -80,7 +88,14 @@ export default function TablesPage() {
     setNfcCards(cardRows);
     setBranches(branchRows);
     setTables(tableRows);
-    const activeOrderRows = (orderResult.data ?? []) as ActiveOrder[];\n    setOrders(activeOrderRows);\n    setAvailableMenuItems((menuResult.data ?? []) as FloorMenuItem[]);\n    if (activeOrderRows.length) {\n      const itemResult = await supabase.from("order_items").select("id,order_id,name_snapshot,quantity,line_total_paise").eq("restaurant_id", current.restaurant_id).in("order_id", activeOrderRows.map(order => order.id));\n      if (itemResult.error) { setError(itemResult.error.message); setLoading(false); return; }\n      setOrderItems((itemResult.data ?? []) as FloorOrderItem[]);\n    } else setOrderItems([]);
+    const activeOrderRows = (orderResult.data ?? []) as ActiveOrder[];
+    setOrders(activeOrderRows);
+    setAvailableMenuItems((menuResult.data ?? []) as FloorMenuItem[]);
+    if (activeOrderRows.length) {
+      const itemResult = await supabase.from("order_items").select("id,order_id,name_snapshot,quantity,line_total_paise").eq("restaurant_id", current.restaurant_id).in("order_id", activeOrderRows.map(order => order.id));
+      if (itemResult.error) { setError(itemResult.error.message); setLoading(false); return; }
+      setOrderItems((itemResult.data ?? []) as FloorOrderItem[]);
+    } else setOrderItems([]);
     setBranchId((currentId) => branchRows.some(branch => branch.id === currentId) ? currentId : branchRows[0]?.id ?? "");
     setLoading(false);
   }, [router]);
