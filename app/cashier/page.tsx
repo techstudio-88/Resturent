@@ -80,7 +80,7 @@ export default function CashierPage(){
  async function openShift(){
   const s=getSupabaseBrowserClient();if(!s)return;const paise=Math.round(Number(openingCash)*100);
   if(!Number.isFinite(paise)||paise<0){setError("Enter valid opening cash.");return;}
-  setBusy(true);setError("");const {error:e}=await s.rpc("cashier_open_shift",{p_opening_cash_paise:paise});setBusy(false);
+  setBusy(true);setError("");const {error:e}=await s.rpc("cashier_open_shift",{p_restaurant_id:restaurant?.restaurant_id??"",p_opening_cash_paise:paise});setBusy(false);
   if(e){setError(e.message);return;}setNotice("Cashier shift opened.");await load(true);
  }
  async function recordMovement(){
