@@ -1458,6 +1458,7 @@ export type Database = {
       order_items: {
         Row: {
           id: string
+          prep_minutes_snapshot: number
           instructions: string
           line_total_paise: number
           menu_item_id: string | null
@@ -1474,6 +1475,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           id?: string
+          prep_minutes_snapshot?: number
           instructions?: string
           line_total_paise: number
           menu_item_id?: string | null
@@ -1489,6 +1491,7 @@ export type Database = {
         }
         Update: {
           id?: string
+          prep_minutes_snapshot?: number
           instructions?: string
           line_total_paise?: number
           menu_item_id?: string | null
@@ -1589,6 +1592,9 @@ export type Database = {
           client_key: string
           coupon_code: string | null
           created_at: string
+          confirmed_at: string | null
+          confirmed_by: string | null
+          confirmation_expires_at: string | null
           currency: string
           customer_key: string | null
           discount_paise: number
@@ -1618,6 +1624,9 @@ export type Database = {
           client_key: string
           coupon_code?: string | null
           created_at?: string
+          confirmed_at?: string | null
+          confirmed_by?: string | null
+          confirmation_expires_at?: string | null
           currency?: string
           customer_key?: string | null
           discount_paise?: number
@@ -1646,6 +1655,9 @@ export type Database = {
           client_key?: string
           coupon_code?: string | null
           created_at?: string
+          confirmed_at?: string | null
+          confirmed_by?: string | null
+          confirmation_expires_at?: string | null
           currency?: string
           customer_key?: string | null
           discount_paise?: number
