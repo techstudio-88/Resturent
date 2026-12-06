@@ -2,7 +2,7 @@
 
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, AudioLines, Bell, ChefHat, Check, Clock3, Flame, LoaderCircle, Plus, Printer, RefreshCw, Search, Volume2 } from "lucide-react";
+import { ArrowLeft, AudioLines, Bell, ChefHat, Check, Clock3, Flame, LoaderCircle, LogOut, Plus, Printer, RefreshCw, Search, Volume2 } from "lucide-react";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import "./kitchen.css";
 
@@ -61,6 +61,7 @@ export default function KitchenDisplayPage() {
   const seenOrderIds = useRef<Set<string> | null>(null);
   const audioContextRef = useRef<AudioContext | null>(null);
   const canManage = ["owner", "manager"].includes(restaurant?.role ?? "");
+  const signOutKitchen = async () => { const supabase = getSupabaseBrowserClient(); if (supabase) await supabase.auth.signOut(); router.replace("/login"); router.refresh(); };
 
   const playKitchenChime = useCallback((force = false) => {
     if (!soundEnabled && !force) return;
@@ -393,7 +394,7 @@ export default function KitchenDisplayPage() {
   }
 
   return <main className="kds-page">
-    <header className="kds-topbar"><button onClick={() => router.push(restaurant?.role === "kitchen" ? "/login" : "/workspace")}><ArrowLeft size={17}/> Exit kitchen</button><div className="kds-brand"><span><ChefHat size={17}/></span> tapmenu<span>.</span><b>KITCHEN</b></div><div className="kds-right"><span><i/> {realtimeStatus === "live" ? "LIVE QUEUE" : realtimeStatus === "offline" ? "RECONNECTING" : "CONNECTING"}</span><button onClick={() => void loadKitchen()} disabled={loading}><RefreshCw size={14}/></button></div></header>
+    <header className="kds-topbar"><button onClick={() => router.push(restaurant?.role === "kitchen" ? "/login" : "/workspace")}><ArrowLeft size={17}/> Exit kitchen</button><div className="kds-brand"><span><ChefHat size={17}/></span> tapmenu<span>.</span><b>KITCHEN</b></div><div className="kds-right"><span><i/> {realtimeStatus === "live" ? "LIVE QUEUE" : realtimeStatus === "offline" ? "RECONNECTING" : "CONNECTING"}</span><button type="button" className="kds-logout" onClick={()=>void signOutKitchen()}><LogOut size={14}/> Log out</button><button type="button" aria-label="Refresh kitchen queue" onClick={() => void loadKitchen()} disabled={loading}><RefreshCw size={14}/></button></div></header>
     <div className="kds-content">
       <section className="kds-alert-settings" aria-label="Kitchen alerts">
         <div className="kds-alert-copy"><strong>Order alerts</strong><span>Sound, Hindi voice announcement and device notifications</span></div>
