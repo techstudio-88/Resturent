@@ -163,7 +163,7 @@ export default function KitchenDisplayPage() {
     const [branchResult, stationResult, orderResult] = await Promise.all([
       supabase.from("branches").select("id,name").eq("restaurant_id", current.restaurant_id).order("name"),
       supabase.from("kitchen_stations").select("id,name,active,sort").eq("restaurant_id", current.restaurant_id).eq("active", true).order("sort"),
-      supabase.from("orders").select("id,order_no,status,created_at,confirmed_at,table_code,notes,priority,branch_id").eq("restaurant_id", current.restaurant_id).not("status","in","(completed,cancelled,rejected)").order("created_at",{ascending:true}).limit(80),
+      supabase.from("orders").select("id,order_no,status,created_at,confirmed_at,table_code,notes,priority,branch_id").eq("restaurant_id", current.restaurant_id).not("status","in","(completed,cancelled,rejected,expired)").order("created_at",{ascending:true}).limit(80),
     ]);
     if (branchResult.error || stationResult.error || orderResult.error) {
       setError(branchResult.error?.message || stationResult.error?.message || orderResult.error?.message || "Unable to load kitchen queue.");
