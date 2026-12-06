@@ -39,6 +39,12 @@ begin
     'public.place_guest_order(text,text,jsonb,text,text,text,text)'::regprocedure
   );
 
+  v_old := 'values(r.id,''owner'',''new_order''';
+  if position(v_old in v_definition) = 0 then
+    raise exception 'Expected new-order notification target was not found; refusing unsafe migration';
+  end if;
+  v_definition := replace(v_definition, v_old, 'values(r.id,''staff'',''new_order''');
+
   v_old := 'v_status:=case when coalesce(s.auto_accept,false) then ''accepted'' else ''placed'' end;';
   if position(v_old in v_definition) = 0 then
     raise exception 'Expected guest-order status assignment was not found; refusing unsafe migration';
