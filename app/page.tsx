@@ -4,14 +4,36 @@ import Link from "next/link";
 import { motion, useReducedMotion, useScroll, useSpring, useTransform, type Variants } from "framer-motion";
 import { ThreeHeroScene } from "@/components/three-hero-scene";
 import { ArrowRight, ArrowUpRight, BarChart3, Check, ChefHat, ChevronRight, Clock3, LayoutDashboard, Menu, QrCode, ShieldCheck, Utensils, WalletCards, Wifi, X, Zap } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 
 const rise: Variants = { hidden: { opacity: 0, y: 28 }, show: { opacity: 1, y: 0, transition: { duration: .7, ease: "easeOut" } } };
 const stagger: Variants = { hidden: {}, show: { transition: { staggerChildren: .12 } } };
 const support = [{ label: "97622 01665", href: "https://wa.me/919762201665" }, { label: "88599 85492", href: "https://wa.me/918859985492" }];
 
 export default function LandingPage() {
+  const router = useRouter();
   const [menuOpen, setMenuOpen] = useState(false);
+  useEffect(() => {
+    const supabase = getSupabaseBrowserClient();
+    if (!supabase) return;
+    let active = true;
+    void supabase.auth.getSession().then(async ({ data }) => {
+      if (!active || !data.session) return;
+      const { data: context, error } = await supabase.rpc("get_my_tapmenu_context");
+      if (!active || error) return;
+      const ctx = (context ?? {}) as { disabled?: boolean; is_platform_admin?: boolean; memberships?: { role?: string; status?: string }[] };
+      if (ctx.disabled) { router.replace("/login"); return; }
+      if (ctx.is_platform_admin) { router.replace("/platform"); return; }
+      const membership = ctx.memberships?.[0];
+      if (!membership) { router.replace("/onboarding"); return; }
+      if (membership.status === "suspended") { router.replace("/billing?workspace=suspended"); return; }
+      const destination: Record<string, string> = { owner: "/workspace", manager: "/workspace", waiter: "/waiter", kitchen: "/kitchen", cashier: "/cashier" };
+      router.replace(destination[membership.role ?? ""] ?? "/workspace");
+    });
+    return () => { active = false; };
+  }, [router]);
   const reduceMotion = useReducedMotion();
   const { scrollYProgress } = useScroll();
   const scrollProgress = useSpring(scrollYProgress, { stiffness: 90, damping: 24, restDelta: 0.001 });
