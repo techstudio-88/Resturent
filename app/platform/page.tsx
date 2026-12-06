@@ -140,7 +140,7 @@ export default function PlatformPage(){
    if(uploadError){setSettingsSaving(false);setError("QR upload failed: "+uploadError.message);return;}
    nextQrUrl=supabase.storage.from("tapmenu-platform-assets").getPublicUrl(objectPath).data.publicUrl;
   }
-  if(nextQrUrl&&!/^https:\\/\\//i.test(nextQrUrl)){setSettingsSaving(false);setError("QR image URL must use HTTPS, or upload the QR image directly.");return;}
+  if(nextQrUrl&&!nextQrUrl.toLowerCase().startsWith("https://")){setSettingsSaving(false);setError("QR image URL must use HTTPS, or upload the QR image directly.");return;}
   const {data:saved,error:e}=await supabase.from("platform_billing_settings").update({...billingSettings,qr_image_url:nextQrUrl,updated_at:new Date().toISOString()}).eq("id",true).select("id").maybeSingle();
   setSettingsSaving(false);if(e){setError(e.message);return;}if(!saved){setError("Billing settings were not updated. Check admin permission and try again.");return;}
   const storageMarker="/storage/v1/object/public/tapmenu-platform-assets/";
