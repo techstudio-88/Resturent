@@ -282,7 +282,7 @@ export default function KitchenDisplayPage() {
 
   function printKitchenTicket(order: KitchenOrder, stationId?: string) {
     const orderItems = items.filter(item => item.order_id === order.id &&
-      (stationId ? item.station_id === stationId : true));
+      (stationId ? (item.station_id ?? kitchenStatuses.find(row => row.order_item_id === item.id)?.station_id) === stationId : true));
     const stationName = stationId ? stations.find(station => station.id === stationId)?.name ?? "Kitchen" : "All stations";
     const branchName = order.branch_id ? branches.find(branch => branch.id === order.branch_id)?.name ?? "Other branch" : "Unassigned branch";
     const escapeHtml = (value: string) => value.replace(/[&<>"']/g, char => ({
