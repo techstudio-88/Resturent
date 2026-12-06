@@ -119,8 +119,8 @@ export default function DashboardPage() {
       if (selected && !["owner","manager"].includes(selected.role)) {
         const roleDestination: Record<string,string> = {
           kitchen: "/kitchen",
-          waiter: "/service-requests",
-          cashier: "/orders",
+          waiter: "/waiter",
+          cashier: "/cashier",
         };
         router.replace(roleDestination[selected.role] ?? "/login");
         return;
