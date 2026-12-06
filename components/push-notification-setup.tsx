@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { BellRing, Check, LoaderCircle, Smartphone } from "lucide-react";
+import { BellRing, LoaderCircle, Smartphone, X } from "lucide-react";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 
 const VAPID_PUBLIC_KEY = "BJHqY6TvyFv37f6gxd0Wvi0LE40YtabphAVHCYE3tOP4_d2fACO612P-4C1bSVKyl-05UH2OqnG-9lA2-sCNqQg";
@@ -20,6 +20,7 @@ export function PushNotificationSetup() {
   const [enabled, setEnabled] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  const [dismissed, setDismissed] = useState(false);
   const supabase = getSupabaseBrowserClient();
 
   const saveSubscription = useCallback(async (restaurantId: string, userId: string, subscription: PushSubscription) => {
@@ -43,7 +44,8 @@ export function PushNotificationSetup() {
   const syncExistingPermission = useCallback(async () => {
     if (!supabase || !("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) return;
     const { data: { user } } = await supabase.auth.getUser();
-    if (!user) { setActive(false); return; }
+    if (!user) { setActive(false); setEnabled(false); setDismissed(false); return; }
+    try { setDismissed(window.localStorage.getItem(`tapmenu-push-prompt-dismissed:${user.id}`) === "1"); } catch { setDismissed(false); }
     const { data: member } = await supabase.from("restaurant_members")
       .select("restaurant_id,role")
       .eq("user_id", user.id)
@@ -66,7 +68,7 @@ export function PushNotificationSetup() {
     void syncExistingPermission().catch(() => undefined);
     const { data: authListener } = supabase.auth.onAuthStateChange((_event, session) => {
       if (!alive) return;
-      if (!session) { setActive(false); setEnabled(false); setMessage(""); }
+      if (!session) { setActive(false); setEnabled(false); setMessage(""); setDismissed(false); }
       else void syncExistingPermission().catch(() => undefined);
     });
     return () => {
@@ -113,13 +115,20 @@ export function PushNotificationSetup() {
     }
   };
 
-  if (!active) return null;
+  if (!active || enabled || dismissed) return null;
+  const dismiss = () => {
+    setDismissed(true);
+    void supabase?.auth.getUser().then(({ data }) => {
+      if (data.user) { try { window.localStorage.setItem(`tapmenu-push-prompt-dismissed:${data.user.id}`, "1"); } catch { /* Storage may be unavailable. */ } }
+    });
+  };
   return <aside className="tm-push-setup" aria-live="polite">
     <span className="tm-push-setup-icon">{enabled ? <Check size={17}/> : <BellRing size={17}/>}</span>
     <span className="tm-push-setup-copy">
       <strong>{enabled ? "Device notifications enabled" : "Get restaurant alerts"}</strong>
       <small>{message || (enabled ? "New orders, kitchen progress, payments and service requests can reach this device." : "Choose Enable to receive role-specific restaurant alerts, even when TapMenu is closed.")}</small>
     </span>
-    {!enabled && <button type="button" onClick={() => void enable()} disabled={busy}>{busy ? <LoaderCircle size={14} className="tm-spin"/> : <Smartphone size={14}/>} Enable</button>}
+    <button type="button" onClick={() => void enable()} disabled={busy}>{busy ? <LoaderCircle size={14} className="tm-spin"/> : <Smartphone size={14}/>} Enable</button>
+    <button type="button" onClick={dismiss} aria-label="Dismiss notification setup" title="Not now" style={{border:0,background:"transparent",color:"#765e61",padding:7,cursor:"pointer"}}><X size={17}/></button>
   </aside>;
 }
