@@ -66,3 +66,8 @@
 @keyframes kds-alert-glow{0%,100%{box-shadow:0 10px 30px #6d1f3518}50%{box-shadow:0 10px 34px #a62d4940}}
 @media(max-width:640px){.kds-ticket-footer{align-items:flex-start;flex-direction:column}.kds-ticket-footer-actions{width:100%}.kds-ticket-footer-actions button{flex:1;justify-content:center}}
 @media(prefers-reduced-motion:reduce){.kds-new-order-toast{animation:none!important}}
+
+.kds-ticket-head-actions{display:flex;align-items:center;gap:7px;flex-wrap:wrap;justify-content:flex-end}
+.kds-ticket-target{display:inline-flex;align-items:center;padding:4px 7px;border-radius:999px;background:#f5eee9;color:#76513f;font-size:9px;font-weight:800;white-space:nowrap}
+.kds-ticket-overdue{display:inline-flex;align-items:center;padding:4px 7px;border-radius:999px;background:#fff0f2;color:#a12d49;font-size:9px;font-weight:850;white-space:nowrap}
+@media(prefers-reduced-motion:reduce){.kds-ticket-overdue{animation:none}}
