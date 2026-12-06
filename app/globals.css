@@ -2375,3 +2375,10 @@ button,a,[role="button"]{-webkit-tap-highlight-color:transparent}
  .orders-drawer-backdrop,.orders-detail-drawer{animation:none!important}
  .orders-filters button,.order-card{transition:none!important}
 }
+
+
+
+/* Keep the floating five-item mobile workspace navigation clear of Overview metrics. */
+@media(max-width:600px){
+ .app-shell .workspace-overview{padding-bottom:calc(128px + env(safe-area-inset-bottom))}
+}
