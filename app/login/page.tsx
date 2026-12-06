@@ -61,8 +61,8 @@ export default function LoginPage() {
       setLoading(false);
       const staffDestination: Record<string,string> = {
         kitchen: "/kitchen",
-        waiter: "/service-requests",
-        cashier: "/orders",
+        waiter: "/waiter",
+        cashier: "/cashier",
         manager: "/workspace",
       };
       const destination = membership.status === "suspended"
