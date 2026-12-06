@@ -2466,3 +2466,13 @@ button,a,[role="button"]{-webkit-tap-highlight-color:transparent}
  .kds-right .kds-logout{padding:7px 8px;font-size:9px}
 }
 @media(prefers-reduced-motion:reduce){.portal-quick-logout{transition:none!important}.portal-quick-logout:hover{transform:none}}
+
+/* Super Admin shortcuts and one-tap plan feature presets. */
+.platform-quick-actions{display:flex;gap:8px;flex-wrap:wrap;margin:18px 0 20px}
+.platform-quick-actions a{display:inline-flex;align-items:center;gap:7px;padding:10px 12px;border:1px solid #eadde1;border-radius:11px;background:#fff;color:#6d1f35;text-decoration:none;font-size:10px;font-weight:850;box-shadow:0 3px 10px rgba(48,17,29,.035);transition:transform .18s,border-color .18s,background .18s}
+.platform-quick-actions a:hover{transform:translateY(-2px);border-color:#c88b9a;background:#fff8f9}
+.platform-feature-presets{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.platform-feature-presets small{flex-basis:100%;font-size:9px;color:#96858c;font-weight:800}
+.platform-feature-presets button{border:1px solid #eadde1;background:#fff8f9;color:#7b263f;border-radius:999px;padding:7px 9px;font-size:9px;font-weight:800}
+.platform-feature-presets button:hover{background:#f4e6ea;border-color:#c88b9a}
+@media(max-width:600px){.platform-quick-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.platform-quick-actions a{justify-content:flex-start;min-width:0}.platform-feature-presets button{font-size:8px;padding:7px 8px}}
