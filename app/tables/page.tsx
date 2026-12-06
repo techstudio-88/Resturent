@@ -159,7 +159,7 @@ export default function TablesPage() {
   const occupiedCount = branchTables.filter(table => occupiedIds.has(table.id)).length;
   const getFloorStatus = (table: DiningTable) => {
     const order = activeOrders.find(row => row.table_id === table.id) ?? null;
-    const serviceStatus = (table as DiningTable & { service_status?: string }).service_status ?? "ready";
+    const serviceStatus = table.service_status ?? "ready";
     let key = "free";
     let label = "Available";
     if (!table.active) { key = "paused"; label = "Paused"; }
@@ -175,7 +175,7 @@ export default function TablesPage() {
     const prepTargetMinutes = Math.max(1, ...timerItems.map(item => item.prep_minutes_snapshot ?? 15));
     const ratio = order && ["accepted", "preparing"].includes(order.status) ? ageMinutes / prepTargetMinutes : 0;
     const ageTone = ratio >= 1.5 ? "critical" : ratio >= 1.15 ? "late" : ratio >= 0.85 ? "warm" : "fresh";
-    return { key, label, order, ageTone, overdueMinutes: Math.max(0, ageMinutes - prepTargetMinutes) };
+    return { key, label, order, ageTone, overdueMinutes: ratio >= 1 ? Math.max(1, ageMinutes - prepTargetMinutes) : 0 };
   };
   const totalSeats = branchTables.filter(table => table.active).reduce((sum, table) => sum + table.seats, 0);
 
