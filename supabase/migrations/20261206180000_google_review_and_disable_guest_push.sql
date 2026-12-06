@@ -16,7 +16,7 @@ begin
         google_review_url is null
         or (
           char_length(google_review_url) <= 2048
-          and google_review_url ~ '^https://[^[:space:]]+$'
+          and google_review_url ~* '^https://[^[:space:]]+$'
         )
       ) not valid;
   end if;
