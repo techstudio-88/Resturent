@@ -431,7 +431,7 @@ export default function KitchenDisplayPage() {
           const prepRatio=ageMinutes/prepTargetMinutes;
           const ageTone=prepRatio>=1.5?"critical":prepRatio>=1.15?"late":prepRatio>=0.85?"warm":"fresh";
           return <article className={`kds-ticket kds-ticket-modern age-${ageTone} ${order.priority?"priority":""}`} key={order.id}>
-            <div className="kds-ticket-head"><div><span className="kds-ticket-number">#${order.order_no}</span>{order.priority&&<i className="kds-priority">PRIORITY</i>}</div><div className="kds-ticket-head-actions"><span className="kds-ticket-time"><Clock3 size={13}/>{elapsed(order.created_at)}</span></div></div>
+            <div className="kds-ticket-head"><div><span className="kds-ticket-number">#${order.order_no}</span>{order.priority&&<i className="kds-priority">PRIORITY</i>}</div><div className="kds-ticket-head-actions"><span className="kds-ticket-time"><Clock3 size={13}/>{elapsed(order.confirmed_at??order.created_at)}</span><span className="kds-ticket-target">Target {prepTargetMinutes}m</span>{ageMinutes>prepTargetMinutes&&<span className="kds-ticket-overdue">Late {ageMinutes-prepTargetMinutes}m</span>}</div></div>
             <div className="kds-ticket-table">{order.table_code ? `TABLE ${order.table_code}` : "TAKEAWAY"} <small>{order.branch_id ? branches.find(branch=>branch.id===order.branch_id)?.name ?? "Other branch" : "Unassigned branch"}</small></div>
             <div className="kds-ticket-items">{orderItems.map(item=>{const state=itemStatus(item.id);return <div className={`kds-line kds-line-${state}`} key={item.id}>
               <strong>{item.quantity}×</strong><div className="kds-dish-detail"><b>{item.name_snapshot}</b>
