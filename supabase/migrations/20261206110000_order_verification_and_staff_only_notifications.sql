@@ -304,3 +304,22 @@ begin
   return new;
 end;
 $function$;
+
+
+-- Expose order status and confirmation timing to the guest's private tracking
+-- page so it can refresh in-page without sending notifications.
+do $migration$
+declare
+  v_definition text;
+  v_old text;
+begin
+  v_definition := pg_get_functiondef('public.get_guest_order_status(text)'::regprocedure);
+  v_old := '''notes'',o.notes,''created_at'',o.created_at';
+  if position(v_old in v_definition) = 0 then
+    raise exception 'Expected guest tracking response was not found; refusing unsafe migration';
+  end if;
+  v_definition := replace(v_definition, v_old,
+    '''notes'',o.notes,''confirmation_expires_at'',o.confirmation_expires_at,''confirmed_at'',o.confirmed_at,''created_at'',o.created_at');
+  execute v_definition;
+end
+$migration$;
