@@ -29,6 +29,7 @@ export function NotificationCenter(){
  const [items,setItems]=useState<NotificationRow[]>([]);const [readIds,setReadIds]=useState<number[]>([]);
  const [open,setOpen]=useState(false);const [loading,setLoading]=useState(false);const [toast,setToast]=useState<NotificationRow|null>(null);
  const audioContext=useRef<AudioContext|null>(null);const toastTimer=useRef<ReturnType<typeof setTimeout>|null>(null);const panelRoot=useRef<HTMLDivElement|null>(null);
+ const sessionUserRef=useRef("");
  const hidden=pathname.startsWith("/track/")||pathname.startsWith("/order/")||pathname.startsWith("/login")||pathname.startsWith("/signup");
  const db=useMemo(()=>{const s=getSupabaseBrowserClient();return s?{supabase:s,dynamic:s as unknown as DynamicClient}:null;},[]);
  const playAlert=useCallback(()=>{try{const AudioContextConstructor=window.AudioContext;if(!audioContext.current)audioContext.current=new AudioContextConstructor();const context=audioContext.current;if(context.state==="suspended")void context.resume();const oscillator=context.createOscillator();const gain=context.createGain();oscillator.type="sine";oscillator.frequency.setValueAtTime(880,context.currentTime);oscillator.frequency.setValueAtTime(1174,context.currentTime+0.09);gain.gain.setValueAtTime(0.0001,context.currentTime);gain.gain.exponentialRampToValueAtTime(0.12,context.currentTime+0.02);gain.gain.exponentialRampToValueAtTime(0.0001,context.currentTime+0.24);oscillator.connect(gain);gain.connect(context.destination);oscillator.start();oscillator.stop(context.currentTime+0.25);}catch{/* Sound is optional when browser audio is unavailable. */}},[]);
@@ -48,21 +49,24 @@ export function NotificationCenter(){
   if(!db||hidden)return;
   let alive=true;
   const clearSignedOutState=()=>{
+   sessionUserRef.current="";
    setUserId("");setRestaurantId("");setItems([]);setReadIds([]);setOpen(false);setToast(null);
    if(toastTimer.current)clearTimeout(toastTimer.current);
   };
   const resolveSession=async(nextUserId:string|null)=>{
    if(!nextUserId){clearSignedOutState();return;}
+   if(sessionUserRef.current===nextUserId)return;
+   sessionUserRef.current=nextUserId;
    setItems([]);setReadIds([]);setOpen(false);setToast(null);
    setUserId(nextUserId);
    const {data:context,error}=await db.supabase.rpc("get_my_tapmenu_context");
-   if(!alive)return;
+   if(!alive||sessionUserRef.current!==nextUserId)return;
    if(error){setRestaurantId("");return;}
    const memberships=(context as {memberships?:{restaurant_id:string}[]}|null)?.memberships??[];
    setRestaurantId(memberships[0]?.restaurant_id??"");
   };
   const {data:{subscription}}=db.supabase.auth.onAuthStateChange((_event,session)=>{
-   void resolveSession(session?.user?.id??null);
+   window.setTimeout(()=>{if(alive)void resolveSession(session?.user?.id??null);},0);
   });
   void db.supabase.auth.getUser().then(({data})=>{
    if(alive)void resolveSession(data.user?.id??null);
