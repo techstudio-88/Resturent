@@ -2441,6 +2441,10 @@ export type Database = {
         Args: { p_admin_note: string; p_email: string; p_is_admin: boolean }
         Returns: Json
       }
+      platform_manage_subscription: {
+        Args: { p_admin_note: string; p_period_end: string | null; p_plan_id: string; p_restaurant_id: string; p_status: string }
+        Returns: Json
+      }
       platform_review_billing_payment: {
         Args: {
           p_admin_note?: string
