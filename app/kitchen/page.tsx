@@ -273,7 +273,10 @@ export default function KitchenDisplayPage() {
     const resolvedStation = item.station_id ?? kitchenStatuses.find(row => row.order_item_id === item.id)?.station_id;
     if (stationFilter !== "all" && resolvedStation !== stationFilter) return false;
     const status = itemStatus(item.id);
-    const order=orders.find(row=>row.id===orderId);\n    const age=order?Math.max(0,Math.floor((Date.now()-new Date(order.confirmed_at??order.created_at).getTime())/60000)):0;\n    const target=order?Math.max(prepTargetMinutes,...items.filter(row=>row.order_id===orderId).map(row=>row.prep_minutes_snapshot??prepTargetMinutes)):prepTargetMinutes;\n    return lane==="new"?status==="accepted":lane==="preparing"?status==="preparing"&&age<=target:lane==="overdue"?status==="preparing"&&age>target:status==="ready";
+    const order=orders.find(row=>row.id===orderId);
+    const age=order?Math.max(0,Math.floor((Date.now()-new Date(order.confirmed_at??order.created_at).getTime())/60000)):0;
+    const target=Math.max(1,item.prep_minutes_snapshot??prepTargetMinutes);
+    return lane==="new"?status==="accepted":lane==="preparing"?status==="preparing"&&age<=target:lane==="overdue"?status==="preparing"&&age>target:status==="ready";
   });
   const laneOrders = visibleOrders.filter(order => laneItems(order.id, activeLane).length > 0);
   const laneCount = (lane: "new" | "preparing" | "overdue" | "ready") => visibleOrders.reduce((total, order) => total + laneItems(order.id, lane).length, 0);
