@@ -236,6 +236,7 @@ grant execute on function public.staff_expire_pending_guest_orders() to authenti
 -- Customer push registration and stored device endpoints are disabled.
 revoke all on function public.register_guest_order_push(text,text,text,text,text) from public, anon, authenticated;
 delete from public.guest_push_subscriptions;
+delete from public.notifications where target_type = 'guest';
 
 -- Keep order lifecycle alerts strictly staff-side. Customers use the order page
 -- to view status and do not receive in-app or system notifications.
@@ -272,6 +273,27 @@ begin
     insert into public.notifications(restaurant_id,target_type,type,title,body,order_id)
     values(new.restaurant_id,'staff','payment_received','Payment received',
       'Payment for order #'||new.order_no||' has been marked as paid.',new.id);
+  end if;
+  return new;
+end;
+$function$;
+
+
+-- Service-request changes are staff-only as well; guests can view progress on
+-- the table page but receive no in-app, browser, or push notifications.
+create or replace function tapmenu_private.notify_assistance_request_updates()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  v_message text;
+begin
+  if new.status is distinct from old.status then
+    v_message := 'Table ' || new.table_code || ' service request (' || new.kind || ') is now ' || replace(new.status, '_', ' ') || '.';
+    insert into public.notifications(restaurant_id,target_type,type,title,body)
+    values(new.restaurant_id,'staff','service_request_update','Service request updated',v_message);
   end if;
   return new;
 end;
