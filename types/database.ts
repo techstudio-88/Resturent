@@ -2402,6 +2402,7 @@ export type Database = {
         Returns: Json
       }
       create_restaurant_workspace: { Args: { p_name: string }; Returns: Json }
+      save_guest_order_contact: { Args: { p_public_token: string; p_customer_name: string; p_customer_phone: string; p_whatsapp_bill_consent?: boolean }; Returns: Json }
       get_guest_order_status: {
         Args: { p_public_token: string }
         Returns: Json
