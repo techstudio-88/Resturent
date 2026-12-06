@@ -146,7 +146,7 @@ begin
     and rm.is_active = true
   limit 1;
 
-  if v_role not in ('owner','manager','waiter') then
+  if coalesce(v_role,'') not in ('owner','manager','waiter') then
     raise exception 'Waiter, manager or owner access required';
   end if;
 
@@ -181,8 +181,7 @@ begin
   insert into public.order_status_history(order_id,restaurant_id,from_status,to_status,actor_name,note)
   values(
     v_order.id,v_order.restaurant_id,v_order.status,v_next_status,
-    coalesce((select rm.display_name from public.restaurant_members rm
-      where rm.restaurant_id=v_order.restaurant_id and rm.user_id=(select auth.uid()) and rm.is_active),v_role),
+    v_role,
     v_note
   );
 
