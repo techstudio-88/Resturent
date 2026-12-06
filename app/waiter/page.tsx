@@ -14,7 +14,7 @@ type Order = { id: string; order_no: number; status: string; table_code: string 
 type RequestRow = { id: string; table_code: string | null; kind: string; message: string | null; status: string; created_at: string };
 
 const money = (paise: number) => new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format((paise || 0) / 100);
-const timeAgo = (value: string) => { const mins = Math.max(0, Math.floor((Date.now() - new Date(value).getTime()) / 60000)); return mins < 1 ? "Just now" : mins < 60 ? mins + " min ago" : Math.floor(mins / 60) + " hr ago"; };
+const timeAgo = (value: string) => { const mins = Math.max(0, Math.floor((Date.now() - new Date(value).getTime()) / 60000)); return mins < 1 ? "Just now" : mins < 60 ? mins + " min ago" : Math.floor(mins / 60) + " hr ago"; };\nconst waiterRpc = (client: NonNullable<ReturnType<typeof getSupabaseBrowserClient>>, name: string, args?: Record<string, unknown>) => (client.rpc as unknown as (rpcName: string, rpcArgs?: Record<string, unknown>) => Promise<{data: unknown; error: {message: string} | null}>)(name,args);
 
 export default function WaiterPage() {
   const router = useRouter();
@@ -43,9 +43,9 @@ export default function WaiterPage() {
     if (member.role !== "waiter") { router.replace(member.role === "kitchen" ? "/kitchen" : "/workspace"); return; }
     if (member.status === "suspended") { router.replace("/billing?workspace=suspended"); return; }
     setRestaurant(member);
-    await supabase.rpc("staff_expire_pending_guest_orders");
+    await waiterRpc(supabase,"staff_expire_pending_guest_orders");
     const [orderResult, requestResult, tableResult] = await Promise.all([
-      supabase.from("orders").select("id,order_no,status,table_code,created_at,total_paise,payment_status,confirmation_expires_at").eq("restaurant_id", member.restaurant_id).not("status", "in", "(completed,cancelled,rejected)").order("created_at", { ascending: false }).limit(80),
+      supabase.from("orders").select("id,order_no,status,table_code,created_at,total_paise,payment_status,confirmation_expires_at").eq("restaurant_id", member.restaurant_id).not("status", "in", "(completed,cancelled,rejected,expired)").order("created_at", { ascending: false }).limit(80),
       supabase.from("assistance_requests").select("id,table_code,kind,message,status,created_at").eq("restaurant_id", member.restaurant_id).in("status", ["open","pending","in_progress"]).order("created_at", { ascending: false }).limit(40),
       supabase.from("tables").select("id,active").eq("restaurant_id", member.restaurant_id).eq("active", true),
     ]);
@@ -82,7 +82,7 @@ export default function WaiterPage() {
     const supabase = getSupabaseBrowserClient();
     if (!supabase) return;
     setConfirmationBusy(orderId); setConfirmationNotice(""); setError("");
-    const { data, error: actionError } = await supabase.rpc("staff_confirm_guest_order", { p_order_id: orderId, p_accept: accept, p_reason: accept ? null : "Waiter could not verify this order at the table" });
+    const { data, error: actionError } = await waiterRpc(supabase,"staff_confirm_guest_order", { p_order_id: orderId, p_accept: accept, p_reason: accept ? null : "Waiter could not verify this order at the table" });
     if (actionError) setError(actionError.message);
     else {
       const result = data as { status?: string } | null;
