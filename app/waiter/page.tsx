@@ -10,7 +10,7 @@ import { PortalMobileNav } from "@/components/portal-navigation";
 import { Activity, ArrowUpRight, BellRing, CheckCircle2, Clock3, ClipboardList, RefreshCw, Utensils, Armchair, PlusCircle, Droplets } from "lucide-react";
 
 type Membership = { restaurant_id: string; name: string; role: string; status?: string };
-type Order = { id: string; order_no: number; status: string; table_code: string | null; created_at: string; total_paise: number; payment_status: string };
+type Order = { id: string; order_no: number; status: string; table_code: string | null; created_at: string; total_paise: number; payment_status: string; confirmation_expires_at?: string | null };
 type RequestRow = { id: string; table_code: string | null; kind: string; message: string | null; status: string; created_at: string };
 
 const money = (paise: number) => new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format((paise || 0) / 100);
@@ -26,6 +26,9 @@ export default function WaiterPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [updatedAt, setUpdatedAt] = useState<Date | null>(null);
+  const [clockNow, setClockNow] = useState(Date.now());
+  const [confirmationBusy, setConfirmationBusy] = useState("");
+  const [confirmationNotice, setConfirmationNotice] = useState("");
 
   const load = useCallback(async (silent = false) => {
     const supabase = getSupabaseBrowserClient();
@@ -40,8 +43,9 @@ export default function WaiterPage() {
     if (member.role !== "waiter") { router.replace(member.role === "kitchen" ? "/kitchen" : "/workspace"); return; }
     if (member.status === "suspended") { router.replace("/billing?workspace=suspended"); return; }
     setRestaurant(member);
+    await supabase.rpc("staff_expire_pending_guest_orders");
     const [orderResult, requestResult, tableResult] = await Promise.all([
-      supabase.from("orders").select("id,order_no,status,table_code,created_at,total_paise,payment_status").eq("restaurant_id", member.restaurant_id).not("status", "in", "(completed,cancelled,rejected)").order("created_at", { ascending: false }).limit(80),
+      supabase.from("orders").select("id,order_no,status,table_code,created_at,total_paise,payment_status,confirmation_expires_at").eq("restaurant_id", member.restaurant_id).not("status", "in", "(completed,cancelled,rejected)").order("created_at", { ascending: false }).limit(80),
       supabase.from("assistance_requests").select("id,table_code,kind,message,status,created_at").eq("restaurant_id", member.restaurant_id).in("status", ["open","pending","in_progress"]).order("created_at", { ascending: false }).limit(40),
       supabase.from("tables").select("id,active").eq("restaurant_id", member.restaurant_id).eq("active", true),
     ]);
@@ -72,6 +76,24 @@ export default function WaiterPage() {
   const ready = useMemo(() => orders.filter(order => ["ready","served"].includes(order.status)).length, [orders]);
   const active = orders.length;
   const openRequests = requests.length;
+  const pendingConfirmations = orders.filter(order => order.status === "pending_confirmation");
+
+  async function handleOrderConfirmation(orderId: string, accept: boolean) {
+    const supabase = getSupabaseBrowserClient();
+    if (!supabase) return;
+    setConfirmationBusy(orderId); setConfirmationNotice(""); setError("");
+    const { data, error: actionError } = await supabase.rpc("staff_confirm_guest_order", { p_order_id: orderId, p_accept: accept, p_reason: accept ? null : "Waiter could not verify this order at the table" });
+    if (actionError) setError(actionError.message);
+    else {
+      const result = data as { status?: string } | null;
+      setConfirmationNotice(result?.status === "expired" ? "The confirmation window expired. This request was not sent to Kitchen." : accept ? "Order verified and accepted. Kitchen has received the KOT." : "Order request rejected. It was not sent to Kitchen.");
+      await load(true);
+    }
+    setConfirmationBusy("");
+  }
+
+  useEffect(() => { const timer = window.setInterval(() => setClockNow(Date.now()), 1000); return () => window.clearInterval(timer); }, []);
+  useEffect(() => { const timer = window.setInterval(() => { void load(true); }, 15000); return () => window.clearInterval(timer); }, [load]);
 
   return <main className="app-shell waiter-workspace">
     <PortalMobileNav />
@@ -88,6 +110,8 @@ export default function WaiterPage() {
         <article><span className="waiter-metric-icon gold"><Armchair size={18}/></span><strong>{loading ? "—" : busyTables + " / " + tableCount}</strong><small>Occupied tables</small><Link href="/tables">Open floor <ArrowUpRight size={13}/></Link></article>
         <article><span className="waiter-metric-icon rose"><BellRing size={18}/></span><strong>{loading ? "—" : openRequests}</strong><small>Guest requests</small><Link href="/service-requests">Respond <ArrowUpRight size={13}/></Link></article>
       </section>
+      {pendingConfirmations.length > 0 && <section className="waiter-panel waiter-confirmation-panel"><div className="waiter-panel-head"><div><span>VERIFY AT THE TABLE</span><h2>Pending order confirmations <b>{pendingConfirmations.length}</b></h2></div><span className="waiter-confirmation-live">120-second window</span></div><p className="waiter-confirmation-help">Please visit the table and confirm the guest really placed this order. Only after confirmation will its KOT appear in Kitchen.</p><div className="waiter-confirmation-list">{pendingConfirmations.map(order => { const expiresAt = order.confirmation_expires_at ? Date.parse(order.confirmation_expires_at) : Date.parse(order.created_at) + 120000; const seconds = Math.max(0, Math.ceil((expiresAt - clockNow) / 1000)); return <article className="waiter-confirmation-card" key={order.id}><div className="waiter-confirmation-order"><strong>Order #{order.order_no}</strong><span>{order.table_code ? "Table " + order.table_code : "Takeaway"}</span><small><Clock3 size={12}/> {seconds > 0 ? "Expires in " + Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2,"0") : "Time elapsed — refreshing status"}</small></div><div className="waiter-confirmation-actions"><button type="button" disabled={confirmationBusy === order.id || seconds <= 0} onClick={() => void handleOrderConfirmation(order.id, false)} className="waiter-confirm-reject">Reject</button><button type="button" disabled={confirmationBusy === order.id || seconds <= 0} onClick={() => void handleOrderConfirmation(order.id, true)} className="waiter-confirm-accept">{confirmationBusy === order.id ? "Saving…" : "Verify & accept"}</button></div></article>; })}</div></section>}
+      {confirmationNotice && <div className="waiter-confirmation-notice" role="status">{confirmationNotice}</div>}
       <section className="waiter-content-grid">
         <article className="waiter-panel waiter-orders-panel">
           <div className="waiter-panel-head"><div><span>LIVE SERVICE</span><h2>Recent active orders</h2></div><Link href="/orders">All orders <ArrowUpRight size={14}/></Link></div>
