@@ -2254,6 +2254,7 @@ export type Database = {
           label: string
           restaurant_id: string
           seats: number
+          service_status: string
         }
         ComputedFields: never
         Insert: {
@@ -2265,6 +2266,7 @@ export type Database = {
           label?: string
           restaurant_id: string
           seats?: number
+          service_status?: string
         }
         Update: {
           active?: boolean
@@ -2275,6 +2277,7 @@ export type Database = {
           label?: string
           restaurant_id?: string
           seats?: number
+          service_status?: string
         }
         Relationships: [
           {
