@@ -241,8 +241,6 @@ grant execute on function public.staff_expire_pending_guest_orders() to authenti
 
 -- Customer push registration and stored device endpoints are disabled.
 revoke all on function public.register_guest_order_push(text,text,text,text,text) from public, anon, authenticated;
-delete from public.guest_push_subscriptions;
-delete from public.notifications where target_type = 'guest';
 
 -- Keep order lifecycle alerts strictly staff-side. Customers use the order page
 -- to view status and do not receive in-app or system notifications.
