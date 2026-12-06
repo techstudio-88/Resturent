@@ -2476,3 +2476,6 @@ button,a,[role="button"]{-webkit-tap-highlight-color:transparent}
 .platform-feature-presets button{border:1px solid #eadde1;background:#fff8f9;color:#7b263f;border-radius:999px;padding:7px 9px;font-size:9px;font-weight:800}
 .platform-feature-presets button:hover{background:#f4e6ea;border-color:#c88b9a}
 @media(max-width:600px){.platform-quick-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.platform-quick-actions a{justify-content:flex-start;min-width:0}.platform-feature-presets button{font-size:8px;padding:7px 8px}}
+
+@media(max-width:760px){.portal-mobile-dock{left:14px!important;right:14px!important;bottom:calc(10px + env(safe-area-inset-bottom))!important;padding:5px!important;gap:3px!important;border-radius:16px!important}.portal-mobile-dock a{min-width:0!important;min-height:43px!important;padding:6px 1px!important;gap:3px!important;font-size:8px!important}.portal-mobile-dock a svg{width:17px!important;height:17px!important}.floor-content{padding-bottom:calc(116px + env(safe-area-inset-bottom))!important}.app-shell{min-height:100dvh;overflow-x:clip}}
+@media(max-width:390px){.portal-mobile-dock{left:10px!important;right:10px!important}.portal-mobile-dock a{font-size:7px!important}}
