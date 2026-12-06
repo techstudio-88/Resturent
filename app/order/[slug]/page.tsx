@@ -43,7 +43,9 @@ function GuestOrderContent(){
   if(submitting.current||busy)return;
   if(!menu||!cart.length){setError("Add at least one item before placing your order.");return;}
   if(!menu.settings?.ordering_enabled){setError("Online ordering is currently paused.");return;}
-  if(!table||!tableValid){setError("Please scan the active QR code on your dining table to place an order.");return;}\n  if(guestName.trim().length<2){setError("Please enter your name in the cart.");return;}\n  const normalizedPhone=guestPhone.replace(/[\\s()-]/g,"");if(!/^\\+?[1-9]\\d{7,14}$/.test(normalizedPhone)){setError("Enter a valid WhatsApp mobile number with country code, e.g. +919876543210.");return;}
+  if(!table||!tableValid){setError("Please scan the active QR code on your dining table to place an order.");return;}
+  if(guestName.trim().length<2){setError("Please enter your name in the cart.");return;}
+  const normalizedPhone=guestPhone.replace(/[\s()-]/g,"");if(!/^\+?[1-9]\\d{7,14}$/.test(normalizedPhone)){setError("Enter a valid WhatsApp mobile number with country code, e.g. +919876543210.");return;}
   const availableMethods=Object.entries(menu.settings?.payment_methods??{}).filter((entry)=>entry[1]).map(([method])=>method);
   if(!availableMethods.includes(payment)){setError("Please select an available payment method.");return;}
   const s=getSupabaseBrowserClient();if(!s){setError("Ordering service is unavailable. Please try again.");return;}
@@ -57,7 +59,9 @@ function GuestOrderContent(){
    if(e){setError(e.message);return;}
    const result=data as unknown as Order;
    if(!result?.public_token){setError("The restaurant did not confirm this order. Please refresh before trying again.");return;}
-   const {error:contactError}=await s.rpc("save_guest_order_contact",{p_public_token:result.public_token,p_customer_name:guestName.trim(),p_customer_phone:normalizedPhone,p_whatsapp_bill_consent:guestWhatsappConsent});\n   if(contactError){setError("Order received, but contact details could not be saved. Please tell restaurant staff your WhatsApp number.");return;}\n   setOrder(result);setCart([]);setCartOpen(false);setActiveTab("menu");try{const historyKey="tapmenu_guest_orders:"+slug;const saved:SavedGuestOrder[]=JSON.parse(localStorage.getItem(historyKey)??"[]");const next=[{public_token:result.public_token,order_no:result.order_no,created_at:new Date().toISOString(),table_code:table},...saved.filter(x=>x.public_token!==result.public_token)].slice(0,30);localStorage.setItem(historyKey,JSON.stringify(next));setPreviousOrders([]);}catch{}
+   const {error:contactError}=await s.rpc("save_guest_order_contact",{p_public_token:result.public_token,p_customer_name:guestName.trim(),p_customer_phone:normalizedPhone,p_whatsapp_bill_consent:guestWhatsappConsent});
+   if(contactError){setError("Order received, but contact details could not be saved. Please tell restaurant staff your WhatsApp number.");return;}
+   setOrder(result);setCart([]);setCartOpen(false);setActiveTab("menu");try{const historyKey="tapmenu_guest_orders:"+slug;const saved:SavedGuestOrder[]=JSON.parse(localStorage.getItem(historyKey)??"[]");const next=[{public_token:result.public_token,order_no:result.order_no,created_at:new Date().toISOString(),table_code:table},...saved.filter(x=>x.public_token!==result.public_token)].slice(0,30);localStorage.setItem(historyKey,JSON.stringify(next));setPreviousOrders([]);}catch{}
    try{localStorage.setItem("tapmenu_order_key:"+slug+":"+table,crypto.randomUUID());}catch{}
   }catch{
    setError("We couldn't confirm the order because of a connection issue. Check your order status before retrying.");
