@@ -82,3 +82,5 @@
 .kds-waiter-handoff{display:inline-flex;align-items:center;gap:6px;margin-left:40px;padding:9px 11px;border:1px solid #b8dfca;border-radius:9px;background:#eaf5ef;color:#247957;font-size:10px;font-weight:850}
 .kds-ticket-modern.lane-ready .kds-line{border-bottom-color:#dceee3}
 @media(max-width:640px){.kds-waiter-handoff{margin-left:0;width:100%;justify-content:center}}
+
+.kds-lane-tabs{grid-template-columns:repeat(4,minmax(0,1fr))}.kds-lane-tabs .lane-overdue.active{background:#fff0ec;border-color:#e5a89b;color:#a53b2d}.kds-lane-tabs .lane-overdue.active b{background:#f6d8d2;color:#9c3028}@media(max-width:700px){.kds-lane-tabs{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.kds-lane-tabs button{min-height:48px;padding:9px 11px}}
