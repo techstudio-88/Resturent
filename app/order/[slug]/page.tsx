@@ -45,7 +45,7 @@ function GuestOrderContent(){
   if(!menu.settings?.ordering_enabled){setError("Online ordering is currently paused.");return;}
   if(!table||!tableValid){setError("Please scan the active QR code on your dining table to place an order.");return;}
   if(guestName.trim().length<2){setError("Please enter your name in the cart.");return;}
-  const normalizedPhone=guestPhone.replace(/[\s()-]/g,"");if(!/^\+?[1-9]\\d{7,14}$/.test(normalizedPhone)){setError("Enter a valid WhatsApp mobile number with country code, e.g. +919876543210.");return;}
+  const normalizedPhone=guestPhone.replace(/[\s()-]/g,"");if(!/^\+?[1-9]\d{7,14}$/.test(normalizedPhone)){setError("Enter a valid WhatsApp mobile number with country code, e.g. +919876543210.");return;}
   const availableMethods=Object.entries(menu.settings?.payment_methods??{}).filter((entry)=>entry[1]).map(([method])=>method);
   if(!availableMethods.includes(payment)){setError("Please select an available payment method.");return;}
   const s=getSupabaseBrowserClient();if(!s){setError("Ordering service is unavailable. Please try again.");return;}
