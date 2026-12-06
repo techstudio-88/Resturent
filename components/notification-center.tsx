@@ -47,29 +47,28 @@ export function NotificationCenter(){
  useEffect(()=>{
   if(!db||hidden)return;
   let alive=true;
-  void db.supabase.auth.getUser().then(async({data})=>{
-   if(!alive||!data.user)return;
+  const clearSignedOutState=()=>{
+   setUserId("");setRestaurantId("");setItems([]);setReadIds([]);setOpen(false);setToast(null);
+   if(toastTimer.current)clearTimeout(toastTimer.current);
+  };
+  const resolveSession=async(nextUserId:string|null)=>{
+   if(!nextUserId){clearSignedOutState();return;}
+   setItems([]);setReadIds([]);setOpen(false);setToast(null);
+   setUserId(nextUserId);
    const {data:context,error}=await db.supabase.rpc("get_my_tapmenu_context");
-   if(!alive||error)return;
+   if(!alive)return;
+   if(error){setRestaurantId("");return;}
    const memberships=(context as {memberships?:{restaurant_id:string}[]}|null)?.memberships??[];
-   if(memberships[0]?.restaurant_id){setUserId(data.user.id);setRestaurantId(memberships[0].restaurant_id);}
+   setRestaurantId(memberships[0]?.restaurant_id??"");
+  };
+  const {data:{subscription}}=db.supabase.auth.onAuthStateChange((_event,session)=>{
+   void resolveSession(session?.user?.id??null);
   });
-  return()=>{alive=false;};
+  void db.supabase.auth.getUser().then(({data})=>{
+   if(alive)void resolveSession(data.user?.id??null);
+  });
+  return()=>{alive=false;subscription.unsubscribe();};
  },[db,hidden]);
- useEffect(()=>{
-  if(!db||!restaurantId||hidden)return;
-  void load();
-  const channel=db.dynamic.channel("tapmenu-notifications-"+restaurantId).on("postgres_changes",{event:"INSERT",schema:"public",table:"notifications",filter:"restaurant_id=eq."+restaurantId},payload=>{
-   const row=payload.new as unknown as NotificationRow|undefined;
-   if(row&&typeof row.id==="number"&&row.title){
-    setToast(row);playAlert();
-    if(toastTimer.current)clearTimeout(toastTimer.current);
-    toastTimer.current=setTimeout(()=>setToast(null),6500);
-   }
-   void load();
-  }).subscribe();
-  return()=>{void db.dynamic.removeChannel(channel);};
- },[db,restaurantId,hidden,load,playAlert]);
  const unread=items.filter(item=>!readIds.includes(item.id));
  async function markRead(item:NotificationRow){if(!db||!userId)return;await db.dynamic.from("notification_reads").upsert([{notification_id:item.id,user_id:userId,read_at:new Date().toISOString()}],{onConflict:"notification_id,user_id"});setReadIds(old=>old.includes(item.id)?old:[...old,item.id]);setOpen(false);setToast(null);router.push(destination(item));}
  async function markAllRead(){if(!db||!userId||!unread.length)return;const rows=unread.map(item=>({notification_id:item.id,user_id:userId,read_at:new Date().toISOString()}));const {error}=await db.dynamic.from("notification_reads").upsert(rows,{onConflict:"notification_id,user_id"});if(!error)setReadIds(old=>[...old,...unread.map(item=>item.id)]);}
