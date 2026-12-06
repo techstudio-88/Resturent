@@ -7,7 +7,8 @@ alter table public.orders add column if not exists customer_name text;
 alter table public.orders add column if not exists customer_phone text;
 alter table public.orders add column if not exists whatsapp_bill_consent boolean not null default false;
 
-create or replace function public.save_guest_order_contact(
+-- Keep the privileged writer in the private schema. The public RPC is invoker-only.
+create or replace function tapmenu_private.save_guest_order_contact_impl(
   p_public_token text,
   p_customer_name text,
   p_customer_phone text,
@@ -26,7 +27,7 @@ begin
   if length(trim(coalesce(p_customer_name,''))) not between 2 and 80 then
     raise exception 'Enter a valid customer name';
   end if;
-  if coalesce(p_customer_phone,'') !~ '^\+[1-9][0-9]{7,14}$' then
+  if coalesce(p_customer_phone,'') !~ '^\\+[1-9][0-9]{7,14}$' then
     raise exception 'Enter a valid WhatsApp number with country code';
   end if;
 
@@ -46,5 +47,25 @@ begin
 end;
 $function$;
 
+revoke all on function public.save_guest_order_contact(text,text,text,boolean) from public,anon,authenticated;
+drop function if exists public.save_guest_order_contact(text,text,text,boolean);
+grant usage on schema tapmenu_private to anon,authenticated;
+revoke all on function tapmenu_private.save_guest_order_contact_impl(text,text,text,boolean) from public;
+grant execute on function tapmenu_private.save_guest_order_contact_impl(text,text,text,boolean) to anon,authenticated;
+
+create function public.save_guest_order_contact(
+  p_public_token text,
+  p_customer_name text,
+  p_customer_phone text,
+  p_whatsapp_bill_consent boolean default false
+) returns jsonb
+language sql
+security invoker
+set search_path = ''
+as $function$
+  select tapmenu_private.save_guest_order_contact_impl(
+    p_public_token,p_customer_name,p_customer_phone,p_whatsapp_bill_consent
+  );
+$function$;
 revoke all on function public.save_guest_order_contact(text,text,text,boolean) from public;
-grant execute on function public.save_guest_order_contact(text,text,text,boolean) to anon, authenticated;
+grant execute on function public.save_guest_order_contact(text,text,text,boolean) to anon,authenticated;
