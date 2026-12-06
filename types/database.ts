@@ -625,6 +625,58 @@ export type Database = {
           },
         ]
       }
+      guest_push_subscriptions: {
+        Row: {
+          auth: string
+          created_at: string
+          endpoint: string
+          id: string
+          order_id: string
+          p256dh: string
+          restaurant_id: string
+          updated_at: string
+          user_agent: string
+        }
+        ComputedFields: never
+        Insert: {
+          auth: string
+          created_at?: string
+          endpoint: string
+          id?: string
+          order_id: string
+          p256dh: string
+          restaurant_id: string
+          updated_at?: string
+          user_agent?: string
+        }
+        Update: {
+          auth?: string
+          created_at?: string
+          endpoint?: string
+          id?: string
+          order_id?: string
+          p256dh?: string
+          restaurant_id?: string
+          updated_at?: string
+          user_agent?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "guest_push_subscriptions_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "guest_push_subscriptions_restaurant_id_fkey"
+            columns: ["restaurant_id"]
+            isOneToOne: false
+            referencedRelation: "restaurants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       inventory_items: {
         Row: {
           active: boolean
@@ -1285,6 +1337,33 @@ export type Database = {
           },
         ]
       }
+      notification_reads: {
+        Row: {
+          notification_id: number
+          read_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          notification_id: number
+          read_at?: string
+          user_id: string
+        }
+        Update: {
+          notification_id?: number
+          read_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "notification_reads_notification_id_fkey"
+            columns: ["notification_id"]
+            isOneToOne: false
+            referencedRelation: "notifications"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       notifications: {
         Row: {
           attempts: number
@@ -1458,12 +1537,12 @@ export type Database = {
       order_items: {
         Row: {
           id: string
-          prep_minutes_snapshot: number
           instructions: string
           line_total_paise: number
           menu_item_id: string | null
           name_snapshot: string
           order_id: string
+          prep_minutes_snapshot: number
           quantity: number
           restaurant_id: string
           station_id: string | null
@@ -1475,12 +1554,12 @@ export type Database = {
         ComputedFields: never
         Insert: {
           id?: string
-          prep_minutes_snapshot?: number
           instructions?: string
           line_total_paise: number
           menu_item_id?: string | null
           name_snapshot: string
           order_id: string
+          prep_minutes_snapshot?: number
           quantity: number
           restaurant_id: string
           station_id?: string | null
@@ -1491,12 +1570,12 @@ export type Database = {
         }
         Update: {
           id?: string
-          prep_minutes_snapshot?: number
           instructions?: string
           line_total_paise?: number
           menu_item_id?: string | null
           name_snapshot?: string
           order_id?: string
+          prep_minutes_snapshot?: number
           quantity?: number
           restaurant_id?: string
           station_id?: string | null
@@ -1590,13 +1669,15 @@ export type Database = {
           ai_summary: string | null
           branch_id: string | null
           client_key: string
-          coupon_code: string | null
-          created_at: string
+          confirmation_expires_at: string | null
           confirmed_at: string | null
           confirmed_by: string | null
-          confirmation_expires_at: string | null
+          coupon_code: string | null
+          created_at: string
           currency: string
           customer_key: string | null
+          customer_name: string | null
+          customer_phone: string | null
           discount_paise: number
           fees_paise: number
           id: string
@@ -1616,19 +1697,22 @@ export type Database = {
           tax_paise: number
           total_paise: number
           updated_at: string
+          whatsapp_bill_consent: boolean
         }
         ComputedFields: never
         Insert: {
           ai_summary?: string | null
           branch_id?: string | null
           client_key: string
-          coupon_code?: string | null
-          created_at?: string
+          confirmation_expires_at?: string | null
           confirmed_at?: string | null
           confirmed_by?: string | null
-          confirmation_expires_at?: string | null
+          coupon_code?: string | null
+          created_at?: string
           currency?: string
           customer_key?: string | null
+          customer_name?: string | null
+          customer_phone?: string | null
           discount_paise?: number
           fees_paise?: number
           id?: string
@@ -1648,18 +1732,21 @@ export type Database = {
           tax_paise?: number
           total_paise: number
           updated_at?: string
+          whatsapp_bill_consent?: boolean
         }
         Update: {
           ai_summary?: string | null
           branch_id?: string | null
           client_key?: string
-          coupon_code?: string | null
-          created_at?: string
+          confirmation_expires_at?: string | null
           confirmed_at?: string | null
           confirmed_by?: string | null
-          confirmation_expires_at?: string | null
+          coupon_code?: string | null
+          created_at?: string
           currency?: string
           customer_key?: string | null
+          customer_name?: string | null
+          customer_phone?: string | null
           discount_paise?: number
           fees_paise?: number
           id?: string
@@ -1679,6 +1766,7 @@ export type Database = {
           tax_paise?: number
           total_paise?: number
           updated_at?: string
+          whatsapp_bill_consent?: boolean
         }
         Relationships: [
           {
@@ -1879,6 +1967,51 @@ export type Database = {
         }
         Relationships: []
       }
+      push_subscriptions: {
+        Row: {
+          auth: string
+          created_at: string
+          endpoint: string
+          id: string
+          p256dh: string
+          restaurant_id: string
+          updated_at: string
+          user_agent: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          auth: string
+          created_at?: string
+          endpoint: string
+          id?: string
+          p256dh: string
+          restaurant_id: string
+          updated_at?: string
+          user_agent?: string
+          user_id: string
+        }
+        Update: {
+          auth?: string
+          created_at?: string
+          endpoint?: string
+          id?: string
+          p256dh?: string
+          restaurant_id?: string
+          updated_at?: string
+          user_agent?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "push_subscriptions_restaurant_id_fkey"
+            columns: ["restaurant_id"]
+            isOneToOne: false
+            referencedRelation: "restaurants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       restaurant_invites: {
         Row: {
           accepted_at: string | null
@@ -2036,6 +2169,8 @@ export type Database = {
           created_at: string
           currency: string
           default_language: string
+          guest_contact_updated_at: string | null
+          google_review_url: string | null
           id: string
           languages: NonNullable<Json>
           legal_name: string
@@ -2059,6 +2194,8 @@ export type Database = {
           created_at?: string
           currency?: string
           default_language?: string
+          guest_contact_updated_at?: string | null
+          google_review_url?: string | null
           id?: string
           languages?: NonNullable<Json>
           legal_name?: string
@@ -2081,6 +2218,8 @@ export type Database = {
           created_at?: string
           currency?: string
           default_language?: string
+          guest_contact_updated_at?: string | null
+          google_review_url?: string | null
           id?: string
           languages?: NonNullable<Json>
           legal_name?: string
@@ -2344,12 +2483,6 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      accept_restaurant_invitation: { Args: { p_token: string }; Returns: Json }
-      get_public_restaurant_payment_profile: { Args: { p_slug: string }; Returns: Json }
-      owner_save_restaurant_payment_profile: { Args: { p_restaurant_id: string; p_upi_id: string | null; p_qr_image_url: string | null; p_payment_instructions: string }; Returns: Json }
-      get_restaurant_team_audit: { Args: { p_restaurant_id: string }; Returns: Json }
-      staff_update_team_member: { Args: { p_restaurant_id: string; p_member_id: string; p_role?: string | null; p_is_active?: boolean | null }; Returns: Json }
-
       cashier_close_shift: {
         Args: {
           p_counted_cash_paise: number
@@ -2402,6 +2535,11 @@ export type Database = {
         Returns: Json
       }
       create_restaurant_workspace: { Args: { p_name: string }; Returns: Json }
+      accept_restaurant_invitation: { Args: { p_token: string }; Returns: Json }
+      get_public_restaurant_payment_profile: { Args: { p_slug: string }; Returns: Json }
+      owner_save_restaurant_payment_profile: { Args: { p_restaurant_id: string; p_upi_id: string | null; p_qr_image_url: string | null; p_payment_instructions: string }; Returns: Json }
+      get_restaurant_team_audit: { Args: { p_restaurant_id: string }; Returns: Json }
+      staff_update_team_member: { Args: { p_restaurant_id: string; p_member_id: string; p_role?: string | null; p_is_active?: boolean | null }; Returns: Json }
       get_guest_order_status: {
         Args: { p_public_token: string }
         Returns: Json
@@ -2457,7 +2595,13 @@ export type Database = {
         Returns: Json
       }
       platform_manage_subscription: {
-        Args: { p_admin_note: string; p_period_end: string | null; p_plan_id: string; p_restaurant_id: string; p_status: string }
+        Args: {
+          p_admin_note: string
+          p_period_end: string | null
+          p_plan_id: string
+          p_restaurant_id: string
+          p_status: string
+        }
         Returns: Json
       }
       platform_review_billing_payment: {
@@ -2481,7 +2625,7 @@ export type Database = {
           p_code: string
           p_description: string
           p_features: Json
-          p_id: string | null
+          p_id: string
           p_interval: string
           p_is_active: boolean
           p_limits: Json
@@ -2492,6 +2636,16 @@ export type Database = {
       }
       quote_public_coupon: {
         Args: { p_code: string; p_slug: string; p_subtotal: number }
+        Returns: Json
+      }
+      register_guest_order_push: {
+        Args: {
+          p_auth: string
+          p_endpoint: string
+          p_p256dh: string
+          p_public_token: string
+          p_user_agent?: string
+        }
         Returns: Json
       }
       register_tapmenu_username: {
@@ -2505,6 +2659,15 @@ export type Database = {
       }
       resolve_public_table: {
         Args: { p_card_token?: string; p_slug: string; p_table_code?: string }
+        Returns: Json
+      }
+      save_guest_order_contact: {
+        Args: {
+          p_customer_name: string
+          p_customer_phone: string
+          p_public_token: string
+          p_whatsapp_bill_consent?: boolean
+        }
         Returns: Json
       }
       seed_starter_menu: { Args: { p_restaurant_id: string }; Returns: Json }
@@ -2543,6 +2706,14 @@ export type Database = {
       staff_change_order_status: {
         Args: { p_note?: string; p_order_id: string; p_to_status: string }
         Returns: Json
+      }
+      staff_confirm_guest_order: {
+        Args: { p_accept: boolean; p_order_id: string; p_reason?: string }
+        Returns: Json
+      }
+      staff_expire_pending_guest_orders: {
+        Args: Record<PropertyKey, never>
+        Returns: number
       }
       staff_get_kitchen_history: {
         Args: { p_limit?: number; p_station_id: string }
@@ -2587,6 +2758,10 @@ export type Database = {
       }
       submit_guest_feedback: {
         Args: { p_comment?: string; p_public_token: string; p_rating: number }
+        Returns: Json
+      }
+      tapmenu_get_push_secrets: {
+        Args: Record<PropertyKey, never>
         Returns: Json
       }
     }
