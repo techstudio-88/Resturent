@@ -2170,6 +2170,7 @@ export type Database = {
           currency: string
           default_language: string
           guest_contact_updated_at: string | null
+          google_review_url: string | null
           id: string
           languages: NonNullable<Json>
           legal_name: string
@@ -2194,6 +2195,7 @@ export type Database = {
           currency?: string
           default_language?: string
           guest_contact_updated_at?: string | null
+          google_review_url?: string | null
           id?: string
           languages?: NonNullable<Json>
           legal_name?: string
@@ -2217,6 +2219,7 @@ export type Database = {
           currency?: string
           default_language?: string
           guest_contact_updated_at?: string | null
+          google_review_url?: string | null
           id?: string
           languages?: NonNullable<Json>
           legal_name?: string
