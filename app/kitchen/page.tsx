@@ -275,7 +275,7 @@ export default function KitchenDisplayPage() {
     const status = itemStatus(item.id);
     const order=orders.find(row=>row.id===orderId);
     const age=order?Math.max(0,Math.floor((Date.now()-new Date(order.confirmed_at??order.created_at).getTime())/60000)):0;
-    const target=Math.max(1,item.prep_minutes_snapshot??prepTargetMinutes);
+    const target=Math.max(1,item.prep_minutes_snapshot??15);
     return lane==="new"?status==="accepted":lane==="preparing"?status==="preparing"&&age<=target:lane==="overdue"?status==="preparing"&&age>target:status==="ready";
   });
   const laneOrders = visibleOrders.filter(order => laneItems(order.id, activeLane).length > 0);
