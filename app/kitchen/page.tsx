@@ -15,8 +15,8 @@ const kitchenRpc = (client: KitchenSupabaseClient, name: string, args?: Record<s
 type Membership = { restaurant_id: string; name: string; role: string };
 type Branch = { id: string; name: string };
 type Station = { id: string; name: string; active: boolean; sort: number };
-type KitchenOrder = { id: string; order_no: number; status: string; created_at: string; table_code: string; notes: string; priority: boolean; branch_id: string | null };
-type KitchenItem = { id: string; order_id: string; name_snapshot: string; quantity: number; instructions: string; station_id: string | null; station_name: string; variant_name_snapshot: string | null };
+type KitchenOrder = { id: string; order_no: number; status: string; created_at: string; confirmed_at?: string | null; table_code: string; notes: string; priority: boolean; branch_id: string | null };
+type KitchenItem = { id: string; order_id: string; name_snapshot: string; quantity: number; instructions: string; station_id: string | null; station_name: string; variant_name_snapshot: string | null; prep_minutes_snapshot?: number };
 type KitchenStatus = { order_id: string; order_item_id: string; station_id: string; status: string; started_at: string | null; ready_at: string | null; completed_by?: string | null; completed_at?: string | null };
 type KitchenStaff = { user_id: string; display_name: string; role: string; station_ids: string[] };
 type KitchenHistory = { order_id: string; order_item_id: string; order_no: number; table_code: string; dish_name: string; quantity: number; status: string; completed_at: string; staff_name: string };
@@ -117,10 +117,10 @@ export default function KitchenDisplayPage() {
   useEffect(() => {
     if (loading || !restaurant) return;
     if (!seenOrderIds.current) {
-      seenOrderIds.current = new Set(orders.map(order => order.id));
+      seenOrderIds.current = new Set(orders.filter(order => ["accepted","preparing","ready"].includes(order.status)).map(order => order.id));
       return;
     }
-    const freshOrders = orders.filter(order => !seenOrderIds.current?.has(order.id));
+    const freshOrders = orders.filter(order => ["accepted","preparing","ready"].includes(order.status) && !seenOrderIds.current?.has(order.id));
     freshOrders.forEach(order => {
       const orderItems = items.filter(item => item.order_id === order.id);
       if (!orderItems.length) return;
@@ -163,7 +163,7 @@ export default function KitchenDisplayPage() {
     const [branchResult, stationResult, orderResult] = await Promise.all([
       supabase.from("branches").select("id,name").eq("restaurant_id", current.restaurant_id).order("name"),
       supabase.from("kitchen_stations").select("id,name,active,sort").eq("restaurant_id", current.restaurant_id).eq("active", true).order("sort"),
-      supabase.from("orders").select("id,order_no,status,created_at,table_code,notes,priority,branch_id").eq("restaurant_id", current.restaurant_id).not("status","in","(completed,cancelled,rejected)").order("created_at",{ascending:true}).limit(80),
+      supabase.from("orders").select("id,order_no,status,created_at,confirmed_at,table_code,notes,priority,branch_id").eq("restaurant_id", current.restaurant_id).not("status","in","(completed,cancelled,rejected)").order("created_at",{ascending:true}).limit(80),
     ]);
     if (branchResult.error || stationResult.error || orderResult.error) {
       setError(branchResult.error?.message || stationResult.error?.message || orderResult.error?.message || "Unable to load kitchen queue.");
@@ -193,7 +193,7 @@ export default function KitchenDisplayPage() {
     const orderIds = orderRows.map(row => row.id);
     if (orderIds.length) {
       const itemResult = await supabase.from("order_items")
-        .select("id,order_id,name_snapshot,quantity,instructions,station_id,station_name,variant_name_snapshot")
+        .select("id,order_id,name_snapshot,quantity,instructions,station_id,station_name,variant_name_snapshot,prep_minutes_snapshot")
         .in("order_id", orderIds);
       if (itemResult.error) setError(itemResult.error.message);
       setItems((itemResult.data ?? []) as KitchenItem[]);
@@ -425,8 +425,11 @@ export default function KitchenDisplayPage() {
         {laneOrders.length===0 ? <div className="kds-empty"><Check size={28}/><strong>{activeLane==="new"?"No new orders":activeLane==="preparing"?"Nothing is being prepared":"Nothing waiting to be served"}</strong><span>New dishes will appear here automatically when their status changes.</span></div> :
         <div className="kds-ticket-grid">{laneOrders.map(order=>{
           const orderItems=laneItems(order.id,activeLane);
-          const ageMinutes=Math.max(0,Math.floor((clockNow-Date.parse(order.created_at))/60000));
-          const ageTone=ageMinutes>=30?"critical":ageMinutes>=20?"late":ageMinutes>=10?"warm":"fresh";
+          const orderItemsForTimer=items.filter(item=>item.order_id===order.id);
+          const ageMinutes=Math.max(0,Math.floor((clockNow-Date.parse(order.confirmed_at??order.created_at))/60000));
+          const prepTargetMinutes=Math.max(1,...orderItemsForTimer.map(item=>item.prep_minutes_snapshot??15));
+          const prepRatio=ageMinutes/prepTargetMinutes;
+          const ageTone=prepRatio>=1.5?"critical":prepRatio>=1.15?"late":prepRatio>=0.85?"warm":"fresh";
           return <article className={`kds-ticket kds-ticket-modern age-${ageTone} ${order.priority?"priority":""}`} key={order.id}>
             <div className="kds-ticket-head"><div><span className="kds-ticket-number">#${order.order_no}</span>{order.priority&&<i className="kds-priority">PRIORITY</i>}</div><div className="kds-ticket-head-actions"><span className="kds-ticket-time"><Clock3 size={13}/>{elapsed(order.created_at)}</span></div></div>
             <div className="kds-ticket-table">{order.table_code ? `TABLE ${order.table_code}` : "TAKEAWAY"} <small>{order.branch_id ? branches.find(branch=>branch.id===order.branch_id)?.name ?? "Other branch" : "Unassigned branch"}</small></div>
