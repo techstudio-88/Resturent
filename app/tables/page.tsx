@@ -11,8 +11,8 @@ import { PortalMobileNav } from "@/components/portal-navigation";
 type Membership = { restaurant_id: string; name: string; role: string; slug?: string };
 type Branch = Tables<"branches">;
 type DiningTable = Tables<"tables">;
-type ActiveOrder = { id: string; table_id: string | null; status: string; created_at: string; order_no: number; total_paise: number; payment_status: string; table_code: string };
-type FloorOrderItem = { id: string; order_id: string; name_snapshot: string; quantity: number; line_total_paise: number };
+type ActiveOrder = { id: string; table_id: string | null; status: string; created_at: string; confirmed_at: string | null; order_no: number; total_paise: number; payment_status: string; table_code: string };
+type FloorOrderItem = { id: string; order_id: string; name_snapshot: string; quantity: number; line_total_paise: number; prep_minutes_snapshot: number };
 type FloorMenuItem = { id: string; name: string; base_price_paise: number };
 type NfcCard = Tables<"nfc_cards">;
 const terminal = ["completed", "cancelled", "rejected"];
@@ -73,7 +73,7 @@ export default function TablesPage() {
     const [branchResult, tableResult, orderResult, cardResult, menuResult] = await Promise.all([
       supabase.from("branches").select("*").eq("restaurant_id", current.restaurant_id).eq("active", true).order("created_at"),
       supabase.from("tables").select("*").eq("restaurant_id", current.restaurant_id).order("code"),
-      supabase.from("orders").select("id,table_id,status,created_at,order_no,total_paise,payment_status,table_code").eq("restaurant_id", current.restaurant_id).not("table_id", "is", null).not("status", "in", "(completed,cancelled,rejected,expired)").order("created_at", { ascending: false }).limit(250),
+      supabase.from("orders").select("id,table_id,status,created_at,confirmed_at,order_no,total_paise,payment_status,table_code").eq("restaurant_id", current.restaurant_id).not("table_id", "is", null).not("status", "in", "(completed,cancelled,rejected,expired)").order("created_at", { ascending: false }).limit(250),
       supabase.from("nfc_cards").select("*").eq("restaurant_id", current.restaurant_id).eq("active", true),
       supabase.from("menu_items").select("id,name,base_price_paise").eq("restaurant_id", current.restaurant_id).eq("available", true).order("name").limit(300),
     ]);
@@ -97,7 +97,7 @@ export default function TablesPage() {
     setOrders(activeOrderRows);
     setAvailableMenuItems((menuResult.data ?? []) as FloorMenuItem[]);
     if (activeOrderRows.length) {
-      const itemResult = await supabase.from("order_items").select("id,order_id,name_snapshot,quantity,line_total_paise").eq("restaurant_id", current.restaurant_id).in("order_id", activeOrderRows.map(order => order.id));
+      const itemResult = await supabase.from("order_items").select("id,order_id,name_snapshot,quantity,line_total_paise,prep_minutes_snapshot").eq("restaurant_id", current.restaurant_id).in("order_id", activeOrderRows.map(order => order.id));
       if (itemResult.error) { setError(itemResult.error.message); setLoading(false); return; }
       setOrderItems((itemResult.data ?? []) as FloorOrderItem[]);
     } else setOrderItems([]);
@@ -157,6 +157,26 @@ export default function TablesPage() {
   ), [tables, branchId, filter, tableSearch, occupiedIds]);
   const branchTables = tables.filter(table => branchId === "" || table.branch_id === branchId);
   const occupiedCount = branchTables.filter(table => occupiedIds.has(table.id)).length;
+  const getFloorStatus = (table: DiningTable) => {
+    const order = activeOrders.find(row => row.table_id === table.id) ?? null;
+    const serviceStatus = (table as DiningTable & { service_status?: string }).service_status ?? "ready";
+    let key = "free";
+    let label = "Available";
+    if (!table.active) { key = "paused"; label = "Paused"; }
+    else if (order?.status === "pending_confirmation") { key = "awaiting"; label = "Awaiting waiter"; }
+    else if (order?.status === "placed") { key = "placed"; label = "Order placed"; }
+    else if (order?.status === "accepted") { key = "accepted"; label = "Accepted"; }
+    else if (order?.status === "preparing") { key = "preparing"; label = "Preparing"; }
+    else if (order?.status === "ready") { key = "ready"; label = "Ready"; }
+    else if (order?.status === "served") { key = "served"; label = "Served"; }
+    else if (serviceStatus === "cleaning") { key = "cleaning"; label = "Cleaning"; }
+    const timerItems = order ? orderItems.filter(item => item.order_id === order.id) : [];
+    const ageMinutes = order ? Math.max(0, Math.floor((Date.now() - Date.parse(order.confirmed_at ?? order.created_at)) / 60000)) : 0;
+    const prepTargetMinutes = Math.max(1, ...timerItems.map(item => item.prep_minutes_snapshot ?? 15));
+    const ratio = order && ["accepted", "preparing"].includes(order.status) ? ageMinutes / prepTargetMinutes : 0;
+    const ageTone = ratio >= 1.5 ? "critical" : ratio >= 1.15 ? "late" : ratio >= 0.85 ? "warm" : "fresh";
+    return { key, label, order, ageTone, overdueMinutes: Math.max(0, ageMinutes - prepTargetMinutes) };
+  };
   const totalSeats = branchTables.filter(table => table.active).reduce((sum, table) => sum + table.seats, 0);
 
   async function createBranch(event: FormEvent<HTMLFormElement>) {
@@ -278,6 +298,21 @@ export default function TablesPage() {
     await loadFloor(true);
   }
 
+  async function setTableCleaning(table: DiningTable, serviceStatus: "ready" | "cleaning") {
+    const supabase = getSupabaseBrowserClient();
+    if (!supabase || !canManage || !restaurant) return;
+    setSaving(true); setError(""); setNotice("");
+    const { data, error: updateError } = await supabase.from("tables")
+      .update({ service_status: serviceStatus })
+      .eq("id", table.id).eq("restaurant_id", restaurant.restaurant_id)
+      .select("id,service_status").maybeSingle();
+    setSaving(false);
+    if (updateError) { setError(updateError.message); return; }
+    if (!data) { setError("Table status was not changed. Check your workspace permissions."); return; }
+    setTables(current => current.map(row => row.id === table.id ? { ...row, service_status: data.service_status } : row));
+    setNotice(serviceStatus === "cleaning" ? `${table.label || "Table " + table.code} marked for cleaning.` : `${table.label || "Table " + table.code} marked ready for guests.`);
+  }
+
   async function toggleTable(table: DiningTable) {
     const supabase = getSupabaseBrowserClient();
     if (!supabase || !canManage) return;
@@ -310,13 +345,13 @@ export default function TablesPage() {
         {branches.length===0 && !loading ? <div className="floor-empty"><div><MapPin size={25}/></div><strong>Start with your first branch</strong><span>Your tables need a branch to belong to. Create your restaurant’s first location to set up the floor.</span>{canManage ? <button onClick={()=>setShowBranchForm(true)}><Plus size={15}/> Create first branch</button> : <small>Ask an owner or manager to create the first branch.</small>}</div> :
         <><div className="floor-toolbar"><div className="floor-filters">{[["all","All tables"],["occupied","Occupied"],["available","Available"],["paused","Paused"]].map(([value,label])=><button key={value} className={filter===value?"active":""} onClick={()=>setFilter(value)}>{label}</button>)}</div><label className="floor-table-search"><Search size={14}/><input value={tableSearch} onChange={e=>setTableSearch(e.target.value)} placeholder="Search table code or name…"/></label><span>{visibleTables.length} tables</span></div>
         {loading ? <div className="floor-loading"><LoaderCircle size={20}/> Loading floor plan…</div> : visibleTables.length===0 ? <div className="floor-empty compact"><div><Armchair size={24}/></div><strong>No tables in this view</strong><span>Add a table to begin managing this floor.</span>{canManage && <button onClick={()=>setShowTableForm(true)}><Plus size={15}/> Add first table</button>}</div> :
-        <><div className="floor-map-heading"><div><span className="floor-kicker">LIVE FLOOR MAP</span><h3>Dining room layout</h3><p>Table status updates live from active orders</p></div><div className="floor-map-legend"><span><i className="free-dot"/>Available</span><span><i className="busy-dot"/>Occupied</span><span><i className="paused-dot"/>Paused</span></div></div>
-        <div className="floor-table-grid floor-map-grid">{visibleTables.map(table=>{const occupied=occupiedIds.has(table.id);const order=activeOrders.find(row=>row.table_id===table.id);const paused=!table.active;const seatCount=Math.min(10,Math.max(1,table.seats));return <article key={table.id} className={`floor-table-card floor-map-card ${occupied?"occupied":""} ${paused?"paused":""}`}>
-          <div className="floor-map-status"><span className={`floor-map-live-dot ${paused?"paused":occupied?"busy":"free"}`}/><span>{paused?"Paused":occupied?"Dining":"Free"}</span><span className="floor-map-number">#{table.code}</span></div>
+        <><div className="floor-map-heading"><div><span className="floor-kicker">LIVE FLOOR MAP</span><h3>Dining room layout</h3><p>Table status updates live from active orders</p></div><div className="floor-map-legend"><span><i className="free-dot"/>Available</span><span><i className="awaiting-dot"/>Awaiting</span><span><i className="preparing-dot"/>Preparing</span><span><i className="ready-dot"/>Ready</span><span><i className="cleaning-dot"/>Cleaning</span><span><i className="paused-dot"/>Paused</span></div></div>
+        <div className="floor-table-grid floor-map-grid">{visibleTables.map(table=>{const floorStatus=getFloorStatus(table);const occupied=Boolean(floorStatus.order);const order=floorStatus.order;const paused=!table.active;const seatCount=Math.min(10,Math.max(1,table.seats));return <article key={table.id} className={`floor-table-card floor-map-card status-${floorStatus.key} age-${floorStatus.ageTone} ${occupied?"occupied":""} ${paused?"paused":""}`}>
+          <div className="floor-map-status"><span className={`floor-map-live-dot ${floorStatus.key}`}/><span>{floorStatus.label}</span><span className="floor-map-number">#{table.code}</span></div>
           <button type="button" className="floor-table-stage" aria-label={"View "+(table.label || "Table "+table.code)+" details"} onClick={()=>setSelectedTable(table)}><div className="floor-seat-ring">{Array.from({length:seatCount},(_,seat)=>{const angle=(360/seatCount)*seat;return <i key={seat} style={{transform:`rotate(${angle}deg) translateY(-43px) rotate(-${angle}deg)`}}/>})}</div><div className={`floor-table-surface ${table.seats>=6?"rect":table.seats===4?"square":"round"}`}><strong>{table.code}</strong><small>{table.seats} seats</small></div>{occupied&&<span className="floor-table-order-badge">LIVE</span>}</button>
-          <div className="floor-map-card-title"><h3>{table.label || `Table ${table.code}`}</h3><span>{order?`Order #${order.order_no}`:paused?"Not in service":"Ready for guests"}</span></div>
+          <div className="floor-map-card-title"><h3>{table.label || `Table ${table.code}`}</h3><span>{order?`Order #${order.order_no} · ${order.status.replaceAll("_"," ")}`:paused?"Not in service":floorStatus.label}</span>{floorStatus.overdueMinutes>0&&<small className="floor-table-overdue">{floorStatus.overdueMinutes}m over prep target</small>}</div>
           <div className="floor-map-actions"><button className="floor-toggle" disabled={saving || occupied} onClick={()=>{setEditingTable(table);setTableCode(table.code);setTableLabel(table.label);setSeats(String(table.seats));setShowTableForm(true);}}><Pencil size={13}/> Edit</button><button className="floor-toggle" disabled={!restaurant?.slug} onClick={()=>setQrTable(table)}><QrCode size={13}/> QR</button><a className="floor-toggle" href={restaurant?.slug?guestTableUrl(table):undefined} target="_blank" rel="noreferrer"><ExternalLink size={13}/> Menu</a></div>
-          <div className="floor-map-more"><button className="floor-toggle" disabled={!restaurant?.slug} onClick={()=>{const link=window.location.origin+guestTableUrl(table);void navigator.clipboard.writeText(link).then(()=>{setCopiedTable(table.id);setNotice("Guest menu link copied for "+table.label+".");}).catch(()=>setError("Could not copy the link on this device."));}}><Copy size={13}/> {copiedTable===table.id?"Copied":"Copy link"}</button>{canManage&&<button className="floor-toggle" disabled={saving||occupied} onClick={()=>void toggleTable(table)}>{table.active?"Pause":"Activate"}</button>}</div>
+          <div className="floor-map-more"><button className="floor-toggle" disabled={!restaurant?.slug} onClick={()=>{const link=window.location.origin+guestTableUrl(table);void navigator.clipboard.writeText(link).then(()=>{setCopiedTable(table.id);setNotice("Guest menu link copied for "+table.label+".");}).catch(()=>setError("Could not copy the link on this device."));}}><Copy size={13}/> {copiedTable===table.id?"Copied":"Copy link"}</button>{canManage&&!occupied&&table.active&&<button className="floor-toggle floor-clean-toggle" disabled={saving} onClick={()=>void setTableCleaning(table,floorStatus.key==="cleaning"?"ready":"cleaning")}>{floorStatus.key==="cleaning"?"Mark clean":"Start cleaning"}</button>}{canManage&&<button className="floor-toggle" disabled={saving||occupied} onClick={()=>void toggleTable(table)}>{table.active?"Pause":"Activate"}</button>}</div>
         </article>})}</div></>}</>}
       </section>
       <div className="floor-footnote">Occupancy is calculated from live orders linked to each table. Tables with active orders cannot be paused.</div>
