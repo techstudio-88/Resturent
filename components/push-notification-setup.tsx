@@ -5,6 +5,7 @@ import { BellRing, Check, LoaderCircle, Smartphone, X } from "lucide-react";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 
 const VAPID_PUBLIC_KEY = "BJHqY6TvyFv37f6gxd0Wvi0LE40YtabphAVHCYE3tOP4_d2fACO612P-4C1bSVKyl-05UH2OqnG-9lA2-sCNqQg";
+const STAFF_NOTIFICATION_ROLES = new Set(["owner", "manager", "waiter", "kitchen", "cashier"]);
 
 function applicationServerKey(value: string): ArrayBuffer {
   const padding = "=".repeat((4 - value.length % 4) % 4);
@@ -52,7 +53,11 @@ export function PushNotificationSetup() {
       .eq("is_active", true)
       .limit(1)
       .maybeSingle();
-    if (!member) { setActive(false); return; }
+    if (!member || !STAFF_NOTIFICATION_ROLES.has(member.role)) {
+      setActive(false);
+      setEnabled(false);
+      return;
+    }
     setActive(true);
     if (Notification.permission !== "granted") return;
     const registration = await navigator.serviceWorker.ready;
@@ -97,6 +102,7 @@ export function PushNotificationSetup() {
         .limit(1)
         .maybeSingle();
       if (memberError || !member) throw new Error("Your active restaurant workspace could not be found.");
+      if (!STAFF_NOTIFICATION_ROLES.has(member.role)) throw new Error("Push notifications are available only to restaurant staff accounts.");
       const permission = Notification.permission === "default" ? await Notification.requestPermission() : Notification.permission;
       if (permission !== "granted") throw new Error(permission === "denied" ? "Notifications are blocked in device settings. Allow them for TapMenu, then try again." : "Notification permission was not granted.");
       const registration = await navigator.serviceWorker.register("/sw.js", { scope: "/" });
