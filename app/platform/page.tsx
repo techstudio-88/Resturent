@@ -130,19 +130,19 @@ export default function PlatformPage(){
   setSubscriptionEditor(null);setNotice(current.restaurantName+" subscription updated to "+current.status+". The action was recorded in the platform audit trail.");await load();
  }
  async function saveBillingSettings(){const supabase=getSupabaseBrowserClient();if(!supabase)return;setSettingsSaving(true);setError("");setNotice("");
-  let nextQrUrl=billingSettings.qr_image_url.trim();const previousQrUrl=billingSettings.qr_image_url;
+  let nextQrUrl=billingSettings.qr_image_url.trim();const previousQrUrl=billingSettings.qr_image_url;let uploadedQrPath="";
   if(qrUpload){
    const mimeToExtension:Record<string,string>={"image/jpeg":"jpg","image/png":"png","image/webp":"webp"};
    const extension=mimeToExtension[qrUpload.type];
    if(!extension||qrUpload.size>2*1024*1024){setSettingsSaving(false);setError("QR image must be JPG, PNG or WebP and no larger than 2 MB.");return;}
    const objectPath="platform/payment-qr-"+crypto.randomUUID()+"."+extension;
-   const {error:uploadError}=await supabase.storage.from("tapmenu-platform-assets").upload(objectPath,qrUpload,{upsert:true,contentType:qrUpload.type,cacheControl:"3600"});
+   const {error:uploadError}=await supabase.storage.from("tapmenu-platform-assets").upload(objectPath,qrUpload,{upsert:false,contentType:qrUpload.type,cacheControl:"3600"});
    if(uploadError){setSettingsSaving(false);setError("QR upload failed: "+uploadError.message);return;}
-   nextQrUrl=supabase.storage.from("tapmenu-platform-assets").getPublicUrl(objectPath).data.publicUrl;
+   uploadedQrPath=objectPath;nextQrUrl=supabase.storage.from("tapmenu-platform-assets").getPublicUrl(objectPath).data.publicUrl;
   }
   if(nextQrUrl&&!nextQrUrl.toLowerCase().startsWith("https://")){setSettingsSaving(false);setError("QR image URL must use HTTPS, or upload the QR image directly.");return;}
   const {data:saved,error:e}=await supabase.from("platform_billing_settings").update({...billingSettings,qr_image_url:nextQrUrl,updated_at:new Date().toISOString()}).eq("id",true).select("id").maybeSingle();
-  setSettingsSaving(false);if(e){setError(e.message);return;}if(!saved){setError("Billing settings were not updated. Check admin permission and try again.");return;}
+  setSettingsSaving(false);if(e){if(uploadedQrPath)await supabase.storage.from("tapmenu-platform-assets").remove([uploadedQrPath]);setError(e.message);return;}if(!saved){if(uploadedQrPath)await supabase.storage.from("tapmenu-platform-assets").remove([uploadedQrPath]);setError("Billing settings were not updated. Check admin permission and try again.");return;}
   const storageMarker="/storage/v1/object/public/tapmenu-platform-assets/";
   const oldStoredPath=previousQrUrl.includes(storageMarker)?decodeURIComponent(previousQrUrl.split(storageMarker)[1].split("?")[0]):"";
   if(qrUpload&&oldStoredPath.startsWith("platform/"))await supabase.storage.from("tapmenu-platform-assets").remove([oldStoredPath]);
