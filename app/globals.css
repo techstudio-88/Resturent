@@ -2479,3 +2479,9 @@ button,a,[role="button"]{-webkit-tap-highlight-color:transparent}
 
 @media(max-width:760px){.portal-mobile-dock{left:14px!important;right:14px!important;bottom:calc(10px + env(safe-area-inset-bottom))!important;padding:5px!important;gap:3px!important;border-radius:16px!important}.portal-mobile-dock a{min-width:0!important;min-height:43px!important;padding:6px 1px!important;gap:3px!important;font-size:8px!important}.portal-mobile-dock a svg{width:17px!important;height:17px!important}.floor-content{padding-bottom:calc(116px + env(safe-area-inset-bottom))!important}.app-shell{min-height:100dvh;overflow-x:clip}}
 @media(max-width:390px){.portal-mobile-dock{left:10px!important;right:10px!important}.portal-mobile-dock a{font-size:7px!important}}
+
+/* Consistent slim scrollbars for long menus, side navigation and ticket queues. */
+*{scrollbar-width:thin;scrollbar-color:#c7a8b2 transparent}
+*::-webkit-scrollbar{width:6px;height:6px}
+*::-webkit-scrollbar-thumb{background:#c7a8b2;border-radius:999px}
+*::-webkit-scrollbar-track{background:transparent}
