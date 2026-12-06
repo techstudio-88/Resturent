@@ -2532,6 +2532,11 @@ export type Database = {
         Returns: Json
       }
       create_restaurant_workspace: { Args: { p_name: string }; Returns: Json }
+      accept_restaurant_invitation: { Args: { p_token: string }; Returns: Json }
+      get_public_restaurant_payment_profile: { Args: { p_slug: string }; Returns: Json }
+      owner_save_restaurant_payment_profile: { Args: { p_restaurant_id: string; p_upi_id: string | null; p_qr_image_url: string | null; p_payment_instructions: string }; Returns: Json }
+      get_restaurant_team_audit: { Args: { p_restaurant_id: string }; Returns: Json }
+      staff_update_team_member: { Args: { p_restaurant_id: string; p_member_id: string; p_role?: string | null; p_is_active?: boolean | null }; Returns: Json }
       get_guest_order_status: {
         Args: { p_public_token: string }
         Returns: Json
@@ -2589,7 +2594,7 @@ export type Database = {
       platform_manage_subscription: {
         Args: {
           p_admin_note: string
-          p_period_end: string
+          p_period_end: string | null
           p_plan_id: string
           p_restaurant_id: string
           p_status: string
