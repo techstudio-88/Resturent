@@ -29,6 +29,7 @@ export function NotificationCenter(){
  const [items,setItems]=useState<NotificationRow[]>([]);const [readIds,setReadIds]=useState<number[]>([]);
  const [open,setOpen]=useState(false);const [loading,setLoading]=useState(false);const [toast,setToast]=useState<NotificationRow|null>(null);
  const audioContext=useRef<AudioContext|null>(null);const toastTimer=useRef<ReturnType<typeof setTimeout>|null>(null);const panelRoot=useRef<HTMLDivElement|null>(null);
+ const sessionUserRef=useRef("");
  const hidden=pathname.startsWith("/track/")||pathname.startsWith("/order/")||pathname.startsWith("/login")||pathname.startsWith("/signup");
  const db=useMemo(()=>{const s=getSupabaseBrowserClient();return s?{supabase:s,dynamic:s as unknown as DynamicClient}:null;},[]);
  const playAlert=useCallback(()=>{try{const AudioContextConstructor=window.AudioContext;if(!audioContext.current)audioContext.current=new AudioContextConstructor();const context=audioContext.current;if(context.state==="suspended")void context.resume();const oscillator=context.createOscillator();const gain=context.createGain();oscillator.type="sine";oscillator.frequency.setValueAtTime(880,context.currentTime);oscillator.frequency.setValueAtTime(1174,context.currentTime+0.09);gain.gain.setValueAtTime(0.0001,context.currentTime);gain.gain.exponentialRampToValueAtTime(0.12,context.currentTime+0.02);gain.gain.exponentialRampToValueAtTime(0.0001,context.currentTime+0.24);oscillator.connect(gain);gain.connect(context.destination);oscillator.start();oscillator.stop(context.currentTime+0.25);}catch{/* Sound is optional when browser audio is unavailable. */}},[]);
@@ -47,29 +48,31 @@ export function NotificationCenter(){
  useEffect(()=>{
   if(!db||hidden)return;
   let alive=true;
-  void db.supabase.auth.getUser().then(async({data})=>{
-   if(!alive||!data.user)return;
+  const clearSignedOutState=()=>{
+   sessionUserRef.current="";
+   setUserId("");setRestaurantId("");setItems([]);setReadIds([]);setOpen(false);setToast(null);
+   if(toastTimer.current)clearTimeout(toastTimer.current);
+  };
+  const resolveSession=async(nextUserId:string|null)=>{
+   if(!nextUserId){clearSignedOutState();return;}
+   if(sessionUserRef.current===nextUserId)return;
+   sessionUserRef.current=nextUserId;
+   setItems([]);setReadIds([]);setOpen(false);setToast(null);
+   setUserId(nextUserId);
    const {data:context,error}=await db.supabase.rpc("get_my_tapmenu_context");
-   if(!alive||error)return;
+   if(!alive||sessionUserRef.current!==nextUserId)return;
+   if(error){setRestaurantId("");return;}
    const memberships=(context as {memberships?:{restaurant_id:string}[]}|null)?.memberships??[];
-   if(memberships[0]?.restaurant_id){setUserId(data.user.id);setRestaurantId(memberships[0].restaurant_id);}
+   setRestaurantId(memberships[0]?.restaurant_id??"");
+  };
+  const {data:{subscription}}=db.supabase.auth.onAuthStateChange((_event,session)=>{
+   window.setTimeout(()=>{if(alive)void resolveSession(session?.user?.id??null);},0);
   });
-  return()=>{alive=false;};
+  void db.supabase.auth.getUser().then(({data})=>{
+   if(alive)void resolveSession(data.user?.id??null);
+  });
+  return()=>{alive=false;subscription.unsubscribe();};
  },[db,hidden]);
- useEffect(()=>{
-  if(!db||!restaurantId||hidden)return;
-  void load();
-  const channel=db.dynamic.channel("tapmenu-notifications-"+restaurantId).on("postgres_changes",{event:"INSERT",schema:"public",table:"notifications",filter:"restaurant_id=eq."+restaurantId},payload=>{
-   const row=payload.new as unknown as NotificationRow|undefined;
-   if(row&&typeof row.id==="number"&&row.title){
-    setToast(row);playAlert();
-    if(toastTimer.current)clearTimeout(toastTimer.current);
-    toastTimer.current=setTimeout(()=>setToast(null),6500);
-   }
-   void load();
-  }).subscribe();
-  return()=>{void db.dynamic.removeChannel(channel);};
- },[db,restaurantId,hidden,load,playAlert]);
  const unread=items.filter(item=>!readIds.includes(item.id));
  async function markRead(item:NotificationRow){if(!db||!userId)return;await db.dynamic.from("notification_reads").upsert([{notification_id:item.id,user_id:userId,read_at:new Date().toISOString()}],{onConflict:"notification_id,user_id"});setReadIds(old=>old.includes(item.id)?old:[...old,item.id]);setOpen(false);setToast(null);router.push(destination(item));}
  async function markAllRead(){if(!db||!userId||!unread.length)return;const rows=unread.map(item=>({notification_id:item.id,user_id:userId,read_at:new Date().toISOString()}));const {error}=await db.dynamic.from("notification_reads").upsert(rows,{onConflict:"notification_id,user_id"});if(!error)setReadIds(old=>[...old,...unread.map(item=>item.id)]);}
