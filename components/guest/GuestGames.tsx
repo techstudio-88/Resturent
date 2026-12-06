@@ -164,7 +164,7 @@ export default function GuestGames({ dishes }: { dishes: Dish[] }) {
             {scrambleDish ? <>
               <div className="guest-scramble-letters" aria-label={`Scrambled letters: ${scrambledName}`}>{scrambledName}</div>
               <label className="guest-scramble-input">Your answer<input value={scrambleGuess} onChange={event => setScrambleGuess(event.target.value)} onKeyDown={event => { if (event.key === "Enter") checkScramble(); }} placeholder="Type the dish name" disabled={scrambleSolved}/></label>
-              {scrambleSolved ? <p className="guest-game-success"><Check size={16}/> Correct! It's {scrambleDish.name}. <button type="button" onClick={nextScramble}>Next dish</button></p> : <button type="button" className="guest-game-reset" onClick={checkScramble} disabled={!scrambleGuess.trim()}>Check answer</button>}
+              {scrambleSolved ? <p className="guest-game-success"><Check size={16}/> Correct! It&apos;s {scrambleDish.name}. <button type="button" onClick={nextScramble}>Next dish</button></p> : <button type="button" className="guest-game-reset" onClick={checkScramble} disabled={!scrambleGuess.trim()}>Check answer</button>}
             </> : <p className="guest-game-copy">Add dishes to your menu to play this game.</p>}
           </div>
         )}
