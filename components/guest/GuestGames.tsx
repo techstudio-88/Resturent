@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { ArrowRight, Brain, Check, CircleHelp, Gamepad2, Lightbulb, RotateCcw, Sparkles, Timer, Trophy, X } from "lucide-react";
 
 type Dish = { id: string; name: string };
-type GameId = "memory" | "quiz" | "tap" | "discover";
+type GameId = "memory" | "quiz" | "tap" | "discover" | "scramble";
 
 const quiz = [
   { question: "Which herb is commonly used to make pesto?", choices: ["Basil", "Mint", "Coriander"], answer: 0, fact: "Classic pesto is made with fresh basil." },
@@ -25,9 +25,37 @@ export default function GuestGames({ dishes }: { dishes: Dish[] }) {
   const [tapTime, setTapTime] = useState(10);
   const [tapScore, setTapScore] = useState(0);
   const [dishIndex, setDishIndex] = useState(0);
+  const [scrambleIndex, setScrambleIndex] = useState(0);
+  const [scrambleGuess, setScrambleGuess] = useState("");
+  const [scrambleSolved, setScrambleSolved] = useState(false);
+  const [scrambleScore, setScrambleScore] = useState(0);
 
   const cards = useMemo(() => [...faces, ...faces].map((face, index) => ({ face, index })), []);
   const currentDish = dishes.length ? dishes[dishIndex % dishes.length] : null;
+  const scrambleDish = dishes.length ? dishes[scrambleIndex % dishes.length] : null;
+  const scrambledName = useMemo(() => {
+    const letters = (scrambleDish?.name ?? "TAPMENU").replace(/\s+/g, "").split("");
+    if (letters.length < 2) return letters.join("");
+    let seed = (scrambleIndex + 1) * 97 + letters.length * 13;
+    for (let i = letters.length - 1; i > 0; i--) {
+      seed = (seed * 9301 + 49297) % 233280;
+      const j = Math.floor((seed / 233280) * (i + 1));
+      [letters[i], letters[j]] = [letters[j], letters[i]];
+    }
+    if (letters.join("").toLowerCase() === (scrambleDish?.name ?? "").replace(/\s+/g, "").toLowerCase()) letters.reverse();
+    return letters.join(" ");
+  }, [scrambleDish, scrambleIndex]);
+  const checkScramble = () => {
+    if (!scrambleDish) return;
+    const answer = scrambleDish.name.replace(/[^a-z0-9]/gi, "").toLowerCase();
+    const guess = scrambleGuess.replace(/[^a-z0-9]/gi, "").toLowerCase();
+    if (guess && guess === answer) { setScrambleSolved(true); setScrambleScore(score => score + 1); }
+  };
+  const nextScramble = () => {
+    setScrambleIndex(index => (index + 1) % Math.max(1, dishes.length));
+    setScrambleGuess("");
+    setScrambleSolved(false);
+  };
 
   useEffect(() => {
     if (flipped.length !== 2) return;
@@ -81,6 +109,7 @@ export default function GuestGames({ dishes }: { dishes: Dish[] }) {
         <button type="button" role="tab" aria-selected={active === "quiz"} className={active === "quiz" ? "active" : ""} onClick={() => setActive("quiz")}><CircleHelp size={15} /> Food quiz</button>
         <button type="button" role="tab" aria-selected={active === "tap"} className={active === "tap" ? "active" : ""} onClick={() => setActive("tap")}><Timer size={15} /> Quick tap</button>
         <button type="button" role="tab" aria-selected={active === "discover"} className={active === "discover" ? "active" : ""} onClick={() => setActive("discover")}><Lightbulb size={15} /> Discover</button>
+        <button type="button" role="tab" aria-selected={active === "scramble"} className={active === "scramble" ? "active" : ""} onClick={() => setActive("scramble")}><Sparkles size={15} /> Dish scramble</button>
       </div>
 
       <div className="guest-game-stage">
@@ -93,7 +122,7 @@ export default function GuestGames({ dishes }: { dishes: Dish[] }) {
                 return <button type="button" key={index} className={`guest-memory-card ${shown ? "revealed" : ""} ${matched.includes(index) ? "matched" : ""}`} aria-label={shown ? face : "Reveal food card"} disabled={matched.includes(index)} onClick={() => chooseCard(index)}>{shown ? face : "?"}</button>;
               })}
             </div>
-            {matched.length === 12 ? <p className="guest-game-success"><Trophy size={16} /> Great memory! You matched every pair.</p> : <button type="button" className="guest-game-reset" onClick={resetMemory}><RotateCcw size={14} /> Restart game</button>}
+            {matched.length === 12 ? <div className="guest-game-success"><Trophy size={16} /> Great memory! You matched every pair. <button type="button" onClick={resetMemory}>Play again</button></div> : <button type="button" className="guest-game-reset" onClick={resetMemory}><RotateCcw size={14} /> Restart game</button>}
           </div>
         )}
 
@@ -126,6 +155,17 @@ export default function GuestGames({ dishes }: { dishes: Dish[] }) {
             <span className="guest-discover-emoji">🍽️</span>
             <div><span className="guest-kicker">A DISH TO EXPLORE</span><h3>{currentDish?.name ?? "Explore the menu"}</h3><p>{currentDish ? "Curious? Find it in the menu and see its ingredients and customizations." : "Browse the menu to discover today's favourites."}</p></div>
             <button type="button" disabled={dishes.length < 2} onClick={() => setDishIndex((index) => (index + 1) % dishes.length)}>Show another <ArrowRight size={14} /></button>
+          </div>
+        )}
+
+        {active === "scramble" && (
+          <div className="guest-scramble-game">
+            <div className="guest-game-copy"><strong>Unscramble a dish from this menu</strong><small>{scrambleScore} solved this visit</small></div>
+            {scrambleDish ? <>
+              <div className="guest-scramble-letters" aria-label={`Scrambled letters: ${scrambledName}`}>{scrambledName}</div>
+              <label className="guest-scramble-input">Your answer<input value={scrambleGuess} onChange={event => setScrambleGuess(event.target.value)} onKeyDown={event => { if (event.key === "Enter") checkScramble(); }} placeholder="Type the dish name" disabled={scrambleSolved}/></label>
+              {scrambleSolved ? <p className="guest-game-success"><Check size={16}/> Correct! It&apos;s {scrambleDish.name}. <button type="button" onClick={nextScramble}>Next dish</button></p> : <button type="button" className="guest-game-reset" onClick={checkScramble} disabled={!scrambleGuess.trim()}>Check answer</button>}
+            </> : <p className="guest-game-copy">Add dishes to your menu to play this game.</p>}
           </div>
         )}
       </div>
