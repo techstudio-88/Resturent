@@ -1,10 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
-import { Activity, BarChart3, BellRing, ClipboardList, CreditCard, Home, LayoutDashboard, Package, QrCode, Settings2, ShieldCheck, Store, Users, UtensilsCrossed, Wallet, Armchair } from "lucide-react";
+import { Activity, BarChart3, BellRing, ClipboardList, CreditCard, Home, LayoutDashboard, LogOut, LoaderCircle, Package, QrCode, Settings2, ShieldCheck, Store, Users, UtensilsCrossed, Wallet, Armchair } from "lucide-react";
 import "@/app/waiter/waiter.css";
 
 const ownerItems = [
@@ -59,6 +59,9 @@ const extraItems = [
 
 export function PortalMobileNav() {
   const pathname = usePathname();
+  const router = useRouter();
+  const [signingOut, setSigningOut] = useState(false);
+  const signOut = async () => { if (signingOut) return; setSigningOut(true); const supabase = getSupabaseBrowserClient(); if (supabase) await supabase.auth.signOut(); router.replace("/login"); router.refresh(); };
   const [activeHash, setActiveHash] = useState("#overview");
   const [isPlatformAdmin, setIsPlatformAdmin] = useState(pathname.startsWith("/platform"));
   const [memberRole, setMemberRole] = useState<string>("owner");
@@ -94,6 +97,7 @@ export function PortalMobileNav() {
   if (isWaiter && !isAdmin) return <>
     <aside className="waiter-sidebar"><Link href="/waiter" className="waiter-brand"><span>TM</span><div><strong>TapMenu</strong><small>WAITER WORKSPACE</small></div></Link><div className="waiter-sidebar-label">SERVICE</div>{waiterItems.map(item => { const Icon=item.icon; const active=isActive(item.href); return <Link key={item.href} href={item.href} className={"waiter-side-link "+(active?"active":"")} aria-current={active?"page":undefined}><Icon size={17}/><span>{item.label}</span>{item.href==="/service-requests"&&<i/>}</Link>; })}<div className="waiter-sidebar-foot"><span className="waiter-live-dot"/> Live service workspace</div></aside>
     <nav className="waiter-mobile-nav" aria-label="Waiter navigation">{waiterItems.map(item=>{const Icon=item.icon;const active=isActive(item.href);return <Link key={item.href} href={item.href} className={active?"active":""} aria-current={active?"page":undefined}><Icon size={18}/><span>{item.label}</span></Link>;})}</nav>
+    <button type="button" className="portal-quick-logout" onClick={()=>void signOut()} disabled={signingOut}>{signingOut?<LoaderCircle size={16} className="tm-spin"/>:<LogOut size={16}/>}<span>{signingOut?"Signing out":"Log out"}</span></button>
   </>;
   return (
     <>
@@ -103,6 +107,7 @@ export function PortalMobileNav() {
       {!hasNativeWorkspaceDock && <nav className="portal-mobile-dock" aria-label={isAdmin ? "Platform navigation" : "Workspace navigation"}>
         {items.map((item) => { const Icon = item.icon; const active = isActive(item.href); return <Link key={item.href} href={item.href} title={item.label} aria-label={item.label} aria-current={active ? "page" : undefined} className={active ? "active" : ""}><Icon size={19} strokeWidth={active ? 2.3 : 1.8}/><span>{item.label}</span></Link>; })}
       </nav>}
+      <button type="button" className="portal-quick-logout" onClick={()=>void signOut()} disabled={signingOut}>{signingOut?<LoaderCircle size={16} className="tm-spin"/>:<LogOut size={16}/>}<span>{signingOut?"Signing out":"Log out"}</span></button>
     </>
   );
 }

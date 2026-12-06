@@ -2,7 +2,7 @@
 
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, AudioLines, Bell, ChefHat, Check, Clock3, Flame, LoaderCircle, Plus, Printer, RefreshCw, Search, Volume2 } from "lucide-react";
+import { ArrowLeft, AudioLines, Bell, ChefHat, Check, Clock3, Flame, LoaderCircle, LogOut, Plus, Printer, RefreshCw, Search, Volume2 } from "lucide-react";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import "./kitchen.css";
 
@@ -37,7 +37,7 @@ export default function KitchenDisplayPage() {
   const [items, setItems] = useState<KitchenItem[]>([]);
   const [kitchenStatuses, setKitchenStatuses] = useState<KitchenStatus[]>([]);
   const [stationFilter, setStationFilter] = useState("all");
-  const [activeLane, setActiveLane] = useState<"new" | "preparing" | "ready">("new");
+  const [activeLane, setActiveLane] = useState<"new" | "preparing" | "overdue" | "ready">("new");
   const [assignedStationIds, setAssignedStationIds] = useState<string[]>([]);
   const [stationAssignmentsConfigured, setStationAssignmentsConfigured] = useState(false);
   const [stationStaff, setStationStaff] = useState<KitchenStaff[]>([]);
@@ -61,6 +61,7 @@ export default function KitchenDisplayPage() {
   const seenOrderIds = useRef<Set<string> | null>(null);
   const audioContextRef = useRef<AudioContext | null>(null);
   const canManage = ["owner", "manager"].includes(restaurant?.role ?? "");
+  const signOutKitchen = async () => { const supabase = getSupabaseBrowserClient(); if (supabase) await supabase.auth.signOut(); router.replace("/login"); router.refresh(); };
 
   const playKitchenChime = useCallback((force = false) => {
     if (!soundEnabled && !force) return;
@@ -267,15 +268,18 @@ export default function KitchenDisplayPage() {
   }), [orders, items, stationFilter, kitchenStatuses, kitchenSearch, priorityOnly, branchFilter, branches]);
 
   const itemStatus = (itemId: string) => kitchenStatuses.find(row => row.order_item_id === itemId)?.status ?? "accepted";
-  const laneItems = (orderId: string, lane: "new" | "preparing" | "ready") => items.filter(item => {
+  const laneItems = (orderId: string, lane: "new" | "preparing" | "overdue" | "ready") => items.filter(item => {
     if (item.order_id !== orderId) return false;
     const resolvedStation = item.station_id ?? kitchenStatuses.find(row => row.order_item_id === item.id)?.station_id;
     if (stationFilter !== "all" && resolvedStation !== stationFilter) return false;
     const status = itemStatus(item.id);
-    return lane === "new" ? status === "accepted" : lane === "preparing" ? status === "preparing" : status === "ready";
+    const order=orders.find(row=>row.id===orderId);
+    const age=order?Math.max(0,Math.floor((Date.now()-new Date(order.confirmed_at??order.created_at).getTime())/60000)):0;
+    const target=Math.max(1,item.prep_minutes_snapshot??15);
+    return lane==="new"?status==="accepted":lane==="preparing"?status==="preparing"&&age<=target:lane==="overdue"?status==="preparing"&&age>target:status==="ready";
   });
   const laneOrders = visibleOrders.filter(order => laneItems(order.id, activeLane).length > 0);
-  const laneCount = (lane: "new" | "preparing" | "ready") => visibleOrders.reduce((total, order) => total + laneItems(order.id, lane).length, 0);
+  const laneCount = (lane: "new" | "preparing" | "overdue" | "ready") => visibleOrders.reduce((total, order) => total + laneItems(order.id, lane).length, 0);
   const branchScopedOrders = useMemo(() => orders.filter(order => branchFilter === "all" || (branchFilter === "unassigned" ? !order.branch_id : order.branch_id === branchFilter)), [orders, branchFilter]);
   const branchScopedIds = useMemo(() => new Set(branchScopedOrders.map(order => order.id)), [branchScopedOrders]);
   const branchScopedItems = useMemo(() => items.filter(item => branchScopedIds.has(item.order_id)), [items, branchScopedIds]);
@@ -393,7 +397,7 @@ export default function KitchenDisplayPage() {
   }
 
   return <main className="kds-page">
-    <header className="kds-topbar"><button onClick={() => router.push(restaurant?.role === "kitchen" ? "/login" : "/workspace")}><ArrowLeft size={17}/> Exit kitchen</button><div className="kds-brand"><span><ChefHat size={17}/></span> tapmenu<span>.</span><b>KITCHEN</b></div><div className="kds-right"><span><i/> {realtimeStatus === "live" ? "LIVE QUEUE" : realtimeStatus === "offline" ? "RECONNECTING" : "CONNECTING"}</span><button onClick={() => void loadKitchen()} disabled={loading}><RefreshCw size={14}/></button></div></header>
+    <header className="kds-topbar"><button onClick={() => router.push(restaurant?.role === "kitchen" ? "/login" : "/workspace")}><ArrowLeft size={17}/> Exit kitchen</button><div className="kds-brand"><span><ChefHat size={17}/></span> tapmenu<span>.</span><b>KITCHEN</b></div><div className="kds-right"><span><i/> {realtimeStatus === "live" ? "LIVE QUEUE" : realtimeStatus === "offline" ? "RECONNECTING" : "CONNECTING"}</span><button type="button" className="kds-logout" onClick={()=>void signOutKitchen()}><LogOut size={14}/> Log out</button><button type="button" aria-label="Refresh kitchen queue" onClick={() => void loadKitchen()} disabled={loading}><RefreshCw size={14}/></button></div></header>
     <div className="kds-content">
       <section className="kds-alert-settings" aria-label="Kitchen alerts">
         <div className="kds-alert-copy"><strong>Order alerts</strong><span>Sound, Hindi voice announcement and device notifications</span></div>
@@ -418,11 +422,12 @@ export default function KitchenDisplayPage() {
       stationFilter==="none" ? <div className="kds-empty"><ChefHat size={28}/><strong>No station assigned yet</strong><span>Ask your kitchen manager to assign your account to a station.</span></div> :
       <section className="kds-workflow">
         <div className="kds-lane-tabs" role="tablist" aria-label="Kitchen order stages">
-          <button type="button" className={activeLane==="new"?"active lane-new":"lane-new"} onClick={()=>setActiveLane("new")}><span>New Orders</span><b>{laneCount("new")}</b></button>
+          <button type="button" className={activeLane==="new"?"active lane-new":"lane-new"} onClick={()=>setActiveLane("new")}><span>New</span><b>{laneCount("new")}</b></button>
           <button type="button" className={activeLane==="preparing"?"active lane-preparing":"lane-preparing"} onClick={()=>setActiveLane("preparing")}><span>Preparing</span><b>{laneCount("preparing")}</b></button>
-          <button type="button" className={activeLane==="ready"?"active lane-ready":"lane-ready"} onClick={()=>setActiveLane("ready")}><span>To Be Served</span><b>{laneCount("ready")}</b></button>
+          <button type="button" className={activeLane==="overdue"?"active lane-overdue":"lane-overdue"} onClick={()=>setActiveLane("overdue")}><span>Overdue</span><b>{laneCount("overdue")}</b></button>
+          <button type="button" className={activeLane==="ready"?"active lane-ready":"lane-ready"} onClick={()=>setActiveLane("ready")}><span>Ready</span><b>{laneCount("ready")}</b></button>
         </div>
-        {laneOrders.length===0 ? <div className="kds-empty"><Check size={28}/><strong>{activeLane==="new"?"No new orders":activeLane==="preparing"?"Nothing is being prepared":"Nothing waiting to be served"}</strong><span>New dishes will appear here automatically when their status changes.</span></div> :
+        {laneOrders.length===0 ? <div className="kds-empty"><Check size={28}/><strong>{activeLane==="new"?"No new orders":activeLane==="preparing"?"Nothing within prep time":activeLane==="overdue"?"No overdue dishes":"Nothing waiting to be served"}</strong><span>New dishes will appear here automatically when their status changes.</span></div> :
         <div className="kds-ticket-grid">{laneOrders.map(order=>{
           const orderItems=laneItems(order.id,activeLane);
           const orderItemsForTimer=items.filter(item=>item.order_id===order.id);
@@ -430,8 +435,8 @@ export default function KitchenDisplayPage() {
           const prepTargetMinutes=Math.max(1,...orderItemsForTimer.map(item=>item.prep_minutes_snapshot??15));
           const prepRatio=ageMinutes/prepTargetMinutes;
           const ageTone=prepRatio>=1.5?"critical":prepRatio>=1.15?"late":prepRatio>=0.85?"warm":"fresh";
-          return <article className={`kds-ticket kds-ticket-modern age-${ageTone} ${order.priority?"priority":""}`} key={order.id}>
-            <div className="kds-ticket-head"><div><span className="kds-ticket-number">#${order.order_no}</span>{order.priority&&<i className="kds-priority">PRIORITY</i>}</div><div className="kds-ticket-head-actions"><span className="kds-ticket-time"><Clock3 size={13}/>{elapsed(order.confirmed_at??order.created_at)}</span><span className="kds-ticket-target">Target {prepTargetMinutes}m</span>{ageMinutes>prepTargetMinutes&&<span className="kds-ticket-overdue">Late {ageMinutes-prepTargetMinutes}m</span>}</div></div>
+          return <article className={`kds-ticket kds-ticket-modern age-${ageTone} lane-${activeLane} ${order.priority?"priority":""}`} key={order.id}>
+            <div className="kds-ticket-head"><div><span className="kds-ticket-number">#{order.order_no}</span>{order.priority&&<i className="kds-priority">PRIORITY</i>}</div><div className="kds-ticket-head-actions"><span className="kds-ticket-time"><Clock3 size={13}/>{elapsed(order.confirmed_at??order.created_at)}</span><span className="kds-ticket-target">Target {prepTargetMinutes}m</span>{ageMinutes>prepTargetMinutes&&<span className="kds-ticket-overdue">Late {ageMinutes-prepTargetMinutes}m</span>}</div></div>
             <div className="kds-ticket-table">{order.table_code ? `TABLE ${order.table_code}` : "TAKEAWAY"} <small>{order.branch_id ? branches.find(branch=>branch.id===order.branch_id)?.name ?? "Other branch" : "Unassigned branch"}</small></div>
             <div className="kds-ticket-items">{orderItems.map(item=>{const state=itemStatus(item.id);return <div className={`kds-line kds-line-${state}`} key={item.id}>
               <strong>{item.quantity}×</strong><div className="kds-dish-detail"><b>{item.name_snapshot}</b>
@@ -439,7 +444,7 @@ export default function KitchenDisplayPage() {
                 {item.instructions&&<small className="kds-instructions"><span>Customization / Note</span>{item.instructions}</small>}
                 <small className="kds-item-status">{state==="accepted"?"NEW ORDER":state==="preparing"?"PREPARING":"READY · TO BE SERVED"}</small>
               </div>
-              <button className={activeLane==="new"?"kds-start-action":"kds-ready-action"} disabled={busy===item.id} onClick={()=>void changeItemStatus(item,activeLane==="new"?"preparing":"ready")}>{busy===item.id?<LoaderCircle size={14}/>:<Check size={14}/>} {busy===item.id?"Updating…":activeLane==="new"?"Start Preparing":"Mark Ready"}</button>
+              {activeLane==="ready"?<span className="kds-waiter-handoff"><Check size={13}/> Ready · waiting for service</span>:<button className={activeLane==="new"?"kds-start-action":"kds-ready-action"} disabled={busy===item.id} onClick={()=>void changeItemStatus(item,activeLane==="new"?"preparing":"ready")}>{busy===item.id?<LoaderCircle size={14}/>:<Check size={14}/>} {busy===item.id?"Updating…":activeLane==="new"?"Start cooking":"Mark ready"}</button>}
             </div>;})}</div>
             {order.notes&&<div className="kds-ticket-note"><b>Order note</b>{order.notes}</div>}
             <div className="kds-ticket-footer"><span>{orderItems.length} dish{orderItems.length===1?"":"es"} in this station</span><div className="kds-ticket-footer-actions"><button type="button" onClick={()=>announceKitchenOrder(order,items.filter(item=>item.order_id===order.id),true)}><AudioLines size={13}/> Speak order</button><button type="button" onClick={()=>printKitchenTicket(order,stationFilter==="all"?undefined:stationFilter)}><Printer size={13}/> Print ticket</button></div></div>
