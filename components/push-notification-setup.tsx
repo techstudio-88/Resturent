@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { BellRing, LoaderCircle, Smartphone, X } from "lucide-react";
+import { BellRing, Check, LoaderCircle, Smartphone, X } from "lucide-react";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 
 const VAPID_PUBLIC_KEY = "BJHqY6TvyFv37f6gxd0Wvi0LE40YtabphAVHCYE3tOP4_d2fACO612P-4C1bSVKyl-05UH2OqnG-9lA2-sCNqQg";
