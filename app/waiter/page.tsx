@@ -14,7 +14,8 @@ type Order = { id: string; order_no: number; status: string; table_code: string 
 type RequestRow = { id: string; table_code: string | null; kind: string; message: string | null; status: string; created_at: string };
 
 const money = (paise: number) => new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format((paise || 0) / 100);
-const timeAgo = (value: string) => { const mins = Math.max(0, Math.floor((Date.now() - new Date(value).getTime()) / 60000)); return mins < 1 ? "Just now" : mins < 60 ? mins + " min ago" : Math.floor(mins / 60) + " hr ago"; };\nconst waiterRpc = (client: NonNullable<ReturnType<typeof getSupabaseBrowserClient>>, name: string, args?: Record<string, unknown>) => (client.rpc as unknown as (rpcName: string, rpcArgs?: Record<string, unknown>) => Promise<{data: unknown; error: {message: string} | null}>)(name,args);
+const timeAgo = (value: string) => { const mins = Math.max(0, Math.floor((Date.now() - new Date(value).getTime()) / 60000)); return mins < 1 ? "Just now" : mins < 60 ? mins + " min ago" : Math.floor(mins / 60) + " hr ago"; };
+const waiterRpc = (client: NonNullable<ReturnType<typeof getSupabaseBrowserClient>>, name: string, args?: Record<string, unknown>) => (client.rpc as unknown as (rpcName: string, rpcArgs?: Record<string, unknown>) => Promise<{data: unknown; error: {message: string} | null}>)(name,args);
 
 export default function WaiterPage() {
   const router = useRouter();
