@@ -27,7 +27,7 @@ begin
   if length(trim(coalesce(p_customer_name,''))) not between 2 and 80 then
     raise exception 'Enter a valid customer name';
   end if;
-  if coalesce(p_customer_phone,'') !~ '^\\+[1-9][0-9]{7,14}$' then
+  if coalesce(p_customer_phone,'') !~ '^\+[1-9][0-9]{7,14}$' then
     raise exception 'Enter a valid WhatsApp number with country code';
   end if;
 
