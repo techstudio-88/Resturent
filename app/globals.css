@@ -2382,3 +2382,5 @@ button,a,[role="button"]{-webkit-tap-highlight-color:transparent}
 @media(max-width:600px){
  .app-shell .workspace-overview{padding-bottom:calc(128px + env(safe-area-inset-bottom))}
 }
+
+.guest-confirmation-countdown{display:flex;align-items:center;justify-content:center;gap:7px;margin:10px auto 0;padding:9px 12px;max-width:320px;border:1px solid #ead5da;border-radius:999px;background:#fff5f5;color:#7d3048;font-size:12px;font-weight:750}

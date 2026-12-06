@@ -77,3 +77,22 @@
 @keyframes waiterModalIn{from{opacity:0;transform:translateY(10px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}
 @media(max-width:560px){.waiter-config-backdrop{padding:8px;align-items:end}.waiter-config-modal{max-height:90vh;border-radius:18px 18px 12px 12px;padding:17px}.waiter-config-footer{bottom:-17px;margin:14px -17px -17px;padding:12px 17px}.waiter-config-footer>button{font-size:10px;padding:10px}.waiter-config-footer>strong{font-size:14px}}
 @media(prefers-reduced-motion:reduce){.waiter-config-backdrop,.waiter-config-modal{animation:none}}
+
+
+/* Guest order verification queue */
+.waiter-confirmation-panel{margin:0 0 18px;border-color:#e7c4cd;background:linear-gradient(145deg,#fffaf8,#fff3f3)}
+.waiter-confirmation-live{padding:6px 9px;border-radius:999px;background:#fff0e2;color:#985d25;font-size:10px;font-weight:800;white-space:nowrap}
+.waiter-confirmation-help{margin:0 0 12px;color:#806b70;font-size:11px;line-height:1.55}
+.waiter-confirmation-list{display:grid;gap:9px}
+.waiter-confirmation-card{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px;border:1px solid #f0d9de;border-radius:13px;background:#fff}
+.waiter-confirmation-order{display:grid;gap:4px;min-width:0}
+.waiter-confirmation-order strong{font-size:13px;color:#40202c}
+.waiter-confirmation-order>span{font-size:11px;color:#785d65}
+.waiter-confirmation-order small{display:flex;align-items:center;gap:5px;color:#ad6a36;font-size:10px;font-weight:750}
+.waiter-confirmation-actions{display:flex;gap:7px;flex-shrink:0}
+.waiter-confirmation-actions button{min-height:36px;padding:8px 11px;border-radius:9px;font-size:10px;font-weight:800}
+.waiter-confirm-reject{border:1px solid #ead6dc;background:#fff;color:#8d3d55}
+.waiter-confirm-accept{border:1px solid #6d1f35;background:#6d1f35;color:#fff}
+.waiter-confirmation-actions button:disabled{opacity:.4;cursor:not-allowed}
+.waiter-confirmation-notice{margin:0 0 14px;padding:11px 13px;border-radius:11px;background:#edf7f0;color:#246c4d;font-size:11px;font-weight:700}
+@media(max-width:560px){.waiter-confirmation-card{align-items:flex-start;flex-direction:column}.waiter-confirmation-actions{width:100%}.waiter-confirmation-actions button{flex:1}}
