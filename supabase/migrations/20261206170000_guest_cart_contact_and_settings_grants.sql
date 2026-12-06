@@ -47,7 +47,6 @@ begin
 end;
 $function$;
 
-revoke all on function public.save_guest_order_contact(text,text,text,boolean) from public,anon,authenticated;
 drop function if exists public.save_guest_order_contact(text,text,text,boolean);
 grant usage on schema tapmenu_private to anon,authenticated;
 revoke all on function tapmenu_private.save_guest_order_contact_impl(text,text,text,boolean) from public;
