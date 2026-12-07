@@ -11,8 +11,8 @@ const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const fingerprintPattern = /^[a-f0-9]{64}$/i;
-const allowedSource = (value: string) => {
-  const source = value.toLowerCase();
+const allowedSource = (value: string, label: string) => {
+  const source = (value + " " + label).toLowerCase();
   return [
     "com.phonepe.app",
     "com.google.android.apps.nbu.paisa.user",
@@ -20,7 +20,7 @@ const allowedSource = (value: string) => {
     "com.google.android.apps.messaging",
     "com.samsung.android.messaging",
     "com.android.mms",
-  ].includes(source) || /(bank|sbi|hdfc|icici|axis|kotak|baroda|bob|pnb|canara|unionbank|idfc|indus|federal|yesbank|rbl|idbi|indianbank|mahabank|uco|hsbc|scb|dbs|phonepe|paytm|paisa|messag|sms|mms)/i.test(source);
+  ].includes(source) || /(bank|sbi|hdfc|icici|axis|kotak|baroda|bob|pnb|canara|unionbank|idfc|indus|federal|yesbank|rbl|idbi|indianbank|mahabank|uco|hsbc|scb|dbs|phonepe|paytm|paisa|messag|sms|mms|upi|bhim|payzapp|imobile|jupiter|cred|amazon pay|fi money|yono)/i.test(source);
 };
 
 Deno.serve(async (req: Request) => {
@@ -49,13 +49,14 @@ Deno.serve(async (req: Request) => {
   const restaurantId = String(body.restaurantId ?? "");
   const planId = String(body.planId ?? "");
   const sourcePackage = String(body.sourcePackage ?? "").slice(0, 180);
+  const sourceLabel = String(body.sourceLabel ?? "").slice(0, 100);
   const fingerprint = String(body.eventFingerprint ?? "");
   const amountPaise = Number(body.amountPaise);
   const notificationAt = Number(body.notificationAt);
 
   if (!uuid.test(restaurantId) || !uuid.test(planId) || !fingerprintPattern.test(fingerprint)
     || !Number.isSafeInteger(amountPaise) || amountPaise <= 0
-    || !Number.isSafeInteger(notificationAt) || !allowedSource(sourcePackage)) {
+    || !Number.isSafeInteger(notificationAt) || !allowedSource(sourcePackage, sourceLabel)) {
     return json({ error: "The payment alert details are invalid or unsupported." }, 400);
   }
 
@@ -106,7 +107,7 @@ Deno.serve(async (req: Request) => {
   const note = [
     "[TAPMENU_NOTIFICATION_ALERT]",
     "UNVERIFIED PHONE NOTIFICATION — NOT A BANK RECEIPT OR UTR.",
-    "Source app package: " + sourcePackage,
+    "Source app: " + sourceLabel + " (" + sourcePackage + ")",
     "Notification time: " + new Date(notificationAt).toISOString(),
     "Matched plan amount: INR " + (amountPaise / 100).toFixed(2),
     "Manual bank-statement verification is required before approval.",
