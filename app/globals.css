@@ -2588,3 +2588,112 @@ button:not(:disabled):active{transform:scale(.985)}
 .portal-quick-logout:focus-visible{outline:3px solid #e8c994;outline-offset:3px}
 @media(max-width:760px){.portal-quick-logout{right:14px;bottom:calc(88px + env(safe-area-inset-bottom));min-height:40px;padding:0 13px}}
 @media(prefers-reduced-motion:reduce){.portal-quick-logout{transition:none!important}.portal-quick-logout:hover{transform:none}}
+
+
+
+/* Unified role-aware navigation and premium workspace refinements */
+.portal-role-sidebar{
+  position:fixed;z-index:70;inset:0 auto 0 0;width:252px;display:flex;flex-direction:column;
+  padding:22px 15px 16px;background:linear-gradient(180deg,#25141c 0%,#321923 58%,#24141b 100%);
+  color:#f9eef1;border-right:1px solid #ffffff12;box-shadow:14px 0 38px #1d10170d;
+  transition:width .24s ease,transform .24s ease;
+}
+.portal-role-sidebar.is-collapsed{width:78px;padding-inline:12px}
+.portal-role-brand{display:flex;align-items:center;gap:11px;min-height:48px;padding:0 5px 20px;border-bottom:1px solid #ffffff18}
+.portal-role-mark{display:grid;place-items:center;width:39px;height:39px;flex:0 0 39px;border-radius:13px;background:linear-gradient(145deg,#8b334d,#bd6c77);font:800 23px Georgia,serif;color:#fff;box-shadow:0 8px 20px #08030840}
+.portal-role-brand>span:nth-child(2){display:flex;flex-direction:column;min-width:0}
+.portal-role-brand strong{font:800 17px Manrope,sans-serif;letter-spacing:-.4px;color:#fff}
+.portal-role-brand strong span{color:#d5a76d}
+.portal-role-brand small{font-size:8px;letter-spacing:1.15px;color:#c8aeb7;margin-top:3px}
+.portal-sidebar-collapse,.portal-sidebar-close{display:grid;place-items:center;width:30px;height:30px;margin-left:auto;border:1px solid #ffffff1b;border-radius:9px;background:#ffffff0b;color:#e9dce1}
+.portal-sidebar-close{display:none}
+.portal-role-links{display:flex;flex-direction:column;gap:6px;padding-top:23px;overflow-y:auto;flex:1}
+.portal-role-section-label{padding:0 11px 9px;color:#bda4ad;font-size:8px;font-weight:800;letter-spacing:1.4px}
+.portal-role-links>a{display:flex;align-items:center;gap:12px;min-height:44px;padding:0 12px;border:1px solid transparent;border-radius:12px;color:#d8c6cc;text-decoration:none;font-size:12px;font-weight:650;transition:background .2s,color .2s,border-color .2s,transform .2s}
+.portal-role-links>a:hover{background:#ffffff0c;color:#fff;transform:translateX(2px)}
+.portal-role-links>a.active{background:linear-gradient(110deg,#8d304b55,#ffffff0d);border-color:#d9a9b52e;color:#fff;box-shadow:inset 3px 0 #d8a56d}
+.portal-role-links>a.active svg{color:#e8ba85}
+.portal-role-footer{padding-top:14px;border-top:1px solid #ffffff18}
+.portal-role-footer>button{display:flex;align-items:center;gap:11px;width:100%;min-height:42px;padding:0 12px;border:1px solid #ffffff20;border-radius:11px;background:#ffffff0a;color:#f5e8ec;font-size:11px;font-weight:700}
+.portal-role-footer>button:hover{background:#ffffff16}
+.portal-role-footer>small{display:block;padding:11px 3px 0;color:#bda7af;font-size:9px}
+.portal-sidebar-mobile-trigger,.portal-sidebar-scrim,.portal-mobile-role-nav{display:none}
+.portal-role-sidebar.is-collapsed .portal-role-brand{justify-content:center;padding-inline:0}
+.portal-role-sidebar.is-collapsed .portal-sidebar-collapse{margin:0}
+.cashier-shell .cashier-main{width:calc(100% - 252px);margin-left:252px;padding:30px clamp(18px,3vw,42px) 120px}
+.kds-page{padding-left:252px;min-height:100vh}
+.kds-topbar{left:252px;width:calc(100% - 252px)}
+.kds-content{max-width:none;width:100%;padding-inline:clamp(16px,2.8vw,38px)}
+.saas-page{padding-left:252px}
+.saas-page>.saas-topbar{left:252px;width:calc(100% - 252px)}
+.saas-page>.saas-wrap{max-width:1500px;padding-inline:clamp(18px,3vw,42px)}
+.portal-role-sidebar~.waiter-main{margin-left:252px;width:calc(100% - 252px)}
+.portal-role-sidebar~.waiter-main.cashier-main{margin-left:252px}
+.owner-insights-panel{margin:25px 0 27px;padding:24px;border:1px solid #eadfe0;border-radius:22px;background:linear-gradient(135deg,#fffdfa 0%,#f8f0ed 100%);box-shadow:0 12px 34px #3219230a}
+.owner-insights-heading{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:19px}
+.owner-insights-eyebrow{font-size:8px;font-weight:850;letter-spacing:1.45px;color:#a16b70}
+.owner-insights-heading h3{margin:5px 0 4px;font:700 24px Georgia,serif;letter-spacing:-.45px;color:#321923}
+.owner-insights-heading p{margin:0;color:#89787d;font-size:11px}
+.owner-insights-heading>button{display:flex;align-items:center;gap:7px;border:1px solid #e4d1d4;border-radius:999px;padding:10px 14px;background:#fff;color:#6d1f35;font-size:10px;font-weight:800}
+.owner-insights-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:11px}
+.owner-insights-grid article{position:relative;min-height:130px;padding:16px;border:1px solid #eee4e1;border-radius:15px;background:#fff;overflow:hidden}
+.owner-insight-icon{display:grid;place-items:center;width:32px;height:32px;border-radius:10px;background:#f5e9eb;color:#793247;margin-bottom:12px}
+.owner-insights-grid article>small{display:block;color:#8a777d;font-size:10px;font-weight:700}
+.owner-insights-grid article>strong{display:block;margin:4px 0;font:800 21px Manrope,sans-serif;color:#321923;letter-spacing:-.4px}
+.owner-insights-grid article>strong.insight-warning{color:#b45332}
+.owner-insights-grid article>p{margin:0;color:#928187;font-size:9px;line-height:1.5}
+.app-shell .sidebar{background:linear-gradient(180deg,#28151e 0%,#351b27 60%,#26151d 100%);border-right:1px solid #ffffff10;box-shadow:12px 0 34px #24141b0a}
+.app-shell .brand-mark{background:linear-gradient(145deg,#873047,#b55b70);box-shadow:0 8px 18px #8d304b35}
+.app-shell .nav-item{border-radius:11px;transition:background .2s,color .2s,transform .2s}
+.app-shell .nav-item:hover{transform:translateX(2px)}
+.app-shell .nav-item.active{background:linear-gradient(100deg,#8d304b44,#ffffff0b);box-shadow:inset 3px 0 #d5a56e;color:#fff}
+.app-shell .content-wrap{background:radial-gradient(ellipse at 85% 0%,#f4e9e4 0%,transparent 34%),#fbf8f5}
+.app-shell .hero-strip{border:1px solid #ffffff20;box-shadow:0 18px 44px #32192320}
+.waiter-workspace .waiter-main{background:radial-gradient(ellipse at 90% 0%,#f5e9e4 0%,transparent 34%),#fbf8f5}
+.waiter-workspace .waiter-topbar h1,.waiter-workspace .cashier-header h1{font-family:Georgia,serif;letter-spacing:-.8px}
+.cashier-shell .cashier-stat-grid article,.cashier-shell .cashier-panel,.cashier-shell .cashier-shift-banner{border-radius:17px;box-shadow:0 9px 28px #3219230b}
+.cashier-shell .cashier-order-card{border-radius:14px;transition:transform .2s,box-shadow .2s}
+.cashier-shell .cashier-order-card:hover{transform:translateY(-2px);box-shadow:0 9px 22px #32192312}
+.kds-page .kds-topbar{background:linear-gradient(110deg,#26151d,#432131);box-shadow:0 8px 26px #170c1328}
+.kds-page .kds-ticket{border-radius:17px;box-shadow:0 10px 28px #11182712;transition:transform .2s,box-shadow .2s}
+.kds-page .kds-ticket:hover{transform:translateY(-2px);box-shadow:0 15px 34px #1118271b}
+.tmx-section-heading h2,.tmx-workflow-copy h2,.tmx-trial-card h2{letter-spacing:-1.2px}
+.tmx-button-primary,.tmx-nav-cta{transition:transform .2s,box-shadow .2s,filter .2s}
+.tmx-button-primary:hover,.tmx-nav-cta:hover{transform:translateY(-2px);box-shadow:0 12px 25px #6d1f3533;filter:brightness(1.04)}
+@media(max-width:900px){
+  .portal-role-sidebar{width:252px;transform:translateX(-105%);box-shadow:20px 0 60px #160b1340}
+  .portal-role-sidebar.is-open{transform:translateX(0)}
+  .portal-role-sidebar.is-collapsed{width:252px}
+  .portal-role-sidebar.is-collapsed .portal-role-brand{justify-content:flex-start}
+  .portal-role-sidebar.is-collapsed .portal-role-brand>span:nth-child(2),.portal-role-sidebar.is-collapsed .portal-role-links>a span,.portal-role-sidebar.is-collapsed .portal-role-footer>button span,.portal-role-sidebar.is-collapsed .portal-role-footer>small,.portal-role-sidebar.is-collapsed .portal-role-section-label{display:block}
+  .portal-sidebar-collapse{display:none}
+  .portal-sidebar-close{display:grid}
+  .portal-sidebar-mobile-trigger{position:fixed;z-index:65;top:12px;left:12px;display:flex;align-items:center;gap:7px;padding:9px 12px;border:1px solid #eadde0;border-radius:999px;background:#fff;color:#512637;box-shadow:0 6px 20px #24141b18;font-size:10px;font-weight:800}
+  .portal-sidebar-scrim{position:fixed;inset:0;z-index:69;display:block;border:0;background:#170c1390;backdrop-filter:blur(3px)}
+  .portal-mobile-role-nav{position:fixed;z-index:60;left:9px;right:9px;bottom:calc(8px + env(safe-area-inset-bottom));display:flex;justify-content:space-around;gap:3px;padding:8px 5px;border:1px solid #ffffffc0;border-radius:17px;background:#fffdfbf2;box-shadow:0 12px 34px #24141b22;backdrop-filter:blur(18px)}
+  .portal-mobile-role-nav a{display:flex;flex:1;min-width:0;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:6px 2px;border-radius:10px;color:#826e75;text-decoration:none;font-size:8px;font-weight:750}
+  .portal-mobile-role-nav a.active{background:#f4e7e9;color:#6d1f35}
+  .portal-mobile-role-nav a span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+  .cashier-shell .cashier-main,.portal-role-sidebar~.waiter-main,.portal-role-sidebar~.waiter-main.cashier-main{width:100%;margin-left:0;padding-top:65px}
+  .kds-page{padding-left:0;padding-top:0}
+  .kds-topbar{left:0;width:100%;padding-left:58px}
+  .kds-content{padding:18px 14px 100px}
+  .saas-page{padding-left:0;padding-top:58px}
+  .saas-page>.saas-topbar{left:0;width:100%;top:0}
+  .owner-insights-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .owner-insights-heading{align-items:flex-start;flex-direction:column}
+}
+@media(max-width:520px){
+  .owner-insights-panel{padding:17px;border-radius:17px}
+  .owner-insights-grid{grid-template-columns:1fr 1fr;gap:8px}
+  .owner-insights-grid article{padding:12px;min-height:124px}
+  .owner-insights-grid article>strong{font-size:17px}
+  .owner-insights-grid article>p{font-size:8px}
+  .owner-insights-heading h3{font-size:21px}
+  .portal-mobile-role-nav a{font-size:7px}
+  .kds-topbar{padding-left:54px}
+}
+@media(prefers-reduced-motion:reduce){
+  .portal-role-sidebar,.portal-role-links>a,.cashier-shell .cashier-order-card,.kds-page .kds-ticket,.tmx-button-primary,.tmx-nav-cta{transition:none!important;animation:none!important}
+  .portal-role-links>a:hover,.cashier-shell .cashier-order-card:hover,.kds-page .kds-ticket:hover,.tmx-button-primary:hover,.tmx-nav-cta:hover{transform:none}
+}
