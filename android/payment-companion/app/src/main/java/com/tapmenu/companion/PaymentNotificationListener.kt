@@ -1,0 +1,79 @@
+package com.tapmenu.companion
+
+import android.service.notification.NotificationListenerService
+import android.service.notification.StatusBarNotification
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+
+class PaymentNotificationListener : NotificationListenerService() {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private lateinit var store: SessionStore
+    private lateinit var api: SupabaseApi
+
+    override fun onCreate() {
+        super.onCreate()
+        store = SessionStore(applicationContext)
+        api = SupabaseApi()
+    }
+
+    override fun onNotificationPosted(sbn: StatusBarNotification) {
+        val extras = sbn.notification.extras ?: return
+        val title = extras.getCharSequence("android.title")?.toString().orEmpty()
+        val text = extras.getCharSequence("android.text")?.toString().orEmpty()
+        val bigText = extras.getCharSequence("android.bigText")?.toString().orEmpty()
+        val lines = extras.getCharSequenceArray("android.textLines")?.joinToString(" ") { it.toString() }.orEmpty()
+        val localText = listOf(title, text, bigText, lines).filter { it.isNotBlank() }.joinToString(" ")
+        if (localText.isBlank()) return
+
+        val appLabel = runCatching {
+            packageManager.getApplicationLabel(packageManager.getApplicationInfo(sbn.packageName, 0)).toString()
+        }.getOrDefault("")
+        if (!NotificationParser.isLikelyBankOrPaymentSource(sbn.packageName, appLabel)) return
+
+        val amountPaise = NotificationParser.parseIncomingCredit(localText) ?: return
+        val prefs = getSharedPreferences("tapmenu_companion_preferences", MODE_PRIVATE)
+        val planId = prefs.getString("selected_plan_id", null) ?: return
+        val restaurantId = prefs.getString("restaurant_id", null) ?: return
+        val fingerprint = NotificationParser.fingerprint(sbn.packageName, sbn.key, sbn.postTime, amountPaise)
+        if (!markFirstSeen(fingerprint)) return
+
+        scope.launch {
+            try {
+                var current = store.read() ?: return@launch
+                current = api.ensureFresh(current)
+                store.save(current)
+                val workspace = OwnerWorkspace(restaurantId, "Restaurant")
+                val plan = api.loadPlans(current).firstOrNull { it.id == planId } ?: return@launch
+                if (plan.pricePaise != amountPaise) return@launch
+                val response = api.submitNotificationAlert(
+                    current, workspace, plan, sbn.packageName, fingerprint, sbn.postTime
+                )
+                if (response.optBoolean("ok")) {
+                    prefs.edit().putLong("last_alert_at", System.currentTimeMillis()).apply()
+                }
+            } catch (_: Exception) {
+                // Never log or upload notification text or account details.
+            }
+        }
+    }
+
+    private fun markFirstSeen(fingerprint: String): Boolean {
+        val prefs = getSharedPreferences("tapmenu_companion_preferences", MODE_PRIVATE)
+        synchronized(this) {
+            val previous = prefs.getStringSet("seen_fingerprints", emptySet())?.toMutableSet() ?: mutableSetOf()
+            if (fingerprint in previous) return false
+            previous.add(fingerprint)
+            while (previous.size > 150) previous.remove(previous.first())
+            prefs.edit().putStringSet("seen_fingerprints", previous).apply()
+            return true
+        }
+    }
+
+    override fun onDestroy() {
+        scope.cancel()
+        super.onDestroy()
+    }
+}
