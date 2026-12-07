@@ -75,6 +75,8 @@ export type Database = {
           id: string
           plan_id: string
           proof_url: string
+          provisional_access_granted: boolean
+          provisional_previous_subscription: Json | null
           restaurant_id: string
           reviewed_at: string | null
           reviewed_by: string | null
@@ -92,6 +94,8 @@ export type Database = {
           id?: string
           plan_id: string
           proof_url?: string
+          provisional_access_granted?: boolean
+          provisional_previous_subscription?: Json | null
           restaurant_id: string
           reviewed_at?: string | null
           reviewed_by?: string | null
@@ -108,6 +112,8 @@ export type Database = {
           id?: string
           plan_id?: string
           proof_url?: string
+          provisional_access_granted?: boolean
+          provisional_previous_subscription?: Json | null
           restaurant_id?: string
           reviewed_at?: string | null
           reviewed_by?: string | null
@@ -1720,7 +1726,6 @@ export type Database = {
           language?: string
           notes?: string
           order_no: number
-          order_type?: string
           payment_method?: string
           payment_status?: string
           priority?: boolean
@@ -1755,7 +1760,6 @@ export type Database = {
           language?: string
           notes?: string
           order_no?: number
-          order_type?: string
           payment_method?: string
           payment_status?: string
           priority?: boolean
@@ -1903,6 +1907,7 @@ export type Database = {
           id: boolean
           payment_instructions: string
           qr_image_url: string
+          upi_id: string
           updated_at: string
           whatsapp_number: string
         }
@@ -1911,6 +1916,7 @@ export type Database = {
           id?: boolean
           payment_instructions?: string
           qr_image_url?: string
+          upi_id?: string
           updated_at?: string
           whatsapp_number?: string
         }
@@ -1918,6 +1924,7 @@ export type Database = {
           id?: boolean
           payment_instructions?: string
           qr_image_url?: string
+          upi_id?: string
           updated_at?: string
           whatsapp_number?: string
         }
