@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 
 const migration = readFileSync("supabase/migrations/20261207150000_super_admin_bank_verification_attestation.sql", "utf8");
 const platform = readFileSync("app/platform/page.tsx", "utf8");
+const analytics = readFileSync("app/analytics/page.tsx", "utf8");
 
 assert.match(migration, /p_bank_credit_verified boolean/i);
 assert.match(migration, /p_decision='approve' and p_bank_credit_verified is not true/i);
@@ -11,6 +12,9 @@ assert.match(migration, /revoke all on function public\.platform_review_billing_
 assert.match(migration, /grant execute on function public\.platform_review_billing_payment\(uuid,text,text,boolean\) to authenticated/i);
 assert.match(migration, /bank_credit_independently_verified/i);
 assert.match(platform, /p_bank_credit_verified:decision==="approve"&&bankVerifiedPayments\.has\(payment\.id\)/);
+assert.ok(analytics.includes("{count:\"exact\"}"), "analytics source queries must count exact rows to detect truncation");
+assert.ok(analytics.includes("Showing \"+ordersData.length.toLocaleString"), "analytics must warn when order rows are truncated");
+assert.ok(analytics.includes("setDataWarning(loadWarnings.join(\" \"))"), "analytics must surface partial-data warnings");
 
 assert.ok(migration.includes("if v_order.status not in ('served','completed') then"), "guest feedback must be limited to served or completed orders");
 assert.ok(migration.includes("if p_decision is null or p_decision not in ('approve','reject') then"), "null decisions must fail closed");
