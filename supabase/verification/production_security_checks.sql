@@ -130,37 +130,37 @@ with expected(table_name,trigger_name) as (
     ('orders','order_cancel_restores_recipe_stock'),
     ('order_items','snapshot_recipe_on_order_item_insert'),
     ('kitchen_order_items','kitchen_item_start_consumes_recipe_stock'),
-    ('assistance_requests','tenant_active_write_guard'),
-    ('branches','tenant_active_write_guard'),
-    ('coupons','tenant_active_write_guard'),
-    ('customer_feedback','tenant_active_write_guard'),
-    ('customization_groups','tenant_active_write_guard'),
-    ('customization_options','tenant_active_write_guard'),
-    ('employee_assignments','tenant_active_write_guard'),
-    ('employees','tenant_active_write_guard'),
-    ('food_assets','tenant_active_write_guard'),
-    ('inventory_items','tenant_active_write_guard'),
-    ('inventory_movements','tenant_active_write_guard'),
-    ('inventory_order_consumption','tenant_active_write_guard'),
-    ('kitchen_order_items','tenant_active_write_guard'),
-    ('kitchen_stations','tenant_active_write_guard'),
-    ('menu_categories','tenant_active_write_guard'),
-    ('menu_item_customization_groups','tenant_active_write_guard'),
-    ('menu_item_recipes','tenant_active_write_guard'),
-    ('menu_item_variants','tenant_active_write_guard'),
-    ('menu_items','tenant_active_write_guard'),
-    ('nfc_cards','tenant_active_write_guard'),
-    ('notifications','tenant_active_write_guard'),
-    ('order_item_customizations','tenant_active_write_guard'),
-    ('order_item_recipe_snapshots','tenant_active_write_guard'),
-    ('order_status_history','tenant_active_write_guard'),
-    ('orders','tenant_active_write_guard'),
-    ('order_items','tenant_active_write_guard'),
-    ('payment_records','tenant_active_write_guard'),
-    ('restaurant_invites','tenant_active_write_guard'),
-    ('restaurant_members','tenant_active_write_guard'),
-    ('restaurant_settings','tenant_active_write_guard'),
-    ('tables','tenant_active_write_guard')
+    ('assistance_requests','subscription_write_guard'),
+    ('branches','subscription_write_guard'),
+    ('coupons','subscription_write_guard'),
+    ('customer_feedback','subscription_write_guard'),
+    ('customization_groups','subscription_write_guard'),
+    ('customization_options','subscription_write_guard'),
+    ('employee_assignments','subscription_write_guard'),
+    ('employees','subscription_write_guard'),
+    ('food_assets','subscription_write_guard'),
+    ('inventory_items','subscription_write_guard'),
+    ('inventory_movements','subscription_write_guard'),
+    ('inventory_order_consumption','subscription_write_guard'),
+    ('kitchen_order_items','subscription_write_guard'),
+    ('kitchen_stations','subscription_write_guard'),
+    ('menu_categories','subscription_write_guard'),
+    ('menu_item_customization_groups','subscription_write_guard'),
+    ('menu_item_recipes','subscription_write_guard'),
+    ('menu_item_variants','subscription_write_guard'),
+    ('menu_items','subscription_write_guard'),
+    ('nfc_cards','subscription_write_guard'),
+    ('notifications','subscription_write_guard'),
+    ('order_item_customizations','subscription_write_guard'),
+    ('order_item_recipe_snapshots','subscription_write_guard'),
+    ('order_status_history','subscription_write_guard'),
+    ('orders','subscription_write_guard'),
+    ('order_items','subscription_write_guard'),
+    ('payment_records','subscription_write_guard'),
+    ('restaurant_invites','subscription_write_guard'),
+    ('restaurant_members','subscription_write_guard'),
+    ('restaurant_settings','subscription_write_guard'),
+    ('tables','subscription_write_guard')
 )
 select
   e.table_name,
@@ -174,7 +174,7 @@ left join pg_class c on c.oid=to_regclass('public.' || e.table_name)
 left join pg_trigger t on t.tgrelid=c.oid and not t.tgisinternal and t.tgname=e.trigger_name
 order by e.table_name,e.trigger_name;
 
--- 6) Operational tenant-write guards. Every listed table should show an enabled trigger
+-- 6) Operational tenant-write guards. Every listed table should show an enabled subscription_write_guard trigger
 -- when that table exists and carries restaurant_id. Missing table triggers need review.
 with expected(table_name) as (
   values
@@ -205,7 +205,7 @@ from expected e
 left join pg_class c on c.oid=to_regclass('public.' || e.table_name)
 left join pg_trigger t on t.tgrelid=c.oid
   and not t.tgisinternal
-  and t.tgname='tenant_active_write_guard'
+  and t.tgname='subscription_write_guard'
 order by e.table_name;
 
 -- 7) Platform administrator table presence and count from catalogs (no email/PII returned).
@@ -267,9 +267,9 @@ select
     select 1 from pg_trigger t
     where t.tgrelid=tt.oid
       and not t.tgisinternal
-      and t.tgname='tenant_active_write_guard'
+      and t.tgname='subscription_write_guard'
       and t.tgenabled in ('O','A')
-  ) as suspension_write_guard_enabled,
+  ) as subscription_write_guard_enabled,
   tt.relname in (
     'subscriptions','billing_payment_submissions','support_requests','platform_audit_logs'
   ) as intentionally_exempt_from_suspension_guard,
