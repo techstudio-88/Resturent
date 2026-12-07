@@ -1684,6 +1684,7 @@ export type Database = {
           language: string
           notes: string
           order_no: number
+          order_type: string
           payment_method: string
           payment_status: string
           priority: boolean
@@ -1719,6 +1720,7 @@ export type Database = {
           language?: string
           notes?: string
           order_no: number
+          order_type?: string
           payment_method?: string
           payment_status?: string
           priority?: boolean
@@ -1753,6 +1755,7 @@ export type Database = {
           language?: string
           notes?: string
           order_no?: number
+          order_type?: string
           payment_method?: string
           payment_status?: string
           priority?: boolean
@@ -2497,6 +2500,20 @@ export type Database = {
           p_external_ref?: string
           p_method: string
           p_order_id: string
+        }
+        Returns: Json
+      }
+      cashier_create_pos_order: {
+        Args: {
+          p_branch_id: string
+          p_client_key: string
+          p_customer_name?: string
+          p_customer_phone?: string
+          p_items: Json
+          p_notes?: string
+          p_order_type: string
+          p_restaurant_id: string
+          p_table_code: string
         }
         Returns: Json
       }
