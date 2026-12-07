@@ -38,7 +38,6 @@ class PaymentNotificationListener : NotificationListenerService() {
         val planId = prefs.getString("selected_plan_id", null) ?: return
         val restaurantId = prefs.getString("restaurant_id", null) ?: return
         val fingerprint = NotificationParser.fingerprint(sbn.packageName, sbn.key, sbn.postTime, amountPaise)
-        if (!markFirstSeen(fingerprint)) return
 
         scope.launch {
             try {
@@ -47,14 +46,15 @@ class PaymentNotificationListener : NotificationListenerService() {
                 store.save(current)
                 val workspace = OwnerWorkspace(restaurantId, "Restaurant")
                 val plan = api.loadPlans(current).firstOrNull { it.id == planId } ?: return@launch
-                if (plan.pricePaise != amountPaise) return@launch
+                if (plan.pricePaise != amountPaise || !markFirstSeen(fingerprint)) return@launch
                 val response = api.submitNotificationAlert(
-                    current, workspace, plan, sbn.packageName, fingerprint, sbn.postTime
+                    current, workspace, plan, sbn.packageName, appLabel, fingerprint, sbn.postTime
                 )
                 if (response.optBoolean("ok")) {
                     prefs.edit().putLong("last_alert_at", System.currentTimeMillis()).apply()
-                }
+                } else unmarkSeen(fingerprint)
             } catch (_: Exception) {
+                unmarkSeen(fingerprint)
                 // Never log or upload notification text or account details.
             }
         }
@@ -69,6 +69,15 @@ class PaymentNotificationListener : NotificationListenerService() {
             while (previous.size > 150) previous.remove(previous.first())
             prefs.edit().putStringSet("seen_fingerprints", previous).apply()
             return true
+        }
+    }
+
+    private fun unmarkSeen(fingerprint: String) {
+        val prefs = getSharedPreferences("tapmenu_companion_preferences", MODE_PRIVATE)
+        synchronized(this) {
+            val previous = prefs.getStringSet("seen_fingerprints", emptySet())?.toMutableSet() ?: mutableSetOf()
+            previous.remove(fingerprint)
+            prefs.edit().putStringSet("seen_fingerprints", previous).apply()
         }
     }
 
