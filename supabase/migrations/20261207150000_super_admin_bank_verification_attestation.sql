@@ -20,7 +20,7 @@ begin
   if auth.uid() is null or not tapmenu_private.is_platform_admin() then
     raise exception 'Platform administrator access is required.';
   end if;
-  if p_decision not in ('approve','reject') then
+  if p_decision is null or p_decision not in ('approve','reject') then
     raise exception 'Decision must be approve or reject.';
   end if;
   if p_decision='approve' and p_bank_credit_verified is not true then
@@ -33,6 +33,9 @@ begin
   if v_payment.status<>'pending' then raise exception 'This payment has already been reviewed.'; end if;
 
   if p_decision='reject' then
+    if length(trim(coalesce(p_admin_note,'')))<5 then
+      raise exception 'A rejection reason of at least 5 characters is required.';
+    end if;
     update public.billing_payment_submissions
     set status='rejected',admin_note=v_note,reviewed_by=auth.uid(),reviewed_at=now(),updated_at=now()
     where id=p_submission_id;
@@ -43,8 +46,18 @@ begin
     return;
   end if;
 
+  if exists (
+    select 1 from public.billing_payment_submissions other
+    where other.id<>v_payment.id
+      and lower(trim(other.utr_reference))=lower(trim(v_payment.utr_reference))
+      and other.status in ('pending','approved')
+  ) then
+    raise exception 'This UTR/reference is already attached to another pending or approved payment.';
+  end if;
+
   select sp.billing_interval,sp.name into v_interval,v_plan_name
   from public.subscription_plans sp where sp.id=v_payment.plan_id and sp.is_active=true;
+  if not found then raise exception 'The selected plan is no longer available.'; end if;
   if v_interval not in ('monthly','yearly') then raise exception 'The selected plan is no longer available.'; end if;
 
   v_end:=case when v_interval='yearly' then now()+interval '1 year' else now()+interval '1 month' end;
