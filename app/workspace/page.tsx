@@ -293,6 +293,25 @@ export default function DashboardPage() {
   const oldestActiveMinutes=activeQueueRows.length?Math.max(0,Math.floor((clockNow-Date.parse(activeQueueRows[0].created_at))/60000)):0;
   const chartMax = Math.max(1, ...hourlyRevenue);
   const revenueChart = hourlyRevenue.map(value => Math.max(4, Math.round(value / chartMax * 100)));
+  const peakHourIndex = hourlyRevenue.reduce((best, value, index, rows) => value > rows[best] ? index : best, 0);
+  const peakHourRevenue = hourlyRevenue[peakHourIndex] ?? 0;
+  const peakHourLabel = peakHourRevenue > 0 ? new Date(2000, 0, 1, peakHourIndex).toLocaleTimeString("en-IN", { hour: "numeric", hour12: true }) : "Not enough data";
+  const queueHealth = activeQueueRows.length === 0 ? "Clear" : overdueQueueRows.length > 0 ? "Needs attention" : "On track";
+  const guestSatisfactionLabel = guestRating === null ? "No ratings yet" : guestRating.toFixed(1) + " / 5";
+  const branchPerformance = todayReportRows.filter(row => row.payment_status === "paid" && !["cancelled","rejected"].includes(row.status)).reduce((map, row) => {
+    const key = row.branch_id ?? "unassigned";
+    const current = map.get(key) ?? { revenue: 0, orders: 0 };
+    current.revenue += Number(row.total_paise || 0);
+    current.orders += 1;
+    map.set(key, current);
+    return map;
+  }, new Map<string,{revenue:number;orders:number}>());
+  const branchPerformanceRows = [...branchPerformance.entries()].map(([id, value]) => ({
+    id, name: id === "unassigned" ? "Unassigned" : branches.find(branch => branch.id === id)?.name ?? "Other branch",
+    revenue: value.revenue, orders: value.orders,
+  })).sort((a,b) => b.revenue-a.revenue);
+
+
   const greeting = useMemo(() => new Intl.DateTimeFormat("en-IN", { weekday: "long", day: "numeric", month: "long" }).format(new Date()), []);
   if (!authReady) return <main className="auth-loading"><div className="auth-loading-mark">t.</div><span>Opening your workspace…</span></main>;
   return <main className={`app-shell ${sidebarCollapsed ? "sidebar-collapsed" : ""}`}>
@@ -339,6 +358,23 @@ export default function DashboardPage() {
           <><div className="chart-y"><span>₹10k</span><span>₹7.5k</span><span>₹5k</span><span>₹2.5k</span><span>₹0</span></div><div className="chart-main"><div className="chart-gridlines"><i/><i/><i/><i/><i/></div><svg viewBox="0 0 720 190" preserveAspectRatio="none" className="revenue-chart"><defs><linearGradient id="chartFill" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor="#a62d49" stopOpacity=".22"/><stop offset="100%" stopColor="#a62d49" stopOpacity="0"/></linearGradient></defs><path d={`M ${revenueChart.map((v,i)=>`${i*31.3},${180-v*1.55}`).join(" L ")} L 720 190 L 0 190 Z`} fill="url(#chartFill)"/><polyline points={revenueChart.map((v,i)=>`${i*31.3},${180-v*1.55}`).join(" ")} fill="none" stroke="#a62d49" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"/></svg><div className="chart-x"><span>12 AM</span><span>4 AM</span><span>8 AM</span><span>12 PM</span><span>4 PM</span><span>8 PM</span><span>11 PM</span></div></div></>}
       </div></section>
       <section className="panel channel-panel"><div className="panel-head"><div><h3>Order channels</h3><p>Where your guests order from</p></div><button className="more-btn"><MoreHorizontal size={18}/></button></div><div className="donut-wrap"><div className="donut" style={{background:`conic-gradient(#873047 0 ${todayOrders ? dineInOrders/todayOrders*100 : 0}%,#dba978 ${todayOrders ? dineInOrders/todayOrders*100 : 0}% 100%)`}}><div><strong>{todayOrders}</strong><span>Today</span></div></div></div><div className="channel-legend"><div><i className="legend-dot qr"/><span>QR dine-in</span><strong>{dineInOrders} <small>{todayOrders ? Math.round(dineInOrders/todayOrders*100) : 0}%</small></strong></div><div><i className="legend-dot takeaway"/><span>Takeaway</span><strong>{takeawayOrders} <small>{todayOrders ? Math.round(takeawayOrders/todayOrders*100) : 0}%</small></strong></div><div><i className="legend-dot online"/><span>Other</span><strong>0 <small>0%</small></strong></div></div></section></div>
+
+      <section className="owner-insights-panel" aria-label="Smart business insights">
+        <div className="owner-insights-heading"><div><span className="owner-insights-eyebrow">BUSINESS INTELLIGENCE</span><h3>Smart business insights</h3><p>Live observations based on this restaurant&apos;s available records.</p></div><button type="button" onClick={()=>router.push("/analytics")}>Explore reports <ArrowUpRight size={15}/></button></div>
+        <div className="owner-insights-grid">
+          <article><span className="owner-insight-icon"><Activity size={17}/></span><small>Revenue peak</small><strong>{dashboardLoading?"—":peakHourLabel}</strong><p>{peakHourRevenue>0?currency(peakHourRevenue)+" confirmed revenue":"Hourly trend will appear after a paid order"}</p></article>
+          <article><span className="owner-insight-icon"><ClipboardList size={17}/></span><small>Service health</small><strong className={overdueQueueRows.length?"insight-warning":""}>{dashboardLoading?"—":queueHealth}</strong><p>{dashboardLoading?"Checking active orders":overdueQueueRows.length+" overdue · "+activeQueueRows.length+" active orders"}</p></article>
+          <article><span className="owner-insight-icon"><WalletCards size={17}/></span><small>Collection follow-up</small><strong>{dashboardLoading?"—":currency(unpaidQueueRows.reduce((sum,row)=>sum+row.total_paise,0))}</strong><p>{unpaidQueueRows.length} active orders with payment due</p></article>
+          <article><span className="owner-insight-icon"><Package size={17}/></span><small>Stock watch</small><strong>{dashboardLoading?"—":lowStockCount+" alerts"}</strong><p>{lowStockCount>0?"Review items at or below reorder level":"No low-stock alerts currently"}</p></article>
+          <article><span className="owner-insight-icon"><Users size={17}/></span><small>Guest satisfaction</small><strong>{dashboardLoading?"—":guestSatisfactionLabel}</strong><p>{guestFeedbackCount} guest ratings recorded</p></article>
+          <article><span className="owner-insight-icon"><Clock3 size={17}/></span><small>Kitchen preparation</small><strong>{dashboardLoading?"—":averagePrepMinutes===null?"—":averagePrepMinutes+" min"}</strong><p>Average prep time from recorded kitchen activity</p></article>
+        </div>
+      </section>
+
+      <section className="owner-branch-panel" aria-label="Branch performance comparison">
+        <div className="owner-insights-heading"><div><span className="owner-insights-eyebrow">MULTI-BRANCH VIEW</span><h3>Branch performance</h3><p>Confirmed paid revenue for today, using restaurant-local dates.</p></div><button type="button" onClick={()=>router.push("/analytics")}>Compare reports <ArrowUpRight size={15}/></button></div>
+        {dashboardLoading ? <div className="owner-branch-empty">Loading branch results…</div> : branchPerformanceRows.length===0 ? <div className="owner-branch-empty">No paid branch activity recorded today yet.</div> : <div className="owner-branch-list">{branchPerformanceRows.map((row,index)=><article key={row.id}><div className="owner-branch-rank">{index+1}</div><div className="owner-branch-copy"><strong>{row.name}</strong><small>{row.orders} paid orders</small><span><i style={{width:(Math.max(0,row.revenue)/Math.max(1,branchPerformanceRows[0].revenue)*100)+"%"}}/></span></div><b>{currency(row.revenue)}</b></article>)}</div>}
+      </section>
       <section className="panel dashboard-stock-panel"><div className="panel-head"><div><h3><AlertTriangle size={16}/> Low stock watch <span className="stock-count-pill">{lowStockCount}</span></h3><p>Restaurant-wide inventory · active ingredients at or below reorder level</p></div><button className="view-all" onClick={()=>router.push("/inventory")}>Open inventory <ChevronRight size={15}/></button></div>
         {dashboardLoading?<div className="empty-orders">Checking stock levels…</div>:lowStockItems.length===0?<div className="dashboard-stock-clear"><span>All active stock is above its reorder level.</span></div>:<div className="dashboard-stock-list">{lowStockItems.map(item=><div key={item.id}><span><strong>{item.name}</strong><small>Reorder at {Number(item.low_stock_at).toLocaleString("en-IN")} {item.unit}</small></span><b>{Number(item.stock).toLocaleString("en-IN")} {item.unit}</b></div>)}</div>}
       </section>
