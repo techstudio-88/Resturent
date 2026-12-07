@@ -66,6 +66,7 @@ class SupabaseApi {
         workspace: OwnerWorkspace,
         plan: TapMenuPlan,
         sourcePackage: String,
+        sourceLabel: String,
         fingerprint: String,
         notificationAt: Long
     ): JSONObject {
@@ -74,6 +75,7 @@ class SupabaseApi {
             .put("planId", plan.id)
             .put("amountPaise", plan.pricePaise)
             .put("sourcePackage", sourcePackage)
+            .put("sourceLabel", sourceLabel.take(100))
             .put("eventFingerprint", fingerprint)
             .put("notificationAt", notificationAt)
         return request("/functions/v1/tapmenu-payment-notification", "POST", body, session.accessToken)
