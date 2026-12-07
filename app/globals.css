@@ -2525,3 +2525,32 @@ button,a,[role="button"]{-webkit-tap-highlight-color:transparent}
 .guest-google-review{position:relative;z-index:1;border-radius:999px}
 @media(max-width:700px){.guest-menu-shell{padding:28px 14px}.guest-items{grid-template-columns:1fr}.guest-item{min-height:0;padding:11px}.guest-item>img{width:112px;height:124px}.guest-item h4{font-size:16px}.guest-completed-confetti{height:82px}}
 @media(prefers-reduced-motion:reduce){.guest-completed-confetti i{animation:none!important}.guest-item-copy>button{transition:none}}
+
+
+/* Shared interaction motion: restrained, responsive, and palette-preserving */
+@keyframes tm-page-enter{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:translateY(0)}}
+@keyframes tm-card-enter{from{opacity:0;transform:translateY(16px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}
+.tm-benefits,.tm-faq,.tm-owner-cta,.tm-support{animation:tm-page-enter .55s cubic-bezier(.2,.75,.25,1) both}
+.tm-benefit-grid article,.pricing-card{animation:tm-card-enter .55s cubic-bezier(.2,.75,.25,1) both}
+.tm-benefit-grid article:nth-child(2),.pricing-grid .pricing-card:nth-child(2){animation-delay:.07s}
+.tm-benefit-grid article:nth-child(3),.pricing-grid .pricing-card:nth-child(3){animation-delay:.14s}
+.tm-benefit-grid article:nth-child(4),.pricing-grid .pricing-card:nth-child(4){animation-delay:.21s}
+.pricing-card{transition:transform .24s ease,box-shadow .24s ease,border-color .24s ease}
+.pricing-card:hover{transform:translateY(-5px);box-shadow:0 18px 38px #35152218;border-color:#d8bdc4}
+.saas-button,.tm-primary-btn,.tm-outline-btn,.guest-feedback-submit,.guest-go-cart{transition:transform .2s ease,box-shadow .2s ease,filter .2s ease}
+.saas-button:not(:disabled):hover,.tm-primary-btn:hover,.tm-outline-btn:hover,.guest-feedback-submit:hover{transform:translateY(-2px);box-shadow:0 9px 22px #35152220}
+.saas-button:not(:disabled):active,.tm-primary-btn:active,.guest-feedback-submit:active,.guest-go-cart:active{transform:scale(.98)}
+.guest-cart-backdrop .guest-cart{animation:tm-cart-enter .38s cubic-bezier(.16,1,.3,1) both}
+@keyframes tm-cart-enter{from{opacity:0;transform:translateY(28px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}
+.guest-track-step{animation:tm-card-enter .38s ease both}
+.guest-track-step:nth-child(2){animation-delay:.05s}.guest-track-step:nth-child(3){animation-delay:.1s}.guest-track-step:nth-child(4){animation-delay:.15s}.guest-track-step:nth-child(5){animation-delay:.2s}.guest-track-step:nth-child(6){animation-delay:.25s}
+.tm-plan-celebration{position:fixed;z-index:100;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:13px;padding:28px;text-align:center;background:radial-gradient(ellipse at 50% 40%,#fff 0%,#fbf4ef 56%,#f2e4e1 100%);animation:tm-page-enter .45s ease both}
+.tm-plan-celebration-icon{width:76px;height:76px;display:grid;place-items:center;border-radius:50%;background:#e3f2e7;color:#28714c;box-shadow:0 0 0 10px #e3f2e766;animation:guest-complete-pop .7s cubic-bezier(.16,1,.3,1.2) both}
+.tm-plan-celebration h2{margin:0;color:#351522;font:700 clamp(28px,5vw,40px) Georgia,serif}
+.tm-plan-celebration p{max-width:390px;margin:0 0 8px;color:#806f75;font-size:13px;line-height:1.7}
+.tm-plan-celebration .saas-button{min-height:44px;padding:0 20px}
+.tm-plan-celebration-sparkles{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+.tm-plan-celebration-sparkles i{position:absolute;top:-12px;left:calc(var(--i,0)*1%);width:7px;height:12px;border-radius:2px;background:#a62d49;animation:tm-plan-sparkle-fall 2.1s ease-in-out infinite}
+.tm-plan-celebration-sparkles i:nth-child(1){left:5%;background:#d8a36d;animation-delay:0s}.tm-plan-celebration-sparkles i:nth-child(2){left:11%;background:#8ab99d;animation-delay:.12s}.tm-plan-celebration-sparkles i:nth-child(3){left:18%;animation-delay:.25s}.tm-plan-celebration-sparkles i:nth-child(4){left:25%;background:#d8a36d;animation-delay:.4s}.tm-plan-celebration-sparkles i:nth-child(5){left:32%;background:#8ab99d;animation-delay:.08s}.tm-plan-celebration-sparkles i:nth-child(6){left:39%;animation-delay:.33s}.tm-plan-celebration-sparkles i:nth-child(7){left:46%;background:#d8a36d;animation-delay:.19s}.tm-plan-celebration-sparkles i:nth-child(8){left:53%;background:#8ab99d;animation-delay:.48s}.tm-plan-celebration-sparkles i:nth-child(9){left:60%;animation-delay:.28s}.tm-plan-celebration-sparkles i:nth-child(10){left:67%;background:#d8a36d;animation-delay:.14s}.tm-plan-celebration-sparkles i:nth-child(11){left:74%;background:#8ab99d;animation-delay:.37s}.tm-plan-celebration-sparkles i:nth-child(12){left:81%;animation-delay:.21s}.tm-plan-celebration-sparkles i:nth-child(13){left:88%;background:#d8a36d;animation-delay:.42s}.tm-plan-celebration-sparkles i:nth-child(14){left:95%;background:#8ab99d;animation-delay:.06s}.tm-plan-celebration-sparkles i:nth-child(15){left:29%;animation-delay:.55s}.tm-plan-celebration-sparkles i:nth-child(16){left:72%;animation-delay:.62s}.tm-plan-celebration-sparkles i:nth-child(17){left:43%;animation-delay:.7s}.tm-plan-celebration-sparkles i:nth-child(18){left:58%;animation-delay:.82s}
+@keyframes tm-plan-sparkle-fall{0%{transform:translateY(0) rotate(0);opacity:0}15%{opacity:1}100%{transform:translateY(105vh) rotate(290deg);opacity:0}}
+@media(prefers-reduced-motion:reduce){.tm-benefits,.tm-faq,.tm-owner-cta,.tm-support,.tm-benefit-grid article,.pricing-card,.guest-cart-backdrop .guest-cart,.guest-track-step,.tm-plan-celebration,.tm-plan-celebration-icon,.tm-plan-celebration-sparkles i{animation:none!important;transition:none!important}.pricing-card:hover,.saas-button:not(:disabled):hover,.tm-primary-btn:hover,.tm-outline-btn:hover,.guest-feedback-submit:hover{transform:none;box-shadow:none}}
