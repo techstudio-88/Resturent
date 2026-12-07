@@ -313,9 +313,10 @@ async function handleOwnerAction(req: Request, body: Record<string, unknown>) {
 
     // Dedicated single-use fixed-amount UPI QR is optional and must be enabled by Razorpay.
     // Never create a checkout order alongside a live QR for the same submission.
+    let qr: Record<string, any> | null = null;
+    const closeBy = Math.floor(Date.now() / 1000) + 60 * 60;
     try {
-      const closeBy = Math.floor(Date.now() / 1000) + 60 * 60;
-      const qr = await razorpayRequest("/payments/qr_codes", {
+      qr = await razorpayRequest("/payments/qr_codes", {
         method: "POST",
         body: JSON.stringify({
           type: "upi_qr",
@@ -333,23 +334,30 @@ async function handleOwnerAction(req: Request, body: Record<string, unknown>) {
           },
         }),
       });
-      const imageUrl = String(qr.image_url ?? "");
-      if (!qr.id || !imageUrl.startsWith("https://") || new URL(imageUrl).hostname !== "rzp.io") {
-        throw new Error("The provider did not return a valid UPI QR image.");
+    } catch {
+      // The dedicated QR API may be disabled on this merchant account; Standard Checkout is the fallback.
+    }
+    if (qr?.id) {
+      const rawImageUrl = String(qr.image_url ?? "");
+      const imageUrl = rawImageUrl.startsWith("https://") && new URL(rawImageUrl).hostname === "rzp.io" ? rawImageUrl : "";
+      const rawShortUrl = String(qr.short_url ?? "");
+      const shortUrl = rawShortUrl.startsWith("https://") && new URL(rawShortUrl).hostname === "rzp.io" ? rawShortUrl : "";
+      if (!imageUrl && !shortUrl) {
+        return json({ error: "Razorpay created the payment QR but did not return a usable secure QR link. Contact TapMenu support before retrying payment." }, 502);
       }
       const { error: noteError } = await admin.from("billing_payment_submissions")
         .update({ customer_note: "[TAPMENU_RAZORPAY] Fixed-amount single-use UPI QR. QR: " + qr.id, updated_at: new Date().toISOString() })
         .eq("id", submission.id).eq("status", "pending");
-      if (noteError) throw new Error("The QR was created but TapMenu could not save its payment reference.");
+      if (noteError) {
+        return json({ error: "The payment QR was created, but TapMenu could not save its secure reference. Do not create another payment; contact support." }, 500);
+      }
       return json({
         ok: true, mode: "upi_qr", keyId: env("RAZORPAY_KEY_ID"), submissionId,
         amount, currency: "INR", planName: plan.name,
-        qrCodeId: qr.id, qrImageUrl: imageUrl, qrShortUrl: String(qr.short_url ?? ""),
+        qrCodeId: qr.id, qrImageUrl: imageUrl, qrShortUrl: shortUrl,
         closeBy: Number(qr.close_by ?? closeBy),
         description: "TapMenu " + plan.name + " subscription",
       });
-    } catch {
-      // QR API is an on-demand Razorpay capability. If unavailable, use Standard Checkout.
     }
 
     let order: Record<string, any>;
