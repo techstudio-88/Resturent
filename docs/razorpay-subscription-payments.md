@@ -6,7 +6,7 @@ This branch adds a Razorpay Standard Checkout flow for TapMenu plan purchases.
 
 - TapMenu reads the selected active plan and its price from Supabase; the browser cannot submit or override the amount.
 - The server creates a Razorpay order in INR for that exact price.
-- Razorpay Checkout presents payment methods available to the merchant account and device. UPI-capable devices may show app intent options; QR-capable checkout surfaces can be scanned with a supported UPI PSP such as PhonePe, Paytm or Google Pay.
+- Razorpay Standard Checkout presents payment methods available to the merchant account and device. Depending on device and enabled methods, UPI can open an installed PSP app or show a provider checkout QR that can be scanned with a supported UPI PSP such as PhonePe, Paytm or Google Pay.
 - TapMenu verifies the checkout signature and independently fetches the payment from Razorpay. Only a provider-confirmed `captured` payment for the exact order, currency and amount is approved.
 - The `payment.captured` webhook provides recovery if the browser closes after payment. The webhook signature is checked against the raw request body.
 - Existing manual QR submissions remain available as a fallback and still require Super Admin review. Phone-notification submissions never activate a plan.
@@ -46,7 +46,7 @@ Subscribe to the `payment.captured` event and use the same webhook secret in Sup
 ## Important limitations
 
 - This implementation does not create or supply a Razorpay merchant account, keys, KYC, or payment acceptance approval.
-- Razorpay account capabilities and enabled methods determine which payment choices are available. Dynamic QR / UPI availability can require provider-side enablement.
+- Razorpay account capabilities and enabled methods determine which payment choices are available. This PR creates a fixed-amount Razorpay Order and opens Standard Checkout; it does not yet call the separate QR Codes API. Razorpay's dedicated single-use fixed-amount UPI QR API is an on-demand account feature and must be enabled by Razorpay before a guaranteed standalone QR image can be generated.
 - A specific UPI app cannot be forced on every device. The checkout offers available UPI methods; QR scans are completed in the payer's chosen supported UPI app.
 - This is not a recurring auto-debit mandate. Monthly/yearly plans are charged as a one-time renewal when the owner chooses to pay.
 - No production deployment or real-money payment test is implied by this source branch.
