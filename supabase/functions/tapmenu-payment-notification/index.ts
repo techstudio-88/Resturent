@@ -67,10 +67,12 @@ Deno.serve(async (req: Request) => {
   if (contextError || !context || context.disabled || context.is_platform_admin) {
     return json({ error: "An active Owner workspace is required." }, 403);
   }
-  const owners = (context.memberships ?? []).filter((membership: Record<string, unknown>) =>
+  const memberships = context.memberships ?? [];
+  const owners = memberships.filter((membership: Record<string, unknown>) =>
     membership.role === "owner" && membership.status === "active"
   );
-  if (owners.length !== 1 || owners[0].restaurant_id !== restaurantId) {
+  // The existing submission RPC selects the first owner/manager membership; require one total membership to prevent cross-tenant misrouting.
+  if (memberships.length !== 1 || owners.length !== 1 || owners[0].restaurant_id !== restaurantId) {
     return json({ error: "The signed-in account must own exactly this active restaurant workspace." }, 403);
   }
 
