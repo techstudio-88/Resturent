@@ -66,3 +66,7 @@
  .cashier-receipt-print .receipt-total{margin-top:8px;padding-top:9px;border-top:2px solid #6d1f35;font-weight:800;font-size:15px}
  .cashier-receipt-print footer{margin-top:28px;padding-top:10px;border-top:1px dashed #bbb;text-align:center;color:#7a6b71;font-size:10px}
 }
+
+.cashier-cancelled-note{padding:12px;border:1px solid #e8c7cc;border-radius:10px;background:#fff1f2;color:#a33b4d;font-size:10px;font-weight:800}
+.cashier-payment-form label input:focus-visible,.cashier-amount-tools input:focus-visible,.cashier-close-form input:focus-visible,.cashier-open-inline input:focus-visible{border-color:#b96b80;box-shadow:0 0 0 3px #a62d4918;outline:0}
+.cashier-bill-modal>header button:focus-visible{outline:3px solid #c58b9b;outline-offset:3px}
