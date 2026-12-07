@@ -1,11 +1,14 @@
 "use client";
 import { useEffect, useState } from "react";
+import { usePathname } from "next/navigation";
 import { Download, Share2, Smartphone, X } from "lucide-react";
 
 type InstallChoice = { outcome: "accepted" | "dismissed"; platform: string };
 type BeforeInstallPromptEvent = Event & { prompt: () => Promise<void>; userChoice: Promise<InstallChoice> };
 
 export function PwaInstallPrompt() {
+  const pathname = usePathname();
+  const isGuestRoute = pathname.startsWith("/order/") || pathname.startsWith("/track/");
   const [installEvent, setInstallEvent] = useState<BeforeInstallPromptEvent | null>(null);
   const [isIos, setIsIos] = useState(false);
   const [isAndroid, setIsAndroid] = useState(false);
@@ -13,6 +16,7 @@ export function PwaInstallPrompt() {
   const [installed, setInstalled] = useState(false);
 
   useEffect(() => {
+    if (isGuestRoute) { setVisible(false); return; }
     const standalone = window.matchMedia("(display-mode: standalone)").matches ||
       (navigator as Navigator & { standalone?: boolean }).standalone === true;
     if (standalone) { setInstalled(true); return; }
@@ -37,7 +41,7 @@ export function PwaInstallPrompt() {
       window.removeEventListener("beforeinstallprompt", onBeforeInstall);
       window.removeEventListener("appinstalled", onInstalled);
     };
-  }, []);
+  }, [isGuestRoute]);
 
   async function install() {
     if (!installEvent) return;
@@ -47,7 +51,7 @@ export function PwaInstallPrompt() {
     if (choice.outcome === "accepted") { setInstalled(true); setVisible(false); }
   }
 
-  if (!visible || installed) return null;
+  if (isGuestRoute || !visible || installed) return null;
   return <div className="pwa-install-backdrop" role="presentation">
     <section className="pwa-install-modal" role="dialog" aria-modal="true" aria-labelledby="pwa-install-title">
       <button type="button" className="pwa-install-close" aria-label="Close install dialog" onClick={() => setVisible(false)}><X size={18}/></button>
