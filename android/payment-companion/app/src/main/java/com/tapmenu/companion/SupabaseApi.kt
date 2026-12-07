@@ -102,7 +102,7 @@ class SupabaseApi {
                     val error = JSONObject(text)
                     error.optString("message").ifBlank { error.optString("error") }
                 }.getOrNull()
-                throw IOException(message?.ifBlank { null } ?: "TapMenu request failed (${response.code}).")
+                throw IOException(message?.takeIf { it.isNotBlank() } ?: "TapMenu request failed (${response.code}).")
             }
             return if (text.isBlank()) JSONObject() else JSONObject(text)
         }
