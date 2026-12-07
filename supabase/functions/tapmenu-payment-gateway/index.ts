@@ -107,7 +107,7 @@ async function activateVerifiedSubmission(submission: Record<string, any>, payme
   // for the same provider payment can safely resume; a different payment cannot.
   const claimNote = "[TAPMENU_GATEWAY_PROCESSING] " + channel + " " + providerRef;
   const existingNote = String(submission.admin_note ?? "");
-  if (existingNote.startsWith("[TAPMENU_GATEWAY_PROCESSING]") && existingNote !== claimNote) {
+  if (existingNote.startsWith("[TAPMENU_GATEWAY_PROCESSING]")) {
     const age = Date.now() - new Date(submission.updated_at).getTime();
     if (Number.isFinite(age) && age < 3 * 60_000) throw new Error("This payment is already being verified. Please check again shortly.");
   }
@@ -126,7 +126,7 @@ async function activateVerifiedSubmission(submission: Record<string, any>, payme
 
   try {
     const { data: current, error: currentError } = await admin.from("subscriptions")
-      .select("status,starts_at,current_period_end").eq("restaurant_id", submission.restaurant_id).maybeSingle();
+      .select("status,plan_id,starts_at,current_period_end").eq("restaurant_id", submission.restaurant_id).maybeSingle();
     if (currentError) throw new Error("Could not read the current subscription.");
 
     const { data: priorAudit, error: auditReadError } = await admin.from("platform_audit_logs")
@@ -139,8 +139,10 @@ async function activateVerifiedSubmission(submission: Record<string, any>, payme
     }
 
     const samePaymentAlreadyApplied = Boolean(priorAudit)
-      || (current?.starts_at && new Date(current.starts_at).getTime() === paidAt.getTime()
-        && existingNote === claimNote);
+      || (current?.plan_id === submission.plan_id
+        && current?.starts_at
+        && new Date(current.starts_at).getTime() === paidAt.getTime()
+        && existingNote.includes(providerRef));
     if (!samePaymentAlreadyApplied) {
       const currentEnd = current?.current_period_end ? new Date(current.current_period_end) : null;
       const base = currentEnd && currentEnd.getTime() > paidAt.getTime() ? currentEnd : paidAt;
@@ -201,7 +203,7 @@ async function activateVerifiedSubmission(submission: Record<string, any>, payme
     return { ok: true, status: "approved", alreadyApproved: false };
   } catch (error) {
     await admin.from("billing_payment_submissions")
-      .update({ admin_note: "[TAPMENU_GATEWAY_RETRY] " + String(error instanceof Error ? error.message : "Verification retry required.").slice(0, 800), updated_at: new Date().toISOString() })
+      .update({ admin_note: "[TAPMENU_GATEWAY_RETRY] " + channel + " " + providerRef + " " + String(error instanceof Error ? error.message : "Verification retry required.").slice(0, 700), updated_at: new Date().toISOString() })
       .eq("id", submission.id).eq("status", "pending");
     throw error;
   }
