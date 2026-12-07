@@ -70,3 +70,32 @@ $$;
 revoke all on function public.platform_review_billing_payment(uuid,text,text) from public,anon,authenticated;
 revoke all on function public.platform_review_billing_payment(uuid,text,text,boolean) from public,anon;
 grant execute on function public.platform_review_billing_payment(uuid,text,text,boolean) to authenticated;
+
+-- Enforce the same served/completed feedback lifecycle in the database for public-token callers.
+create or replace function public.submit_guest_feedback(
+  p_public_token text,
+  p_rating integer,
+  p_comment text default ''
+) returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_order public.orders%rowtype;
+begin
+  if p_rating not between 1 and 5 then
+    raise exception 'Rating must be between 1 and 5';
+  end if;
+  select * into v_order from public.orders where public_token=p_public_token for update;
+  if not found then raise exception 'Order not found'; end if;
+  if v_order.status not in ('served','completed') then
+    raise exception 'Feedback is available after the order has been served.';
+  end if;
+  insert into public.customer_feedback(restaurant_id,order_id,rating,comment)
+  values(v_order.restaurant_id,v_order.id,p_rating,left(coalesce(p_comment,''),500));
+  return jsonb_build_object('ok',true);
+exception when unique_violation then
+  raise exception 'Feedback has already been submitted';
+end;
+$$;
