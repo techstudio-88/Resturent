@@ -16,7 +16,7 @@ export function PwaInstallPrompt() {
   const [installed, setInstalled] = useState(false);
 
   useEffect(() => {
-    if (isGuestRoute) { setVisible(false); return; }
+    if (isGuestRoute) { setVisible(false); setInstallEvent(null); return; }
     const standalone = window.matchMedia("(display-mode: standalone)").matches ||
       (navigator as Navigator & { standalone?: boolean }).standalone === true;
     if (standalone) { setInstalled(true); return; }
