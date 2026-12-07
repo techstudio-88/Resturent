@@ -24,5 +24,7 @@ jobs:
         run: npm run lint
       - name: Verify PWA installability and cache safety
         run: npm run verify:pwa
+      - name: Verify order and Kitchen state machine
+        run: npm run verify:order-state
       - name: Build Next.js app
         run: npm run build
