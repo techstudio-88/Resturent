@@ -10,7 +10,8 @@
     "typecheck": "tsc --noEmit",
     "verify:pwa": "node scripts/verify-pwa.mjs",
     "verify:seat-layout": "node scripts/verify-seat-layout.mjs",
-    "verify:order-state": "node scripts/verify-order-state.mjs"
+    "verify:order-state": "node scripts/verify-order-state.mjs",
+    "verify:platform-payment": "node scripts/verify-platform-payment-attestation.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.6.1",
