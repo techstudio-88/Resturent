@@ -155,8 +155,8 @@ export default function PlatformPage(){
   const confirmed=window.confirm(decision==="approve"?"Verify this payment and activate the selected subscription?":"Reject this payment submission?");
   if(!confirmed)return;
   setPaymentBusy(payment.id);setError("");setNotice("");
-  const {error:e}=await supabase.rpc("platform_review_billing_payment",{p_submission_id:payment.id,p_decision:decision,p_admin_note:note});
-  setPaymentBusy("");if(e){setError(e.message);return;}setNotice(decision==="approve"?"Payment verified. Subscription activated successfully.":"Payment submission rejected.");await load();
+  const {error:e}=await supabase.rpc("platform_review_billing_payment",{p_submission_id:payment.id,p_decision:decision,p_admin_note:note,p_bank_credit_verified:decision==="approve"&&bankVerifiedPayments.has(payment.id)});
+  setPaymentBusy("");if(e){setError(e.message);return;}setBankVerifiedPayments(current=>{const next=new Set(current);next.delete(payment.id);return next;});setNotice(decision==="approve"?"Bank-credit confirmation recorded. Subscription activated successfully.":"Payment submission rejected.");await load();
  }
  function exportPaymentQueue(){
   const headers=["Restaurant","Restaurant slug","Plan","Billing interval","Amount INR","UTR / reference","Status","Submitted at","Customer note","Admin note"];
