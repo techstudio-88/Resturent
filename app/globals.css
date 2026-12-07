@@ -2900,3 +2900,10 @@ button:not(:disabled):active{transform:scale(.985)}
   }
   .guest-item:hover,.guest-recommendation-list button:hover,.guest-categories button:hover{transform:none;box-shadow:none}
 }
+
+
+/* Layout correction: sidebar is outside each workspace content column. */
+@media(min-width:901px){
+  .kds-topbar{left:auto;width:auto}
+  .saas-page>.saas-topbar{left:auto;width:auto;padding-left:24px;padding-right:24px}
+}
