@@ -41,6 +41,17 @@ begin
     raise exception 'This staff role cannot change order status';
   end if;
 
+  if v_role = 'kitchen' and p_to_status = 'ready' and exists (
+    select 1 from public.order_items oi
+    where oi.order_id = p_order_id
+      and (
+        not exists (select 1 from public.kitchen_order_items koi where koi.order_item_id = oi.id)
+        or exists (select 1 from public.kitchen_order_items koi where koi.order_item_id = oi.id and koi.status <> 'ready')
+      )
+  ) then
+    raise exception 'All kitchen items must be ready before the order can be marked ready';
+  end if;
+
   select *
     into v_order
   from public.orders
@@ -148,10 +159,11 @@ as $function$
 declare
   v_restaurant_id uuid;
   v_role text;
+  v_order_status text;
   v_actor uuid := (select auth.uid());
   v_rows integer;
 begin
-  if v_actor is null then
+  if v_actor is null;
     raise exception 'Authentication required';
   end if;
 
@@ -175,6 +187,18 @@ begin
 
   if v_role not in ('owner','manager','kitchen') then
     raise exception 'Kitchen role required';
+  end if;
+
+  select o.status into v_order_status
+  from public.orders o
+  where o.id = p_order_id
+  for update;
+
+  if v_order_status not in ('accepted','preparing') then
+    raise exception 'Kitchen work is available only after waiter verification';
+  end if;
+  if p_to_status = 'ready' and v_order_status <> 'preparing' then
+    raise exception 'Start preparation before marking the kitchen ticket ready';
   end if;
 
   if not exists (
@@ -214,6 +238,21 @@ begin
     raise exception 'No kitchen items are eligible for this transition';
   end if;
 
+  if p_to_status = 'preparing' then
+    update public.orders set status = 'preparing', updated_at = now()
+    where id = p_order_id and status = 'accepted';
+  elsif not exists (
+    select 1 from public.order_items oi
+    where oi.order_id = p_order_id
+      and (
+        not exists (select 1 from public.kitchen_order_items koi where koi.order_item_id = oi.id)
+        or exists (select 1 from public.kitchen_order_items koi where koi.order_item_id = oi.id and koi.status <> 'ready')
+      )
+  ) then
+    update public.orders set status = 'ready', updated_at = now()
+    where id = p_order_id and status = 'preparing';
+  end if;
+
   return jsonb_build_object('ok',true,'updated_items',v_rows,'status',p_to_status);
 end;
 $function$;
@@ -232,6 +271,7 @@ declare
   v_order_id uuid;
   v_station_id uuid;
   v_role text;
+  v_order_status text;
   v_actor uuid := (select auth.uid());
   v_rows integer;
 begin
@@ -268,6 +308,18 @@ begin
 
   if v_role not in ('owner','manager','kitchen') then
     raise exception 'Kitchen role required';
+  end if;
+
+  select o.status into v_order_status
+  from public.orders o
+  where o.id = v_order_id
+  for update;
+
+  if v_order_status not in ('accepted','preparing') then
+    raise exception 'Kitchen work is available only after waiter verification';
+  end if;
+  if p_to_status = 'ready' and v_order_status <> 'preparing' then
+    raise exception 'Start preparation before marking the dish ready';
   end if;
 
   if v_station_id is null or not exists (
@@ -319,6 +371,21 @@ begin
   get diagnostics v_rows = row_count;
   if v_rows = 0 then
     raise exception 'Dish is not in the required previous stage';
+  end if;
+
+  if p_to_status = 'preparing' then
+    update public.orders set status = 'preparing', updated_at = now()
+    where id = v_order_id and status = 'accepted';
+  elsif not exists (
+    select 1 from public.order_items oi
+    where oi.order_id = v_order_id
+      and (
+        not exists (select 1 from public.kitchen_order_items koi where koi.order_item_id = oi.id)
+        or exists (select 1 from public.kitchen_order_items koi where koi.order_item_id = oi.id and koi.status <> 'ready')
+      )
+  ) then
+    update public.orders set status = 'ready', updated_at = now()
+    where id = v_order_id and status = 'preparing';
   end if;
 
   return jsonb_build_object('ok',true,'station_id',v_station_id,'status',p_to_status);
