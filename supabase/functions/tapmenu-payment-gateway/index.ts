@@ -47,7 +47,8 @@ async function verifyCapturedOrderPayment(orderId: string, paymentId: string, su
     razorpayRequest("/orders/" + encodeURIComponent(orderId)),
     razorpayRequest("/payments/" + encodeURIComponent(paymentId)),
   ]);
-  if (order.id !== orderId || order.receipt !== submission.utr_reference
+  if (order.id !== orderId || order.receipt !== submission.utr_reference || order.status !== "paid"
+    || !moneyIsExact(order.amount_paid, Number(submission.amount_paise)) || Number(order.amount_due) !== 0
     || order.currency !== "INR" || !moneyIsExact(order.amount, Number(submission.amount_paise))
     || payment.order_id !== orderId || payment.status !== "captured" || payment.captured !== true
     || payment.currency !== "INR" || !moneyIsExact(payment.amount, Number(submission.amount_paise))) {
@@ -145,7 +146,9 @@ async function activateVerifiedSubmission(submission: Record<string, any>, payme
         && existingNote.includes(providerRef));
     if (!samePaymentAlreadyApplied) {
       const currentEnd = current?.current_period_end ? new Date(current.current_period_end) : null;
-      const base = currentEnd && currentEnd.getTime() > paidAt.getTime() ? currentEnd : paidAt;
+      const extendExistingPeriod = ["active", "trialing", "past_due"].includes(String(current?.status ?? ""))
+        && currentEnd && currentEnd.getTime() > paidAt.getTime();
+      const base = extendExistingPeriod ? currentEnd : paidAt;
       const nextEnd = new Date(base);
       if (plan.billing_interval === "yearly") nextEnd.setUTCFullYear(nextEnd.getUTCFullYear() + 1);
       else nextEnd.setUTCMonth(nextEnd.getUTCMonth() + 1);
@@ -339,17 +342,23 @@ async function handleOwnerAction(req: Request, body: Record<string, unknown>) {
     }
     if (qr?.id) {
       const rawImageUrl = String(qr.image_url ?? "");
-      const imageUrl = rawImageUrl.startsWith("https://") && new URL(rawImageUrl).hostname === "rzp.io" ? rawImageUrl : "";
       const rawShortUrl = String(qr.short_url ?? "");
-      const shortUrl = rawShortUrl.startsWith("https://") && new URL(rawShortUrl).hostname === "rzp.io" ? rawShortUrl : "";
-      if (!imageUrl && !shortUrl) {
-        return json({ error: "Razorpay created the payment QR but did not return a usable secure QR link. Contact TapMenu support before retrying payment." }, 502);
-      }
+      const safeProviderUrl = (value: string) => {
+        try {
+          const parsed = new URL(value);
+          return parsed.protocol === "https:" && parsed.hostname === "rzp.io" ? value : "";
+        } catch { return ""; }
+      };
+      const imageUrl = safeProviderUrl(rawImageUrl);
+      const shortUrl = safeProviderUrl(rawShortUrl);
       const { error: noteError } = await admin.from("billing_payment_submissions")
         .update({ customer_note: "[TAPMENU_RAZORPAY] Fixed-amount single-use UPI QR. QR: " + qr.id, updated_at: new Date().toISOString() })
         .eq("id", submission.id).eq("status", "pending");
       if (noteError) {
         return json({ error: "The payment QR was created, but TapMenu could not save its secure reference. Do not create another payment; contact support." }, 500);
+      }
+      if (!imageUrl && !shortUrl) {
+        return json({ error: "Razorpay created the payment QR but did not return a usable secure QR link. Do not retry this payment; contact TapMenu support." }, 502);
       }
       return json({
         ok: true, mode: "upi_qr", keyId: env("RAZORPAY_KEY_ID"), submissionId,
@@ -425,7 +434,11 @@ async function handleOwnerAction(req: Request, body: Record<string, unknown>) {
       const captured = (Array.isArray(collection.items) ? collection.items : []).filter((p: Record<string, any>) =>
         p.status === "captured" && p.captured === true && p.currency === "INR" && moneyIsExact(p.amount, Number(submission.amount_paise))
       );
-      if (captured.length !== 1) return json({ ok: true, status: "pending" });
+      if (captured.length !== 1) {
+        const expired = qr.status === "closed" && Number(qr.close_by ?? 0) * 1000 < Date.now()
+          && Number(qr.payments_count_received ?? 0) === 0;
+        return json({ ok: true, status: expired ? "expired" : "pending" });
+      }
       const payment = await verifyCapturedQrPayment(qrCodeId, String(captured[0].id), submission);
       return json(await activateVerifiedSubmission(submission, payment, "upi_qr", qrCodeId));
     }
