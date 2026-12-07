@@ -2,7 +2,7 @@
 
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, AudioLines, Bell, ChefHat, Check, Clock3, Flame, LoaderCircle, LogOut, Plus, Printer, RefreshCw, Search, Volume2 } from "lucide-react";
+import { ArrowLeft, AudioLines, Bell, ChefHat, Check, CheckCircle2, ClipboardList, Clock3, CookingPot, Flame, LoaderCircle, LogOut, Plus, Printer, RefreshCw, Search, Timer, Volume2 } from "lucide-react";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import "./kitchen.css";
 
@@ -422,21 +422,22 @@ export default function KitchenDisplayPage() {
       stationFilter==="none" ? <div className="kds-empty"><ChefHat size={28}/><strong>No station assigned yet</strong><span>Ask your kitchen manager to assign your account to a station.</span></div> :
       <section className="kds-workflow">
         <div className="kds-lane-tabs" role="tablist" aria-label="Kitchen order stages">
-          <button type="button" className={activeLane==="new"?"active lane-new":"lane-new"} onClick={()=>setActiveLane("new")}><span>New</span><b>{laneCount("new")}</b></button>
-          <button type="button" className={activeLane==="preparing"?"active lane-preparing":"lane-preparing"} onClick={()=>setActiveLane("preparing")}><span>Preparing</span><b>{laneCount("preparing")}</b></button>
-          <button type="button" className={activeLane==="overdue"?"active lane-overdue":"lane-overdue"} onClick={()=>setActiveLane("overdue")}><span>Overdue</span><b>{laneCount("overdue")}</b></button>
-          <button type="button" className={activeLane==="ready"?"active lane-ready":"lane-ready"} onClick={()=>setActiveLane("ready")}><span>Ready</span><b>{laneCount("ready")}</b></button>
+          <button type="button" role="tab" aria-selected={activeLane==="new"} className={activeLane==="new"?"active lane-new":"lane-new"} onClick={()=>setActiveLane("new")}><span className="kds-lane-label"><ClipboardList size={18}/><span>New orders</span></span><b>{laneCount("new")}</b></button>
+          <button type="button" role="tab" aria-selected={activeLane==="preparing"} className={activeLane==="preparing"?"active lane-preparing":"lane-preparing"} onClick={()=>setActiveLane("preparing")}><span className="kds-lane-label"><CookingPot size={18}/><span>Preparing</span></span><b>{laneCount("preparing")}</b></button>
+          <button type="button" role="tab" aria-selected={activeLane==="overdue"} className={activeLane==="overdue"?"active lane-overdue":"lane-overdue"} onClick={()=>setActiveLane("overdue")}><span className="kds-lane-label"><Timer size={18}/><span>Overdue</span></span><b>{laneCount("overdue")}</b></button>
+          <button type="button" role="tab" aria-selected={activeLane==="ready"} className={activeLane==="ready"?"active lane-ready":"lane-ready"} onClick={()=>setActiveLane("ready")}><span className="kds-lane-label"><CheckCircle2 size={18}/><span>Ready for service</span></span><b>{laneCount("ready")}</b></button>
         </div>
         {laneOrders.length===0 ? <div className="kds-empty"><Check size={28}/><strong>{activeLane==="new"?"No new orders":activeLane==="preparing"?"Nothing within prep time":activeLane==="overdue"?"No overdue dishes":"Nothing waiting to be served"}</strong><span>New dishes will appear here automatically when their status changes.</span></div> :
         <div className="kds-ticket-grid">{laneOrders.map(order=>{
           const orderItems=laneItems(order.id,activeLane);
           const orderItemsForTimer=items.filter(item=>item.order_id===order.id);
           const ageMinutes=Math.max(0,Math.floor((clockNow-Date.parse(order.confirmed_at??order.created_at))/60000));
-          const prepTargetMinutes=Math.max(1,...orderItemsForTimer.map(item=>item.prep_minutes_snapshot??15));
-          const prepRatio=ageMinutes/prepTargetMinutes;
+          const prepTargetMinutes=Math.max(1,...orderItems.map(item=>item.prep_minutes_snapshot??15));
+          const prepRatio=Math.max(0,...orderItemsForTimer.filter(item=>itemStatus(item.id)==="preparing").map(item=>ageMinutes/Math.max(1,item.prep_minutes_snapshot??15)));
+          const lateByMinutes=Math.max(0,...orderItems.map(item=>ageMinutes-Math.max(1,item.prep_minutes_snapshot??15)));
           const ageTone=prepRatio>=1.5?"critical":prepRatio>=1.15?"late":prepRatio>=0.85?"warm":"fresh";
           return <article className={`kds-ticket kds-ticket-modern age-${ageTone} lane-${activeLane} ${order.priority?"priority":""}`} key={order.id}>
-            <div className="kds-ticket-head"><div><span className="kds-ticket-number">#{order.order_no}</span>{order.priority&&<i className="kds-priority">PRIORITY</i>}</div><div className="kds-ticket-head-actions"><span className="kds-ticket-time"><Clock3 size={13}/>{elapsed(order.confirmed_at??order.created_at)}</span><span className="kds-ticket-target">Target {prepTargetMinutes}m</span>{ageMinutes>prepTargetMinutes&&<span className="kds-ticket-overdue">Late {ageMinutes-prepTargetMinutes}m</span>}</div></div>
+            <div className="kds-ticket-head"><div><span className="kds-ticket-number">#{order.order_no}</span>{order.priority&&<i className="kds-priority">PRIORITY</i>}</div><div className="kds-ticket-head-actions"><span className="kds-ticket-time"><Clock3 size={13}/>{elapsed(order.confirmed_at??order.created_at)}</span><span className="kds-ticket-target">Target {prepTargetMinutes}m</span>{lateByMinutes>0&&<span className="kds-ticket-overdue">Late {lateByMinutes}m</span>}</div></div>
             <div className="kds-ticket-table">{order.table_code ? `TABLE ${order.table_code}` : "TAKEAWAY"} <small>{order.branch_id ? branches.find(branch=>branch.id===order.branch_id)?.name ?? "Other branch" : "Unassigned branch"}</small></div>
             <div className="kds-ticket-items">{orderItems.map(item=>{const state=itemStatus(item.id);return <div className={`kds-line kds-line-${state}`} key={item.id}>
               <strong>{item.quantity}×</strong><div className="kds-dish-detail"><b>{item.name_snapshot}</b>
