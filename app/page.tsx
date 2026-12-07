@@ -83,6 +83,17 @@ export default function LandingPage() {
       </motion.div>
     </section>
 
+    <section className="tm-benefits" aria-labelledby="tm-benefits-title">
+      <div className="tm-section-heading"><span className="tm-eyebrow">BUILT AROUND YOUR EVERYDAY SERVICE</span><h2 id="tm-benefits-title">A smoother shift.<br/><em>A stronger business.</em></h2><p>Give every part of your restaurant a clearer way to work, without adding another disconnected tool.</p></div>
+      <div className="tm-benefit-grid">
+        <article><span>01</span><h3>Serve guests faster</h3><p>Let guests browse, customise and place table orders from their own phone—without installing an app.</p></article>
+        <article><span>02</span><h3>Keep every team in sync</h3><p>Connect waiter verification, kitchen tickets and order progress in one shared workflow.</p></article>
+        <article><span>03</span><h3>Stay in control</h3><p>Manage menus, tables, staff access, billing and restaurant activity from your workspace.</p></article>
+        <article><span>04</span><h3>See the bigger picture</h3><p>Bring daily operations and available business insights together as your restaurant grows.</p></article>
+      </div>
+      <div className="tm-benefit-cta"><div><b>Ready to simplify your restaurant operations?</b><small>Explore the platform, then choose the plan that fits your service.</small></div><Link href="/pricing" className="tm-primary-btn">Explore pricing <ArrowRight size={16}/></Link></div>
+    </section>
+
     <section className="tm-showcase" id="how"><div className="tm-showcase-inner"><div className="tm-showcase-copy"><span className="tm-eyebrow">A FLOW THAT JUST MAKES SENSE</span><h2>From scan to serve,<br/><em>beautifully connected.</em></h2><p>Guests scan a table QR code, explore your menu and place an order. Your team sees it instantly. The kitchen gets the ticket. You stay in control.</p><div className="tm-flow-list"><div><span>01</span><b>Guest scans the QR</b><small>Opens your restaurant&apos;s digital menu</small></div><div><span>02</span><b>Order reaches your team</b><small>Live order updates across the workspace</small></div><div><span>03</span><b>Kitchen prepares & serves</b><small>Clear tickets and status visibility</small></div></div><Link href="/signup" className="tm-text-link">Try TapMenu <ArrowRight size={16}/></Link></div>
       <div className="tm-phone-stage"><div className="tm-phone-glow"/><div className="tm-phone"><div className="tm-phone-notch"/><div className="tm-phone-screen"><div className="tm-phone-cover"><span>THE GARDEN TABLE</span><b>Good food.<br/>Good moments.</b><small>FRESH · LOCAL · DELICIOUS</small></div><div className="tm-phone-body"><div className="tm-phone-welcome"><b>Explore our menu</b><small>Made fresh, just for you</small></div><div className="tm-food-card"><div className="tm-food-art art-one">🥗</div><span><b>Garden harvest bowl</b><small>Fresh greens · Avocado</small><strong>₹249</strong></span><button>+</button></div><div className="tm-food-card"><div className="tm-food-art art-two">🍝</div><span><b>Creamy pesto pasta</b><small>Herbs · Parmesan</small><strong>₹329</strong></span><button>+</button></div><div className="tm-phone-cart"><span>2 items · ₹578</span><b>View cart <ArrowRight size={13}/></b></div></div></div></div><div className="tm-scan-chip"><QrCode size={18}/><span><b>One scan.</b><small>Entire menu.</small></span></div><div className="tm-sync-chip"><Wifi size={16}/><span>Orders synced live</span><i/></div></div>
     </div></section>
@@ -91,6 +102,16 @@ export default function LandingPage() {
 
     <section className="tm-owner-cta"><div className="tm-owner-icon"><WalletCards size={24}/></div><div><span className="tm-eyebrow">FOR RESTAURANT OWNERS</span><h2>Your restaurant.<br/><em>Your own workspace.</em></h2><p>Create your restaurant, invite your team and manage daily operations from one secure portal.</p></div><div className="tm-owner-actions"><Link href="/signup" className="tm-primary-btn">Try TapMenu <ArrowRight size={16}/></Link><Link href="/login" className="tm-outline-btn">Open owner portal</Link></div></section>
 
+    <section className="tm-faq" id="faq">
+      <div className="tm-section-heading centered"><span className="tm-eyebrow">GOOD TO KNOW</span><h2>Questions, <em>answered.</em></h2><p>A few details to help you decide if TapMenu is right for your restaurant.</p></div>
+      <div className="tm-faq-list">
+        <details><summary>Is TapMenu only a QR menu?</summary><p>No. TapMenu connects guest ordering with restaurant operations, including menu management, tables, order workflows, Kitchen Display, cashier and billing tools, team workspaces and available business insights.</p></details>
+        <details><summary>Do guests need to install an app?</summary><p>No. Guests can open the restaurant menu in their mobile browser by scanning the restaurant's QR code or tapping a supported NFC card.</p></details>
+        <details><summary>Can I explore before choosing a paid plan?</summary><p>New verified accounts can explore the available 3-day trial. Review the current plan details and included limits on the pricing page.</p></details>
+        <details><summary>Does choosing a plan activate it immediately?</summary><p>No. Paid subscriptions are activated after the restaurant's payment is reviewed and confirmed in its billing workspace.</p></details>
+        <details><summary>Can my team use different workspaces?</summary><p>TapMenu provides role-based workspaces so restaurant owners, managers, waiters, kitchen staff and cashiers can access the tools intended for their role.</p></details>
+      </div>
+    </section>
     <section className="tm-support" id="support"><div><span className="tm-eyebrow">REAL PEOPLE. HERE TO HELP.</span><h2>Need a hand?<br/><em>Talk to our team.</em></h2><p>Questions about setup, plans or getting started? Reach TapMenu support on WhatsApp.</p></div><div className="tm-support-list">{support.map(s=><a key={s.label} href={s.href} target="_blank" rel="noreferrer" className="tm-support-link"><span className="tm-wa-mark">✆</span><span><small>WHATSAPP SUPPORT</small><b>{s.label}</b></span><ArrowUpRight size={18}/></a>)}</div></section>
     <footer className="tm-footer"><Link href="/" className="tm-logo"><span className="tm-logo-mark"><Utensils size={17}/></span><span>tapmenu<span className="tm-dot">.</span></span></Link><span>© 2026 TapMenu. Built for better hospitality.</span><div><Link href="/login">Staff sign in</Link><Link href="/pricing">Plans</Link><Link href="/login">Owner login</Link><Link href="/platform">Platform admin</Link></div></footer>
   </main>;
