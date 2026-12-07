@@ -3,6 +3,7 @@ import { PwaInstallPrompt } from "@/components/pwa-install-prompt";
 import { PushNotificationSetup } from "@/components/push-notification-setup";
 import { NotificationCenter } from "@/components/notification-center";
 import "./globals.css";
+import "./premium-experience.css";
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL;
 export const metadata: Metadata = {
   metadataBase: siteUrl ? new URL(siteUrl) : undefined,
