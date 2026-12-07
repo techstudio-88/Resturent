@@ -11,7 +11,7 @@ type Membership={restaurant_id:string;name:string;role:string;status?:string;sub
 type Plan={id:string;code:string;name:string;description:string;price_paise:number;billing_interval:string;features:string[];limits:Record<string,number>};
 type Subscription={id:string;status:string;starts_at:string;current_period_end:string|null;subscription_plans:Plan|null};
 type BillingSettings={whatsapp_number:string;qr_image_url:string;payment_instructions:string};
-type PaymentSubmission={id:string;amount_paise:number;utr_reference:string;status:string;proof_url:string;customer_note:string;admin_note:string;created_at:string;subscription_plans:Pick<Plan,"name"|"billing_interval">|null};
+type PaymentSubmission={id:string;amount_paise:number;utr_reference:string;status:string;proof_url:string;customer_note:string;admin_note:string;created_at:string;subscription_plans:Pick<Plan,"name"|"billing_interval">|null};\ntype GatewayPayment={mode:"upi_qr"|"checkout";keyId:string;orderId?:string;submissionId:string;amount:number;currency:string;planName:string;description:string;qrCodeId?:string;qrImageUrl?:string;qrShortUrl?:string;closeBy?:number};
 const money=(n:number)=>new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR",maximumFractionDigits:0}).format(n/100);
 const date=(v:string|null)=>v?new Date(v).toLocaleDateString("en-IN",{day:"2-digit",month:"long",year:"numeric"}):"—";
 export default function BillingPage(){
@@ -19,7 +19,7 @@ export default function BillingPage(){
  const [membership,setMembership]=useState<Membership|null>(null);const [subscription,setSubscription]=useState<Subscription|null>(null);
  const [plans,setPlans]=useState<Plan[]>([]);const [settings,setSettings]=useState<BillingSettings|null>(null);const [payments,setPayments]=useState<PaymentSubmission[]>([]);
  const [loading,setLoading]=useState(true);const [busy,setBusy]=useState(false);const [error,setError]=useState("");const [notice,setNotice]=useState("");const [qrLoadFailed,setQrLoadFailed]=useState(false);const [paymentFilter,setPaymentFilter]=useState("all");const [paymentQuery,setPaymentQuery]=useState("");
- const [selectedPlan,setSelectedPlan]=useState<Plan|null>(null);const [gatewayBusyPlanId,setGatewayBusyPlanId]=useState("");const [utr,setUtr]=useState("");const [proofUrl,setProofUrl]=useState("");const [proofFile,setProofFile]=useState<File|null>(null);const [customerNote,setCustomerNote]=useState("");
+ const [selectedPlan,setSelectedPlan]=useState<Plan|null>(null);const [gatewayBusyPlanId,setGatewayBusyPlanId]=useState("");const [gatewayPayment,setGatewayPayment]=useState<GatewayPayment|null>(null);const [gatewayChecking,setGatewayChecking]=useState(false);const [utr,setUtr]=useState("");const [proofUrl,setProofUrl]=useState("");const [proofFile,setProofFile]=useState<File|null>(null);const [customerNote,setCustomerNote]=useState("");
  const load=useCallback(async()=>{
   const s=getSupabaseBrowserClient();if(!s){router.replace("/login");return;}const {data:auth}=await s.auth.getSession();if(!auth.session){router.replace("/login");return;}setLoading(true);setError("");
   const {data:ctx,error:ctxErr}=await s.rpc("get_my_billing_context");if(ctxErr){setError(ctxErr.message);setLoading(false);return;}
@@ -57,36 +57,67 @@ export default function BillingPage(){
   const {error:e2}=await s.rpc("create_billing_payment_submission",{p_plan_id:selectedPlan.id,p_utr_reference:utr.trim(),p_proof_url:uploadedProofPath||proofUrl.trim(),p_customer_note:customerNote.trim()});
   setBusy(false);if(e2){if(uploadedProofPath)await s.storage.from("tapmenu-payment-proofs").remove([uploadedProofPath]);setError(e2.message);return;}setNotice("Payment details submitted. Your subscription will activate only after TapMenu verifies your payment.");setSelectedPlan(null);setUtr("");setProofUrl("");setProofFile(null);setCustomerNote("");await load();
  }
- async function startOnlinePayment(plan:Plan){
-  const s=getSupabaseBrowserClient();if(!s||!membership)return;
-  setGatewayBusyPlanId(plan.id);setError("");setNotice("");
-  const {data:created,error:createError}=await s.functions.invoke("tapmenu-payment-gateway",{body:{action:"create-order",planId:plan.id}});
-  if(createError||!created?.ok){setGatewayBusyPlanId("");setError(created?.error??createError?.message??"Could not start secure online payment.");return;}
-  const loadCheckout=async()=>new Promise<boolean>(resolve=>{
+ async function loadRazorpayCheckout(){
+  return await new Promise<boolean>(resolve=>{
    if(window.Razorpay){resolve(true);return;}
-   const script=document.createElement("script");script.src="https://checkout.razorpay.com/v1/checkout.js";script.async=true;
+   const existing=document.querySelector<HTMLScriptElement>('script[data-tapmenu-razorpay="true"]');
+   if(existing){existing.addEventListener("load",()=>resolve(Boolean(window.Razorpay)),{once:true});existing.addEventListener("error",()=>resolve(false),{once:true});return;}
+   const script=document.createElement("script");script.src="https://checkout.razorpay.com/v1/checkout.js";script.async=true;script.dataset.tapmenuRazorpay="true";
    script.onload=()=>resolve(Boolean(window.Razorpay));script.onerror=()=>resolve(false);document.body.appendChild(script);
   });
-  if(!await loadCheckout()||!window.Razorpay){setGatewayBusyPlanId("");setError("Secure checkout could not load. Please try again or use manual UPI.");return;}
+ }
+ async function startOnlinePayment(plan:Plan){
+  const s=getSupabaseBrowserClient();if(!s||!membership)return;
+  setGatewayBusyPlanId(plan.id);setError("");setNotice("");setGatewayPayment(null);
+  const {data:created,error:createError}=await s.functions.invoke("tapmenu-payment-gateway",{body:{action:"create-payment",planId:plan.id}});
+  setGatewayBusyPlanId("");
+  if(createError||!created?.ok){setError(created?.error??createError?.message??"Could not start secure online payment.");return;}
+  setGatewayPayment(created as GatewayPayment);
+ }
+ async function openGatewayCheckout(){
+  const current=gatewayPayment;const s=getSupabaseBrowserClient();
+  if(!current||current.mode!=="checkout"||!current.orderId||!s)return;
+  if(!await loadRazorpayCheckout()||!window.Razorpay){setError("Secure checkout could not load. Please try again.");return;}
   const checkout=new window.Razorpay({
-   key:created.keyId,amount:created.amount,currency:created.currency,order_id:created.orderId,
-   name:"TapMenu",description:created.description,
-   prefill:{email:""},theme:{color:"#a62d49"},
-   modal:{ondismiss:()=>setGatewayBusyPlanId("")},
+   key:current.keyId,amount:current.amount,currency:current.currency,order_id:current.orderId,
+   name:"TapMenu",description:current.description,theme:{color:"#a62d49"},
+   modal:{ondismiss:()=>void 0},
    handler:async(response:RazorpayCheckoutResponse)=>{
-    if(response.razorpay_order_id!==created.orderId){setGatewayBusyPlanId("");setError("The returned payment order did not match this checkout.");return;}
+    if(response.razorpay_order_id!==current.orderId){setError("The returned payment order did not match this checkout.");return;}
     const {data:verified,error:verifyError}=await s.functions.invoke("tapmenu-payment-gateway",{body:{
-     action:"verify-payment",submissionId:created.submissionId,orderId:response.razorpay_order_id,
+     action:"verify-payment",submissionId:current.submissionId,orderId:response.razorpay_order_id,
      paymentId:response.razorpay_payment_id,signature:response.razorpay_signature
     }});
-    setGatewayBusyPlanId("");
-    if(verifyError||!verified?.ok){setError(verified?.error??verifyError?.message??"Payment is not yet verified. Refresh payment history in a moment.");return;}
-    setNotice("Payment verified successfully. Your subscription is now active.");
-    await load();
+    if(verifyError||!verified?.ok){setError(verified?.error??verifyError?.message??"Payment is not yet confirmed. Tap Check payment status.");return;}
+    setGatewayPayment(null);setNotice("Payment verified successfully. Your subscription is now active.");await load();
    }
   });
   checkout.open();
  }
+ const checkGatewayPayment=useCallback(async(silent=false)=>{
+  const current=gatewayPayment;const s=getSupabaseBrowserClient();
+  if(!current||!s||gatewayChecking)return;
+  setGatewayChecking(true);
+  const {data:result,error:checkError}=await s.functions.invoke("tapmenu-payment-gateway",{body:{
+   action:"check-payment",submissionId:current.submissionId,
+   ...(current.qrCodeId?{qrCodeId:current.qrCodeId}:{}),
+   ...(current.orderId?{orderId:current.orderId}:{})
+  }});
+  setGatewayChecking(false);
+  if(checkError||!result?.ok){if(!silent)setError(result?.error??checkError?.message??"Could not confirm payment status.");return;}
+  if(result.status==="approved"){
+   setGatewayPayment(null);setNotice("Payment verified successfully. Your subscription is now active.");await load();return;
+  }
+  if(result.status==="rejected"){
+   setGatewayPayment(null);setError("This payment attempt was closed without activation. Please start a new payment.");await load();return;
+  }
+  if(!silent)setNotice("Payment is not confirmed yet. Keep this screen open; TapMenu will activate the plan after the provider confirms capture.");
+ },[gatewayPayment,gatewayChecking,load]);
+ useEffect(()=>{
+  if(!gatewayPayment)return;
+  const timer=window.setInterval(()=>void checkGatewayPayment(true),8000);
+  return ()=>window.clearInterval(timer);
+ },[gatewayPayment,checkGatewayPayment]);
  const currentPeriodActive=Boolean(subscription&&(subscription.status==="active"||subscription.status==="trialing")&&(!subscription.current_period_end||new Date(subscription.current_period_end)>new Date()));
  const recentPending=payments.filter(p=>p.status==="pending");
  const recentApproved=payments.filter(p=>p.status==="approved");
@@ -131,12 +162,13 @@ export default function BillingPage(){
  </section>
  {subscription?.subscription_plans&&<section className="platform-panel" style={{marginTop:16}}><div className="platform-panel-head"><div><h2>What your plan includes</h2><p>Features and capacity configured for this subscription</p></div><span className="saas-pill">{subscription.subscription_plans.name}</span></div><div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(150px,1fr))",gap:10}}>{Object.entries(subscription.subscription_plans.limits??{}).map(([key,value])=><div key={key} style={{padding:13,border:"1px solid #eee5e8",borderRadius:10,background:"#fff"}}><span className="saas-eyebrow">{key.replace(/([A-Z])/g," $1").replaceAll("_"," ")}</span><div style={{font:"800 20px Manrope",marginTop:6}}>{String(value)}</div><small style={{color:"#95898e",fontSize:10}}>Plan limit</small></div>)}</div><div style={{display:"flex",flexWrap:"wrap",gap:8,marginTop:13}}>{(subscription.subscription_plans.features??[]).map(feature=><span key={feature} className="saas-pill active">{feature.replaceAll("_"," ")}</span>)}</div></section>}
  <div style={{display:"flex",justifyContent:"space-between",alignItems:"end",marginTop:28,gap:12}}><div><div className="saas-eyebrow">UPGRADE YOUR WORKSPACE</div><h2 style={{font:"800 21px Manrope",margin:"7px 0 0"}}>Choose a subscription</h2></div></div>
- <div className="pricing-grid">{plans.map(p=><article className="pricing-card" key={p.id}><span className="saas-eyebrow">{p.billing_interval.toUpperCase()}</span><h3>{p.name}</h3><p className="saas-subtitle">{p.description}</p><div className="pricing-price">{money(p.price_paise)}<small> / {p.billing_interval}</small></div><ul className="pricing-features">{(p.features??[]).map(f=><li key={f}><CheckCircle2 size={13} color="#28714c"/>{f.replaceAll("_"," ")}</li>)}<li><CheckCircle2 size={13} color="#28714c"/>{p.limits.maxTables??"Flexible"} tables</li><li><CheckCircle2 size={13} color="#28714c"/>{p.limits.maxBranches??"Flexible"} branches</li></ul><div style={{display:"grid",gap:7}}><button className="saas-button" disabled={!["owner","manager"].includes(membership?.role??"")||Boolean(gatewayBusyPlanId)} onClick={()=>void startOnlinePayment(p)}>{gatewayBusyPlanId===p.id?<><LoaderCircle size={14}/> Opening secure checkout…</>:<>Pay online · UPI / PhonePe / Paytm <ShieldCheck size={13}/></>}</button><button className="saas-button secondary" disabled={!["owner","manager"].includes(membership?.role??"")} onClick={()=>setSelectedPlan(p)}>Manual UPI / QR <Wallet size={13}/></button></div></article>)}</div>
+ <div className="pricing-grid">{plans.map(p=><article className="pricing-card" key={p.id}><span className="saas-eyebrow">{p.billing_interval.toUpperCase()}</span><h3>{p.name}</h3><p className="saas-subtitle">{p.description}</p><div className="pricing-price">{money(p.price_paise)}<small> / {p.billing_interval}</small></div><ul className="pricing-features">{(p.features??[]).map(f=><li key={f}><CheckCircle2 size={13} color="#28714c"/>{f.replaceAll("_"," ")}</li>)}<li><CheckCircle2 size={13} color="#28714c"/>{p.limits.maxTables??"Flexible"} tables</li><li><CheckCircle2 size={13} color="#28714c"/>{p.limits.maxBranches??"Flexible"} branches</li></ul><div style={{display:"grid",gap:7}}><button className="saas-button" disabled={membership?.role!=="owner"||Boolean(gatewayBusyPlanId)||Boolean(gatewayPayment)} onClick={()=>void startOnlinePayment(p)}>{gatewayBusyPlanId===p.id?<><LoaderCircle size={14}/> Creating secure payment…</>:<>Pay online · UPI / Dynamic QR <ShieldCheck size={13}/></>}</button><button className="saas-button secondary" disabled={membership?.role!=="owner"} onClick={()=>setSelectedPlan(p)}>Manual UPI / QR <Wallet size={13}/></button></div></article>)}</div>
  <section className="platform-panel" style={{marginTop:18}}><div className="platform-panel-head"><div><h2>Payment history</h2><p>Track your submitted UTRs and verification status</p></div><div style={{display:"flex",gap:8,alignItems:"center",flexWrap:"wrap"}}><span className="saas-pill">{payments.length} submissions</span><button className="saas-button secondary" onClick={exportPaymentHistory} disabled={!filteredPayments.length}><Upload size={13}/> Export CSV</button></div></div>
  {payments.length===0?<div className="saas-empty">No payment confirmations submitted yet.</div>:<><div style={{display:"grid",gridTemplateColumns:"minmax(160px,1fr) minmax(130px,190px)",gap:9,marginBottom:12}}><input aria-label="Search payment history" placeholder="Search plan or UTR…" value={paymentQuery} onChange={e=>setPaymentQuery(e.target.value)} style={{height:35,border:"1px solid #eee5e8",borderRadius:8,padding:"0 10px",fontSize:10}}/><select aria-label="Filter payment history" value={paymentFilter} onChange={e=>setPaymentFilter(e.target.value)} style={{height:35,border:"1px solid #eee5e8",borderRadius:8,padding:"0 10px",fontSize:10,background:"#fff"}}><option value="all">All statuses</option><option value="pending">Pending</option><option value="approved">Approved</option><option value="rejected">Rejected</option></select></div>{filteredPayments.length===0?<div className="saas-empty">No payment records match this filter.</div>:<div className="platform-table-wrap"><table className="platform-table"><thead><tr><th>PLAN</th><th>AMOUNT</th><th>UTR / REFERENCE</th><th>STATUS</th><th>DATE</th></tr></thead><tbody>{filteredPayments.map(p=><tr key={p.id}><td><strong>{p.subscription_plans?.name??"Plan"}</strong><small>{p.subscription_plans?.billing_interval??""}</small></td><td>{money(p.amount_paise)}</td><td>{p.customer_note?.startsWith("[TAPMENU_NOTIFICATION_ALERT]")?"Phone alert · "+p.utr_reference:p.customer_note?.startsWith("[TAPMENU_RAZORPAY]")?"Razorpay · "+p.utr_reference:p.utr_reference}</td><td><span className={"saas-pill "+(p.status==="approved"?"active":p.status==="rejected"?"expired":"trialing")}>{p.customer_note?.startsWith("[TAPMENU_NOTIFICATION_ALERT]")&&p.status==="pending"?"Wants to Be Verified":p.status}</span>{p.admin_note&&<small>{p.admin_note}</small>}</td><td>{date(p.created_at)}</td></tr>)}</tbody></table></div>}</>}
  </section>
  <p className="saas-note" style={{marginTop:18}}>Online gateway payments activate only after Razorpay confirms a captured payment to TapMenu servers. Manual QR / UPI submissions still require Super Admin verification. Never share OTPs or UPI PINs.</p>
  </div>
+ {gatewayPayment&&<div style={{position:"fixed",inset:0,zIndex:70,background:"#160c11cc",display:"grid",placeItems:"center",padding:14}}><section className="platform-panel" role="dialog" aria-modal="true" aria-labelledby="gateway-payment-title" style={{width:"min(460px,100%)",maxHeight:"92vh",overflow:"auto",boxShadow:"0 25px 80px #0006"}}><div className="platform-panel-head"><div><span className="saas-eyebrow">SECURE RAZORPAY PAYMENT</span><h2 id="gateway-payment-title" style={{marginTop:5}}>{gatewayPayment.planName}</h2><p>Fixed amount · {gatewayPayment.currency}</p></div><button className="saas-button secondary" onClick={()=>setGatewayPayment(null)}>Close</button></div><div style={{textAlign:"center",padding:"14px 8px"}}><div style={{font:"800 30px Manrope",color:"#32151e"}}>{money(gatewayPayment.amount)}</div><p className="saas-note" style={{marginTop:5}}>This amount is fixed by the selected TapMenu plan and cannot be edited in checkout.</p></div>{gatewayPayment.mode==="upi_qr"&&gatewayPayment.qrImageUrl?<><div style={{display:"grid",placeItems:"center",padding:14,background:"#fffaf7",border:"1px solid #eee5e8",borderRadius:13}}><img src={gatewayPayment.qrImageUrl} alt={"Fixed amount UPI QR for "+gatewayPayment.planName} referrerPolicy="no-referrer" style={{width:"min(260px,100%)",aspectRatio:"1",objectFit:"contain"}}/><strong style={{fontSize:12,color:"#32151e",marginTop:8}}>Scan using PhonePe, Google Pay, Paytm or another supported UPI app</strong><p className="saas-note" style={{marginTop:5}}>The UPI app will show the merchant and fixed amount. Do not edit or pay a different amount.</p></div>{gatewayPayment.qrShortUrl&&<a href={gatewayPayment.qrShortUrl} target="_blank" rel="noreferrer" className="saas-button secondary" style={{display:"inline-flex",justifyContent:"center",textDecoration:"none",width:"100%",marginTop:10}}>Open payment page</a>}{gatewayPayment.closeBy&&<p className="saas-note" style={{textAlign:"center",marginTop:9}}>QR expires at {new Date(gatewayPayment.closeBy*1000).toLocaleTimeString("en-IN",{hour:"2-digit",minute:"2-digit"})}. If it expires, start a fresh payment.</p>}</>:<div className="saas-alert" style={{marginTop:8}}>A dynamic QR is not enabled for this merchant account. Continue with secure Razorpay Checkout; available UPI apps depend on the device and merchant account.</div>}{gatewayPayment.mode==="checkout"&&<button className="saas-button" style={{width:"100%",justifyContent:"center",marginTop:10}} onClick={()=>void openGatewayCheckout()}><Wallet size={15}/> Continue to UPI / PhonePe / Paytm checkout</button>}<button className="saas-button secondary" style={{width:"100%",justifyContent:"center",marginTop:9}} disabled={gatewayChecking} onClick={()=>void checkGatewayPayment(false)}>{gatewayChecking?<><LoaderCircle size={14}/> Checking…</>:<>Check payment status <RefreshCw size={13}/></>}</button><p className="saas-note" style={{textAlign:"center",marginTop:10}}>TapMenu checks payment directly with Razorpay. The subscription activates only after a captured payment is confirmed by the server. Never share your UPI PIN or OTP.</p></section></div>}
  {selectedPlan&&<div style={{position:"fixed",inset:0,zIndex:50,background:"#160c11bb",display:"grid",placeItems:"center",padding:14}}><section className="platform-panel" style={{width:"min(500px,100%)",maxHeight:"92vh",overflow:"auto",boxShadow:"0 25px 80px #0004"}}><div className="platform-panel-head"><div><span className="saas-eyebrow">MANUAL PAYMENT CONFIRMATION</span><h2 style={{marginTop:5}}>{selectedPlan.name} · {money(selectedPlan.price_paise)}</h2></div><button className="saas-button secondary" onClick={()=>setSelectedPlan(null)}>Close</button></div>
  <form className="saas-form" onSubmit={submitPayment}><div style={{display:"grid",gridTemplateColumns:"minmax(0,180px) 1fr",gap:14,alignItems:"center",padding:12,border:"1px solid #eee5e8",borderRadius:12,background:"#fffaf7"}}><div style={{minHeight:150,display:"grid",placeItems:"center",background:"#fff",border:"1px dashed #e7dce0",borderRadius:10,padding:8}}>{settings?.qr_image_url&&!qrLoadFailed?<img src={settings.qr_image_url} alt="TapMenu subscription payment QR code" referrerPolicy="no-referrer" onLoad={()=>setQrLoadFailed(false)} onError={()=>setQrLoadFailed(true)} style={{width:"100%",maxWidth:160,aspectRatio:"1",objectFit:"contain"}}/>:<div style={{fontSize:10,color:qrLoadFailed?"#a62d49":"#927c7b",textAlign:"center"}}><CreditCard size={24}/><p>{qrLoadFailed?"The payment QR image could not be loaded. Please contact TapMenu support.":"Payment QR has not been configured yet. Contact TapMenu support."}</p></div>}</div><div><strong style={{fontSize:12,color:"#32151e"}}>Scan to pay TapMenu</strong><p className="saas-note" style={{marginTop:6,whiteSpace:"pre-wrap"}}>{settings?.payment_instructions||"Scan the QR, pay and submit your UTR/reference number."}</p></div></div><p className="saas-note">After paying manually, enter the transaction reference from your UPI/bank app. This manual submission does not activate the plan automatically.</p><label>UTR / transaction reference<input required minLength={6} maxLength={40} pattern="[A-Za-z0-9-]+" value={utr} onChange={e=>setUtr(e.target.value)} placeholder="Enter UTR / reference number"/></label><label>Payment screenshot / receipt (optional)<input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" onChange={e=>setProofFile(e.target.files?.[0]??null)}/><small style={{color:"#9a8c92",fontSize:9}}>JPG, PNG, WebP or PDF · up to 5 MB {proofFile?`· ${proofFile.name}`:""}</small></label><label>Or paste a secure proof link (optional)<input type="url" value={proofUrl} onChange={e=>setProofUrl(e.target.value)} placeholder="https://…"/></label><label>Note (optional)<textarea value={customerNote} onChange={e=>setCustomerNote(e.target.value)} placeholder="Any additional payment details"/></label><div className="saas-form-actions"><button className="saas-button" disabled={busy}>{busy?<><LoaderCircle size={14}/> Submitting…</>:<>Submit for verification <Upload size={13}/></>}</button><button type="button" className="saas-button secondary" onClick={()=>setSelectedPlan(null)}>Cancel</button></div></form></section></div>}
  <PortalMobileNav />
