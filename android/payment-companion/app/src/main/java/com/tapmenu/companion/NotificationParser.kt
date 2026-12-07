@@ -22,7 +22,9 @@ object NotificationParser {
             "icici", "axis", "kotak", "baroda", "bob", "pnb", "canara", "unionbank",
             "idfc", "indus", "federal", "yesbank", "rbl", "au small", "idbi", "indian bank",
             "bank of india", "uco", "maharashtra", "hsbc", "standard chartered", "dbs",
-            "message", "messaging", "sms", "mms"
+            "message", "messaging", "sms", "mms", "yono", "bhim", "upi", "payzapp",
+            "imobile", "jupiter", "cred", "amazon pay", "fi money", "au bank", "aubank",
+            "bob world", "canara ai1", "pnb one", "union ease"
         )
         return hints.any(value::contains)
     }
