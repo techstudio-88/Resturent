@@ -2561,3 +2561,20 @@ button,a,[role="button"]{-webkit-tap-highlight-color:transparent}
 button:not(:disabled){transition:transform .18s ease,box-shadow .18s ease,background-color .18s ease,border-color .18s ease}
 button:not(:disabled):active{transform:scale(.985)}
 @media(prefers-reduced-motion:reduce){.platform-panel,.guest-item,button:not(:disabled){animation:none!important;transition:none!important}}
+
+/* Kitchen and cashier motion: status-aware but never obstructive */
+.kds-ticket-modern{animation:tm-card-enter .42s cubic-bezier(.2,.75,.25,1) both;transition:transform .2s ease,box-shadow .2s ease}
+.kds-ticket-modern:hover{transform:translateY(-2px);box-shadow:0 14px 30px #24101918}
+.kds-ticket-grid .kds-ticket-modern:nth-child(2){animation-delay:.04s}
+.kds-ticket-grid .kds-ticket-modern:nth-child(3){animation-delay:.08s}
+.kds-ticket-grid .kds-ticket-modern:nth-child(4){animation-delay:.12s}
+.kds-ticket-grid .kds-ticket-modern:nth-child(5){animation-delay:.16s}
+.kds-ticket-grid .kds-ticket-modern:nth-child(6){animation-delay:.2s}
+.kds-new-order-toast{animation:tm-toast-enter .38s cubic-bezier(.16,1,.3,1) both}
+@keyframes tm-toast-enter{from{opacity:0;transform:translateY(-10px) scale(.98)}to{opacity:1;transform:translateY(0) scale(1)}}
+.cashier-order-card,.cashier-stat-grid>*,.cashier-panel{animation:tm-card-enter .4s cubic-bezier(.2,.75,.25,1) both}
+.cashier-order-card{transition:transform .2s ease,box-shadow .2s ease}
+.cashier-order-card:hover{transform:translateY(-2px);box-shadow:0 12px 26px #35152212}
+.cashier-modal-backdrop{animation:tm-page-enter .22s ease both}
+.cashier-bill-modal{animation:tm-cart-enter .3s cubic-bezier(.16,1,.3,1) both}
+@media(prefers-reduced-motion:reduce){.kds-ticket-modern,.kds-new-order-toast,.cashier-order-card,.cashier-stat-grid>*,.cashier-panel,.cashier-modal-backdrop,.cashier-bill-modal{animation:none!important;transition:none!important}.kds-ticket-modern:hover,.cashier-order-card:hover{transform:none;box-shadow:none}}
