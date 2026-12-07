@@ -13,4 +13,8 @@ assert.match(migration, /bank_credit_independently_verified/i);
 assert.match(platform, /p_bank_credit_verified:decision==="approve"&&bankVerifiedPayments\.has\(payment\.id\)/);
 
 assert.ok(migration.includes("if v_order.status not in ('served','completed') then"), "guest feedback must be limited to served or completed orders");
+assert.ok(migration.includes("if p_decision is null or p_decision not in ('approve','reject') then"), "null decisions must fail closed");
+assert.ok(migration.includes("if not found then raise exception 'The selected plan is no longer available.'; end if;"), "inactive or missing plans must not be approved");
+assert.ok(migration.includes("This UTR/reference is already attached to another pending or approved payment."), "duplicate UTRs must be blocked server-side");
+assert.ok(migration.includes("A rejection reason of at least 5 characters is required."), "payment rejection must be auditable");
 console.log("Super Admin payment approval and guest feedback checks passed.");
