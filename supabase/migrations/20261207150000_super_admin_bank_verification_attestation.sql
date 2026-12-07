@@ -1,0 +1,72 @@
+-- Require an explicit Super Admin bank-credit attestation on every manual payment approval.
+-- The attestation is an auditable operator confirmation, not an external bank API proof.
+create or replace function public.platform_review_billing_payment(
+  p_submission_id uuid,
+  p_decision text,
+  p_admin_note text,
+  p_bank_credit_verified boolean
+) returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_payment public.billing_payment_submissions%rowtype;
+  v_interval text;
+  v_plan_name text;
+  v_end timestamptz;
+  v_note text := left(coalesce(p_admin_note,''),1000);
+begin
+  if auth.uid() is null or not tapmenu_private.is_platform_admin() then
+    raise exception 'Platform administrator access is required.';
+  end if;
+  if p_decision not in ('approve','reject') then
+    raise exception 'Decision must be approve or reject.';
+  end if;
+  if p_decision='approve' and p_bank_credit_verified is not true then
+    raise exception 'Independently verify the actual bank/UPI credit before approving.';
+  end if;
+
+  select * into v_payment from public.billing_payment_submissions
+  where id=p_submission_id for update;
+  if not found then raise exception 'Payment submission not found.'; end if;
+  if v_payment.status<>'pending' then raise exception 'This payment has already been reviewed.'; end if;
+
+  if p_decision='reject' then
+    update public.billing_payment_submissions
+    set status='rejected',admin_note=v_note,reviewed_by=auth.uid(),reviewed_at=now(),updated_at=now()
+    where id=p_submission_id;
+    insert into public.platform_audit_logs(actor_user_id,restaurant_id,action,target_type,target_id,metadata)
+    values(auth.uid(),v_payment.restaurant_id,'billing.payment_rejected','billing_payment',p_submission_id::text,
+      jsonb_build_object('utr_reference',v_payment.utr_reference,'amount_paise',v_payment.amount_paise,
+        'admin_note',v_note,'verification','manual_super_admin_review','bank_credit_independently_verified',false));
+    return;
+  end if;
+
+  select sp.billing_interval,sp.name into v_interval,v_plan_name
+  from public.subscription_plans sp where sp.id=v_payment.plan_id and sp.is_active=true;
+  if v_interval not in ('monthly','yearly') then raise exception 'The selected plan is no longer available.'; end if;
+
+  v_end:=case when v_interval='yearly' then now()+interval '1 year' else now()+interval '1 month' end;
+  insert into public.subscriptions(restaurant_id,plan_id,status,starts_at,current_period_end)
+  values(v_payment.restaurant_id,v_payment.plan_id,'active',now(),v_end)
+  on conflict(restaurant_id) do update set plan_id=excluded.plan_id,status='active',
+    starts_at=excluded.starts_at,current_period_end=excluded.current_period_end,updated_at=now();
+
+  update public.restaurants set plan_id=v_payment.plan_id,updated_at=now() where id=v_payment.restaurant_id;
+  update public.billing_payment_submissions
+  set status='approved',admin_note=v_note,reviewed_by=auth.uid(),reviewed_at=now(),updated_at=now()
+  where id=p_submission_id;
+
+  insert into public.platform_audit_logs(actor_user_id,restaurant_id,action,target_type,target_id,metadata)
+  values(auth.uid(),v_payment.restaurant_id,'billing.payment_approved','billing_payment',p_submission_id::text,
+    jsonb_build_object('plan_id',v_payment.plan_id,'plan_name',v_plan_name,'amount_paise',v_payment.amount_paise,
+      'utr_reference',v_payment.utr_reference,'period_end',v_end,'verification','manual_super_admin_review',
+      'verification_method','manual_bank_credit_confirmation','bank_credit_independently_verified',true));
+end;
+$$;
+
+-- Disable the old three-argument endpoint so callers cannot bypass the attestation.
+revoke all on function public.platform_review_billing_payment(uuid,text,text) from public,anon,authenticated;
+revoke all on function public.platform_review_billing_payment(uuid,text,text,boolean) from public,anon;
+grant execute on function public.platform_review_billing_payment(uuid,text,text,boolean) to authenticated;
