@@ -24,3 +24,6 @@
  .pos-menu-card{transition:none}
  .pos-menu-card:hover{transform:none}
 }
+
+/* Keyboard focus visibility for touch and desktop POS controls */
+.pos-menu-card:focus-visible,.pos-categories button:focus-visible,.pos-mode-switch button:focus-visible,.pos-submit:focus-visible,.pos-back:focus-visible,.pos-qty-control button:focus-visible,.pos-item-modal button:focus-visible,.pos-item-modal input:focus-visible{outline:3px solid #b86d80;outline-offset:2px}
