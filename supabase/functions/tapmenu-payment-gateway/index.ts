@@ -120,9 +120,9 @@ async function activateVerifiedSubmission(submission: Record<string, any>, payme
       .select("id").maybeSingle();
     if (claimError || !claimed) {
       const { data: latest } = await admin.from("billing_payment_submissions")
-        .select("status,admin_note").eq("id", submission.id).maybeSingle();
+        .select("status").eq("id", submission.id).maybeSingle();
       if (latest?.status === "approved") return { ok: true, status: "approved", alreadyApproved: true };
-      if (latest?.admin_note !== claimNote) throw new Error("This payment is being processed by another verification request.");
+      throw new Error("This payment is being processed by another verification request.");
     }
   }
 
