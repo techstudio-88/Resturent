@@ -1,5 +1,5 @@
 "use client";
-import {useCallback,useEffect,useMemo,useState} from "react";
+import {useCallback,useEffect,useMemo,useRef,useState} from "react";
 import {useRouter} from "next/navigation";
 import {Activity,ArrowDownLeft,ArrowUpRight,CheckCircle2,Clock3,Download,IndianRupee,LoaderCircle,Printer,RefreshCw,Search,Wallet,X} from "lucide-react";
 import {getSupabaseBrowserClient} from "@/lib/supabase/client";
@@ -27,6 +27,7 @@ export default function CashierPage(){
  const [selected,setSelected]=useState<Order|null>(null),[method,setMethod]=useState("cash"),[amount,setAmount]=useState(""),[reference,setReference]=useState(""),[busy,setBusy]=useState(false);
  const [openingCash,setOpeningCash]=useState("0"),[closingCash,setClosingCash]=useState(""),[movementType,setMovementType]=useState("cash_in"),[movementAmount,setMovementAmount]=useState(""),[movementReason,setMovementReason]=useState("");
  const [showMovement,setShowMovement]=useState(false);
+ const closeBillRef=useRef<HTMLButtonElement|null>(null);
  const load=useCallback(async(silent=false)=>{
   const s=getSupabaseBrowserClient();if(!s){router.replace("/login");return;}
   if(!silent)setLoading(true);else setRefreshing(true);setError("");
@@ -49,6 +50,7 @@ export default function CashierPage(){
  },[router]);
  useEffect(()=>{void load();},[load]);
  useEffect(()=>{const sync=()=>setTab((window.location.hash||"#overview").slice(1));sync();window.addEventListener("hashchange",sync);return()=>window.removeEventListener("hashchange",sync);},[]);
+ useEffect(()=>{if(!selected)return;const previousOverflow=document.body.style.overflow;document.body.style.overflow="hidden";const onKeyDown=(event:KeyboardEvent)=>{if(event.key==="Escape"&&!busy)setSelected(null);};window.addEventListener("keydown",onKeyDown);closeBillRef.current?.focus();return()=>{document.body.style.overflow=previousOverflow;window.removeEventListener("keydown",onKeyDown);};},[selected,busy]);
  const paidFor=(id:string)=>payments.filter(p=>p.order_id===id&&p.status==="paid").reduce((s,p)=>s+p.amount_paise,0);
  const dueFor=(o:Order)=>Math.max(0,o.total_paise-paidFor(o.id));
  const filtered=useMemo(()=>orders.filter(o=>{
@@ -108,7 +110,7 @@ export default function CashierPage(){
  const selectedPaid=selectedPayments.reduce((sum,p)=>sum+p.amount_paise,0);
  return <main className="app-shell waiter-workspace cashier-shell"><PortalMobileNav/><section className="waiter-main cashier-main">
   <header className="cashier-header"><div><span className="waiter-eyebrow">TAPMENU · CASHIER DESK</span><h1>Cashier <em>Workspace</em></h1><p>Live bills, secure payment collection and shift reconciliation.</p></div><button type="button" className="cashier-refresh" onClick={()=>void load(true)} disabled={refreshing}><RefreshCw size={15} className={refreshing?"cashier-spin":""}/> Refresh</button></header>
-  {error&&<div className="cashier-alert error">{error}</div>}{notice&&<div className="cashier-alert success"><CheckCircle2 size={16}/>{notice}<button type="button" onClick={()=>setNotice("")}><X size={14}/></button></div>}
+  {error&&<div className="cashier-alert error" role="alert">{error}</div>}{notice&&<div className="cashier-alert success" role="status" aria-live="polite"><CheckCircle2 size={16}/>{notice}<button type="button" onClick={()=>setNotice("")}><X size={14}/></button></div>}
   <div className="cashier-stat-grid">
    <article><span>Today&apos;s sales</span><strong>{inr(todaySales)}</strong><small>Orders created today</small></article>
    <article><span>Collected today</span><strong>{inr(collectedToday)}</strong><small>Verified payments only</small></article>
@@ -135,7 +137,7 @@ export default function CashierPage(){
   {tab==="overview"&&<section className="cashier-panel cashier-quick-panel"><div className="cashier-panel-heading"><div><span>QUICK ACCESS</span><h2>Cashier tools</h2></div></div><div className="cashier-quick-grid"><button type="button" onClick={()=>{setTab("billing");location.hash="billing";}}><IndianRupee size={19}/><strong>Collect a payment</strong><small>Open an unpaid bill</small></button><button type="button" onClick={()=>{setTab("shift");location.hash="shift";}}><Clock3 size={19}/><strong>Shift reconciliation</strong><small>Cash in, cash out and close</small></button><button type="button" onClick={()=>{setTab("payments");location.hash="payments";}}><Activity size={19}/><strong>Payment ledger</strong><small>View verified collections</small></button></div></section>}
  </section>
  {selected&&<div className="cashier-modal-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setSelected(null);}}><section className="cashier-bill-modal" role="dialog" aria-modal="true" aria-labelledby="cashier-bill-title">
-  <header><div><span>TABLE {selected.table_code||"—"} · ORDER #{selected.order_no}</span><h2 id="cashier-bill-title">Bill details</h2></div><button type="button" onClick={()=>setSelected(null)} aria-label="Close"><X size={18}/></button></header>
+  <header><div><span>TABLE {selected.table_code||"—"} · ORDER #{selected.order_no}</span><h2 id="cashier-bill-title">Bill details</h2></div><button ref={closeBillRef} type="button" onClick={()=>setSelected(null)} aria-label="Close bill details"><X size={18}/></button></header>
   <div className="cashier-bill-items">{selectedItems.map(i=><div key={i.id}><div><strong>{i.name_snapshot}{i.variant_name_snapshot?" · "+i.variant_name_snapshot:""}</strong><small>{i.instructions||" "}</small><small>{i.quantity} × {inr(i.unit_price_paise)}</small></div><b>{inr(i.line_total_paise)}</b></div>)}</div>
   <div className="cashier-bill-totals"><div><span>Subtotal</span><b>{inr(selected.subtotal_paise)}</b></div>{selected.discount_paise>0&&<div><span>Discount</span><b>−{inr(selected.discount_paise)}</b></div>}<div><span>Tax</span><b>{inr(selected.tax_paise)}</b></div><div><span>Service charge & fees</span><b>{inr(selected.service_charge_paise+selected.fees_paise)}</b></div><div className="grand"><span>Total</span><strong>{inr(selected.total_paise)}</strong></div><div className="grand due-row"><span>Remaining</span><strong>{inr(selectedDue)}</strong></div></div>
   {selectedDue>0&&selected.status!=="cancelled"?<div className="cashier-payment-form"><div className="cashier-payment-heading"><h3>Collect payment</h3><span>{inr(selectedDue)} due</span></div><div className="cashier-methods">{methods.map(m=><button key={m.id} type="button" className={method===m.id?"active":""} onClick={()=>setMethod(m.id)}>{m.label}</button>)}</div><div className="cashier-amount-tools"><label>Amount (₹)<input aria-label="Payment amount in rupees" value={amount} onChange={e=>setAmount(e.target.value)} inputMode="decimal" placeholder="0.00"/><small>Enter any amount up to the balance due</small></label><div><button type="button" onClick={()=>setAmount((selectedDue/100).toFixed(2))}>Full balance</button><button type="button" onClick={()=>setAmount((Math.floor(selectedDue/2)/100).toFixed(2))}>Half balance</button></div></div>{method!=="cash"&&<label>Payment reference / UTR<input aria-label="UPI or card payment reference" value={reference} onChange={e=>setReference(e.target.value)} placeholder="Enter verified transaction reference"/></label>}<small className="cashier-verification-note">UPI/card is recorded manually only after you confirm the successful transaction in the payment app or terminal. TapMenu does not verify bank settlement automatically.</small><button type="button" disabled={busy} onClick={()=>void collectPayment()}>{busy?<LoaderCircle size={16}/>:<CheckCircle2 size={16}/>} Record received payment</button></div>:selected.status==="cancelled"?<div className="cashier-cancelled-note">This order is cancelled. Payment collection is disabled.</div>:selectedDue>0?<div className="cashier-cancelled-note">This bill has an outstanding balance.</div>:<div className="cashier-paid-note"><CheckCircle2 size={17}/> This bill is fully paid.</div>}
