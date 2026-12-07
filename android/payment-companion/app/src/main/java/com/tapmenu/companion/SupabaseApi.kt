@@ -40,9 +40,9 @@ class SupabaseApi {
     fun loadOwnerWorkspace(session: TapMenuSession): OwnerWorkspace {
         val context = request("/rest/v1/rpc/get_my_billing_context", "POST", JSONObject(), session.accessToken)
         val memberships = context.optJSONArray("memberships") ?: JSONArray()
-        val owners = (0 until memberships.length()).mapNotNull { memberships.optJSONObject(it) }
-            .filter { it.optString("role") == "owner" && it.optString("status") == "active" }
-        if (owners.size != 1) {
+        val allMemberships = (0 until memberships.length()).mapNotNull { memberships.optJSONObject(it) }
+        val owners = allMemberships.filter { it.optString("role") == "owner" && it.optString("status") == "active" }
+        if (allMemberships.size != 1 || owners.size != 1) {
             throw IOException(
                 if (owners.isEmpty()) "This account does not have an active Owner workspace."
                 else "Use an Owner account linked to one restaurant workspace."
