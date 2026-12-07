@@ -11,7 +11,8 @@ type Membership={restaurant_id:string;name:string;role:string;status?:string;sub
 type Plan={id:string;code:string;name:string;description:string;price_paise:number;billing_interval:string;features:string[];limits:Record<string,number>};
 type Subscription={id:string;status:string;starts_at:string;current_period_end:string|null;subscription_plans:Plan|null};
 type BillingSettings={whatsapp_number:string;qr_image_url:string;payment_instructions:string};
-type PaymentSubmission={id:string;amount_paise:number;utr_reference:string;status:string;proof_url:string;customer_note:string;admin_note:string;created_at:string;subscription_plans:Pick<Plan,"name"|"billing_interval">|null};\ntype GatewayPayment={mode:"upi_qr"|"checkout";keyId:string;orderId?:string;submissionId:string;amount:number;currency:string;planName:string;description:string;qrCodeId?:string;qrImageUrl?:string;qrShortUrl?:string;closeBy?:number};
+type PaymentSubmission={id:string;amount_paise:number;utr_reference:string;status:string;proof_url:string;customer_note:string;admin_note:string;created_at:string;subscription_plans:Pick<Plan,"name"|"billing_interval">|null};
+type GatewayPayment={mode:"upi_qr"|"checkout";keyId:string;orderId?:string;submissionId:string;amount:number;currency:string;planName:string;description:string;qrCodeId?:string;qrImageUrl?:string;qrShortUrl?:string;closeBy?:number};
 const money=(n:number)=>new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR",maximumFractionDigits:0}).format(n/100);
 const date=(v:string|null)=>v?new Date(v).toLocaleDateString("en-IN",{day:"2-digit",month:"long",year:"numeric"}):"—";
 export default function BillingPage(){
@@ -119,7 +120,9 @@ export default function BillingPage(){
   return ()=>window.clearInterval(timer);
  },[gatewayPayment,checkGatewayPayment]);
  const currentPeriodActive=Boolean(subscription&&(subscription.status==="active"||subscription.status==="trialing")&&(!subscription.current_period_end||new Date(subscription.current_period_end)>new Date()));
- const recentPending=payments.filter(p=>p.status==="pending");\n const gatewayPending=recentPending.filter(p=>p.customer_note?.startsWith("[TAPMENU_RAZORPAY]"));\n const manualPending=recentPending.filter(p=>!p.customer_note?.startsWith("[TAPMENU_RAZORPAY]"));
+ const recentPending=payments.filter(p=>p.status==="pending");
+ const gatewayPending=recentPending.filter(p=>p.customer_note?.startsWith("[TAPMENU_RAZORPAY]"));
+ const manualPending=recentPending.filter(p=>!p.customer_note?.startsWith("[TAPMENU_RAZORPAY]"));
  const recentApproved=payments.filter(p=>p.status==="approved");
  const recentRejected=payments.filter(p=>p.status==="rejected");
  const pendingAmount=recentPending.reduce((sum,p)=>sum+(p.amount_paise||0),0);
