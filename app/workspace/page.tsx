@@ -80,6 +80,7 @@ export default function DashboardPage() {
   const [lowStockCount, setLowStockCount] = useState(0);
   const [dashboardLoading, setDashboardLoading] = useState(true);
   const [dashboardError, setDashboardError] = useState("");
+  const [dashboardWarnings, setDashboardWarnings] = useState<string[]>([]);
   const [dashboardRealtimeStatus, setDashboardRealtimeStatus] = useState<"connecting"|"live"|"offline">("connecting");
   useEffect(()=>{const timer=window.setInterval(()=>setClockNow(Date.now()),30000);return()=>window.clearInterval(timer);},[]);
   useEffect(() => {
@@ -106,6 +107,8 @@ export default function DashboardPage() {
       if (!supabase) return;
       if (!hasLoaded) setDashboardLoading(true);
       setDashboardError("");
+      setDashboardWarnings([]);
+      const warn = (message: string) => setDashboardWarnings(current => current.includes(message) ? current : [...current, message]);
       const [{ data: context, error: contextError }, { data: authData }] = await Promise.all([
         supabase.rpc("get_my_tapmenu_context"),
         supabase.auth.getUser(),
@@ -172,27 +175,31 @@ export default function DashboardPage() {
       if (cancelled) return;
       if (ordersError) { setDashboardError(ordersError.message); setDashboardLoading(false); return; }
       const allOrders = (rows ?? []).filter(row => branchFilter === "all" || (branchFilter === "unassigned" ? !row.branch_id : row.branch_id === branchFilter));
-      const {data:queueRows}=await supabase.from("orders").select("status,created_at,payment_status,total_paise,branch_id").eq("restaurant_id",selected.restaurant_id).not("status","in",'("completed","cancelled","rejected")').order("created_at",{ascending:true}).limit(200);
+      const {data:queueRows,error:queueError}=await supabase.from("orders").select("status,created_at,payment_status,total_paise,branch_id").eq("restaurant_id",selected.restaurant_id).not("status","in",'("completed","cancelled","rejected")').order("created_at",{ascending:true}).limit(200);
       if(cancelled)return;
+      if(queueError)warn("Live order queue could not be loaded; overdue and payment follow-up counts may be incomplete.");
       setActiveQueueRows((queueRows??[]).filter(row=>branchFilter==="all"||(branchFilter==="unassigned"?!row.branch_id:row.branch_id===branchFilter)).map(row=>({status:row.status,created_at:row.created_at,payment_status:row.payment_status,total_paise:Number(row.total_paise||0)})));
-      const {data:feedbackRows}=await supabase.from("customer_feedback").select("rating,order_id").eq("restaurant_id",selected.restaurant_id).gte("created_at",start).lt("created_at",end);
+      const {data:feedbackRows,error:feedbackError}=await supabase.from("customer_feedback").select("rating,order_id").eq("restaurant_id",selected.restaurant_id).gte("created_at",start).lt("created_at",end);
       if(cancelled)return;
+      if(feedbackError)warn("Guest feedback could not be loaded; satisfaction metrics are incomplete.");
       const feedbackOrderIds=[...new Set((feedbackRows??[]).map(row=>row.order_id).filter((id):id is string=>Boolean(id)))];
-      const {data:feedbackOrders}=branchFilter==="all"||feedbackOrderIds.length===0?{data:[]} : await supabase.from("orders").select("id,branch_id").eq("restaurant_id",selected.restaurant_id).in("id",feedbackOrderIds);
+      const {data:feedbackOrders,error:feedbackOrdersError}=branchFilter==="all"||feedbackOrderIds.length===0?{data:[],error:null} : await supabase.from("orders").select("id,branch_id").eq("restaurant_id",selected.restaurant_id).in("id",feedbackOrderIds);
       if(cancelled)return;
+      if(feedbackOrdersError)warn("Branch attribution for guest feedback could not be loaded.");
       const feedbackBranchByOrder=new Map((feedbackOrders??[]).map(order=>[order.id,order.branch_id]));
       const scopedFeedback=(feedbackRows??[]).filter(row=>branchFilter==="all"||(!!row.order_id&&(branchFilter==="unassigned"?feedbackBranchByOrder.get(row.order_id)===null:feedbackBranchByOrder.get(row.order_id)===branchFilter)));
       setGuestFeedbackCount(scopedFeedback.length);
       setGuestRating(scopedFeedback.length?scopedFeedback.reduce((sum,row)=>sum+Number(row.rating||0),0)/scopedFeedback.length:null);
       setAveragePrepMinutes(null);
       if (allOrders.length) {
-        const { data: prepRows } = await supabase.from("kitchen_order_items")
+        const { data: prepRows, error: prepError } = await supabase.from("kitchen_order_items")
           .select("order_id,started_at,ready_at")
           .eq("restaurant_id", selected.restaurant_id)
           .in("order_id", allOrders.map(row => row.id))
           .not("started_at", "is", null)
           .not("ready_at", "is", null);
         if (cancelled) return;
+        if (prepError) warn("Kitchen preparation timings could not be loaded.");
         const ticketTimes = new Map<string, { start: number; end: number }>();
         (prepRows ?? []).forEach(row => {
           const startAt = Date.parse(row.started_at ?? "");
@@ -221,8 +228,9 @@ export default function DashboardPage() {
       setTakeawayOrders(allOrders.length - dineIn);
       const recent = allOrders.slice(0, 5);
       const ids = recent.map(row => row.id);
-      const { data: itemRows } = ids.length ? await supabase.from("order_items").select("order_id,name_snapshot,quantity").in("order_id", ids) : { data: [] };
+      const { data: itemRows, error: itemRowsError } = ids.length ? await supabase.from("order_items").select("order_id,name_snapshot,quantity").in("order_id", ids) : { data: [], error: null };
       if (cancelled) return;
+      if (itemRowsError) warn("Recent order item details could not be loaded.");
       const itemsByOrder = new Map<string, string[]>();
       (itemRows ?? []).forEach(item => {
         const list = itemsByOrder.get(item.order_id) ?? [];
@@ -238,16 +246,23 @@ export default function DashboardPage() {
       let tableCountQuery = supabase.from("tables").select("id", { count: "exact", head: true }).eq("restaurant_id", selected.restaurant_id);
       if (branchFilter === "unassigned") tableCountQuery = tableCountQuery.is("branch_id", null);
       else if (branchFilter !== "all") tableCountQuery = tableCountQuery.eq("branch_id", branchFilter);
-      const { count: totalTables } = await tableCountQuery;
+      const { count: totalTables, error: tableCountError } = await tableCountQuery;
       if (cancelled) return;
-      setTableCount(totalTables ?? 0);
-      const { data: stockRows } = await supabase.from("inventory_items")
+      if (tableCountError) { warn("Table count could not be loaded."); setTableCount(null); }
+      else setTableCount(totalTables ?? 0);
+      const { data: stockRows, error: stockError } = await supabase.from("inventory_items")
         .select("id,name,stock,low_stock_at,unit").eq("restaurant_id", selected.restaurant_id).eq("active", true);
       if (cancelled) return;
-      const lowItems = ((stockRows ?? []) as LowStockItem[]).filter(item => Number(item.stock) <= Number(item.low_stock_at))
-        .sort((a,b) => Number(a.stock)-Number(b.stock));
-      setLowStockCount(lowItems.length);
-      setLowStockItems(lowItems.slice(0,5));
+      if (stockError) {
+        warn("Inventory levels could not be loaded; low-stock status is unknown.");
+        setLowStockCount(0);
+        setLowStockItems([]);
+      } else {
+        const lowItems = ((stockRows ?? []) as LowStockItem[]).filter(item => Number(item.stock) <= Number(item.low_stock_at))
+          .sort((a,b) => Number(a.stock)-Number(b.stock));
+        setLowStockCount(lowItems.length);
+        setLowStockItems(lowItems.slice(0,5));
+      }
 
       setDashboardLoading(false);
       hasLoaded = true;
@@ -339,9 +354,11 @@ export default function DashboardPage() {
           <><div className="chart-y"><span>₹10k</span><span>₹7.5k</span><span>₹5k</span><span>₹2.5k</span><span>₹0</span></div><div className="chart-main"><div className="chart-gridlines"><i/><i/><i/><i/><i/></div><svg viewBox="0 0 720 190" preserveAspectRatio="none" className="revenue-chart"><defs><linearGradient id="chartFill" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor="#a62d49" stopOpacity=".22"/><stop offset="100%" stopColor="#a62d49" stopOpacity="0"/></linearGradient></defs><path d={`M ${revenueChart.map((v,i)=>`${i*31.3},${180-v*1.55}`).join(" L ")} L 720 190 L 0 190 Z`} fill="url(#chartFill)"/><polyline points={revenueChart.map((v,i)=>`${i*31.3},${180-v*1.55}`).join(" ")} fill="none" stroke="#a62d49" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"/></svg><div className="chart-x"><span>12 AM</span><span>4 AM</span><span>8 AM</span><span>12 PM</span><span>4 PM</span><span>8 PM</span><span>11 PM</span></div></div></>}
       </div></section>
       <section className="panel channel-panel"><div className="panel-head"><div><h3>Order channels</h3><p>Where your guests order from</p></div><button className="more-btn"><MoreHorizontal size={18}/></button></div><div className="donut-wrap"><div className="donut" style={{background:`conic-gradient(#873047 0 ${todayOrders ? dineInOrders/todayOrders*100 : 0}%,#dba978 ${todayOrders ? dineInOrders/todayOrders*100 : 0}% 100%)`}}><div><strong>{todayOrders}</strong><span>Today</span></div></div></div><div className="channel-legend"><div><i className="legend-dot qr"/><span>QR dine-in</span><strong>{dineInOrders} <small>{todayOrders ? Math.round(dineInOrders/todayOrders*100) : 0}%</small></strong></div><div><i className="legend-dot takeaway"/><span>Takeaway</span><strong>{takeawayOrders} <small>{todayOrders ? Math.round(takeawayOrders/todayOrders*100) : 0}%</small></strong></div><div><i className="legend-dot online"/><span>Other</span><strong>0 <small>0%</small></strong></div></div></section></div>
+      {dashboardWarnings.length>0&&<section role="status" aria-live="polite" style={{margin:"18px 0",padding:"14px 16px",border:"1px solid #e8c99d",borderRadius:13,background:"#fff9ef",color:"#694b26"}}><strong style={{fontSize:12}}>Some dashboard data is unavailable</strong><p style={{fontSize:10,lineHeight:1.6,margin:"5px 0 8px"}}>The dashboard is showing the data it could retrieve. Check these sections before relying on the totals:</p><ul style={{margin:0,paddingLeft:18,fontSize:10,lineHeight:1.7}}>{dashboardWarnings.map(message=><li key={message}>{message}</li>)}</ul></section>}
       <section className="panel dashboard-stock-panel"><div className="panel-head"><div><h3><AlertTriangle size={16}/> Low stock watch <span className="stock-count-pill">{lowStockCount}</span></h3><p>Restaurant-wide inventory · active ingredients at or below reorder level</p></div><button className="view-all" onClick={()=>router.push("/inventory")}>Open inventory <ChevronRight size={15}/></button></div>
-        {dashboardLoading?<div className="empty-orders">Checking stock levels…</div>:lowStockItems.length===0?<div className="dashboard-stock-clear"><span>All active stock is above its reorder level.</span></div>:<div className="dashboard-stock-list">{lowStockItems.map(item=><div key={item.id}><span><strong>{item.name}</strong><small>Reorder at {Number(item.low_stock_at).toLocaleString("en-IN")} {item.unit}</small></span><b>{Number(item.stock).toLocaleString("en-IN")} {item.unit}</b></div>)}</div>}
+        {dashboardLoading?<div className="empty-orders">Checking stock levels…</div>:dashboardWarnings.some(message=>message.startsWith("Inventory levels"))?<div className="empty-orders">Inventory data unavailable. Open inventory to retry.</div>:lowStockItems.length===0?<div className="dashboard-stock-clear"><span>All active stock is above its reorder level.</span></div>:<div className="dashboard-stock-list">{lowStockItems.map(item=><div key={item.id}><span><strong>{item.name}</strong><small>Reorder at {Number(item.low_stock_at).toLocaleString("en-IN")} {item.unit}</small></span><b>{Number(item.stock).toLocaleString("en-IN")} {item.unit}</b></div>)}</div>}
       </section>
+      <section aria-label="Owner action centre" style={{margin:"18px 0",padding:18,border:"1px solid #eadfe2",borderRadius:16,background:"linear-gradient(135deg,#fff 0%,#fbf5f1 100%)"}}><div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,flexWrap:"wrap",marginBottom:13}}><div><span style={{fontSize:9,fontWeight:900,letterSpacing:1.3,color:"#a05a70"}}>OWNER WORKFLOW</span><h3 style={{margin:"5px 0",fontSize:17,color:"#35232c"}}>Today’s action centre</h3><p style={{margin:0,fontSize:10,color:"#8d7d83"}}>Prioritised follow-ups based on the latest restaurant records.</p></div><button type="button" className="view-all" onClick={()=>router.push("/analytics")}>Open business insights <ChevronRight size={14}/></button></div><div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(180px,1fr))",gap:10}}><article style={{padding:13,border:"1px solid #f0e5e7",borderRadius:12,background:"#fff"}}><span style={{fontSize:9,color:"#987d87",fontWeight:800}}>OVERDUE ORDERS</span><strong style={{display:"block",fontSize:23,color:overdueQueueRows.length?"#a43b35":"#35232c",marginTop:5}}>{dashboardLoading?"—":overdueQueueRows.length}</strong><p style={{fontSize:10,color:"#8b7c82",margin:"4px 0 10px"}}>{overdueQueueRows.length?"Review orders waiting more than 20 minutes":"No overdue active orders detected"}</p><button type="button" className="view-all" onClick={()=>router.push("/orders")}>Review order desk <ChevronRight size={13}/></button></article><article style={{padding:13,border:"1px solid #f0e5e7",borderRadius:12,background:"#fff"}}><span style={{fontSize:9,color:"#987d87",fontWeight:800}}>PAYMENT FOLLOW-UP</span><strong style={{display:"block",fontSize:23,color:unpaidQueueRows.length?"#9a642a":"#35232c",marginTop:5}}>{dashboardLoading?"—":unpaidQueueRows.length}</strong><p style={{fontSize:10,color:"#8b7c82",margin:"4px 0 10px"}}>{currency(unpaidQueueRows.reduce((sum,row)=>sum+row.total_paise,0))} due on active orders</p><button type="button" className="view-all" onClick={()=>router.push("/orders")}>Collect pending bills <ChevronRight size={13}/></button></article><article style={{padding:13,border:"1px solid #f0e5e7",borderRadius:12,background:"#fff"}}><span style={{fontSize:9,color:"#987d87",fontWeight:800}}>LOW-STOCK ITEMS</span><strong style={{display:"block",fontSize:23,color:lowStockCount?"#a43b35":"#35232c",marginTop:5}}>{dashboardLoading?"—":lowStockCount}</strong><p style={{fontSize:10,color:"#8b7c82",margin:"4px 0 10px"}}>{lowStockCount?"Check reorder levels before service":"No low-stock alerts in loaded inventory"}</p><button type="button" className="view-all" onClick={()=>router.push("/inventory")}>Review inventory <ChevronRight size={13}/></button></article><article style={{padding:13,border:"1px solid #f0e5e7",borderRadius:12,background:"#fff"}}><span style={{fontSize:9,color:"#987d87",fontWeight:800}}>GUEST SATISFACTION</span><strong style={{display:"block",fontSize:23,color:guestRating!==null&&guestRating<3.5?"#a43b35":"#35232c",marginTop:5}}>{dashboardLoading?"—":guestRating===null?"—":guestRating.toFixed(1)+"/5"}</strong><p style={{fontSize:10,color:"#8b7c82",margin:"4px 0 10px"}}>{guestFeedbackCount} ratings recorded today</p><button type="button" className="view-all" onClick={()=>router.push("/analytics")}>Read guest feedback <ChevronRight size={13}/></button></article></div></section>
       <section className="panel orders-panel"><div className="panel-head"><div><h3>Today’s order activity <span className="live-pill"><i/> {dashboardRealtimeStatus==="live"?"LIVE":dashboardRealtimeStatus==="offline"?"OFFLINE":"SYNCING"}</span></h3><p>Stay on top of every guest order</p></div><button className="view-all" onClick={()=>router.push("/orders")}>View all orders <ChevronRight size={15}/></button></div>{dashboardError && <div className="dashboard-alert" role="status">{dashboardError}</div>}<div className="orders-table"><div className="order-row order-header"><span>ORDER</span><span>TABLE / TYPE</span><span>ITEMS</span><span>AMOUNT</span><span>STATUS</span><span>TIME</span><span/></div>{liveOrders.map((o)=> <div className="order-row" key={o.id}><strong className="order-id">#{o.orderNo || o.id.slice(0,8)}</strong><span className="guest-name">{o.table}<small>{o.paymentStatus || "Payment status pending"}</small></span><span className="order-items">{o.items}</span><strong className="order-amount">{currency(o.amount)}</strong><span><i className={`status-pill ${statusTone(o.status)}`}>{o.status}</i></span><span className="order-time"><Clock3 size={13}/>{timeAgo(o.createdAt)}</span><button className="row-more" aria-label={`Order ${o.orderNo}`}><MoreHorizontal size={17}/></button></div>)}{!dashboardLoading && liveOrders.length===0 && <div className="empty-orders">No orders have been recorded today yet.</div>}{dashboardLoading && <div className="empty-orders">Loading live order activity…</div>}</div></section>
       <footer className="footer"><span>© 2026 TapMenu Technologies</span><span><LifeBuoy size={13}/> Help centre <span className="footer-dot">·</span> <CircleHelp size={13}/> Documentation</span><span>Made for better hospitality <span className="footer-heart">✦</span></span></footer>
       </div>
