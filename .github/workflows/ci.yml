@@ -26,5 +26,7 @@ jobs:
         run: npm run verify:pwa
       - name: Verify dining table seat layouts
         run: npm run verify:seat-layout
+      - name: Verify order and Kitchen state machine
+        run: npm run verify:order-state
       - name: Build Next.js app
         run: npm run build

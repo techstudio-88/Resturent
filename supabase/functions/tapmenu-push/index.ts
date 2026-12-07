@@ -20,7 +20,7 @@ function targetRoles(type:string):string[]{
  return ["owner","manager"];
 }
 function targetUrl(record:Record<string,unknown>):string{const type=String(record.type||""),id=typeof record.order_id==="string"?record.order_id:"";if(id&&(type==="new_order"||type.startsWith("order_")))return `/orders?orderId=${encodeURIComponent(id)}`;if(type==="assist"||type==="service_request"||type==="service_request_update")return "/service-requests";if(type.includes("payment")||type==="cash_variance")return "/cashier";if(type.includes("stock"))return "/inventory";return "/workspace";}
-async function send(table:"push_subscriptions"|"guest_push_subscriptions",subscriptions:Array<{id:string;endpoint:string;p256dh:string;auth:string}>,notification:Record<string,unknown>){let delivered=0;const expired:string[]=[];await Promise.all(subscriptions.map(async s=>{try{await webpush.sendNotification({endpoint:s.endpoint,keys:{p256dh:s.p256dh,auth:s.auth}},JSON.stringify(notification),{TTL:120,urgency:"high"});delivered++;}catch(e){const status=(e as {statusCode?:number}).statusCode;if(status===404||status===410)expired.push(s.id);else console.error("Push delivery failed",status||"unknown");}}));if(expired.length){const ids=expired.map(id=>`"${id}"`).join(",");await rest(`${table}?id=in.(${encodeURIComponent(ids)})`,{method:"DELETE"});}return {delivered,expired:expired.length};}
+async function send(table:"push_subscriptions",subscriptions:Array<{id:string;endpoint:string;p256dh:string;auth:string}>,notification:Record<string,unknown>){let delivered=0;const expired:string[]=[];await Promise.all(subscriptions.map(async s=>{try{await webpush.sendNotification({endpoint:s.endpoint,keys:{p256dh:s.p256dh,auth:s.auth}},JSON.stringify(notification),{TTL:120,urgency:"high"});delivered++;}catch(e){const status=(e as {statusCode?:number}).statusCode;if(status===404||status===410)expired.push(s.id);else console.error("Push delivery failed",status||"unknown");}}));if(expired.length){const ids=expired.map(id=>`"${id}"`).join(",");await rest(`${table}?id=in.(${encodeURIComponent(ids)})`,{method:"DELETE"});}return {delivered,expired:expired.length};}
 Deno.serve(async request=>{
  if(request.method!=="POST")return json({error:"Method not allowed"},405);
  if(!supabaseUrl||!serviceKey)return json({error:"Push service is not configured"},503);
@@ -33,15 +33,7 @@ Deno.serve(async request=>{
   const restaurantId=String(record.restaurant_id||"");if(!/^[0-9a-f-]{36}$/i.test(restaurantId))return json({error:"Invalid restaurant"},400);
   webpush.setVapidDetails(secrets.tapmenu_vapid_subject,secrets.tapmenu_vapid_public_key,secrets.tapmenu_vapid_private_key);
   const type=String(record.type||"update"),orderId=typeof record.order_id==="string"?record.order_id:"";
-  if(type.startsWith("guest_")){
-   if(!orderId)return json({delivered:0,reason:"Guest event has no order"});
-   const [subs,orders]=await Promise.all([
-    rest(`guest_push_subscriptions?restaurant_id=eq.${restaurantId}&order_id=eq.${encodeURIComponent(orderId)}&select=id,endpoint,p256dh,auth`) as Promise<Array<{id:string;endpoint:string;p256dh:string;auth:string}>>,
-    rest(`orders?id=eq.${encodeURIComponent(orderId)}&select=public_token,order_no`) as Promise<Array<{public_token:string;order_no:number}>>
-   ]);
-   if(!subs.length||!orders.length)return json({delivered:0,reason:"No customer device subscribed"});
-   return json(await send("guest_push_subscriptions",subs,{title:String(record.title||"Your order update").slice(0,90),body:String(record.body||"Open TapMenu to follow your order.").slice(0,180),icon:"/icons/icon-192.png",badge:"/icons/icon-192.png",tag:`tapmenu-guest-${orderId}-${type}`,renotify:true,data:{url:`/track/${encodeURIComponent(orders[0].public_token)}`,orderId}}));
-  }
+  if(type.startsWith("guest_"))return json({delivered:0,reason:"Customer push notifications are disabled"});
   const members=await rest(`restaurant_members?restaurant_id=eq.${restaurantId}&is_active=eq.true&select=user_id,role`) as Array<{user_id:string;role:string}>;
   const roles=targetRoles(type),targetId=typeof record.target_id==="string"?record.target_id:null;
   const ids=members.filter(m=>targetId?m.user_id===targetId:roles.includes(m.role)).map(m=>m.user_id);
