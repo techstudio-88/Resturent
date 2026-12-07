@@ -27,6 +27,8 @@ export default function PlatformPage(){
  const [plans,setPlans]=useState<Plan[]>([]);const [restaurants,setRestaurants]=useState<Restaurant[]>([]);const [subscriptions,setSubscriptions]=useState<Subscription[]>([]);const [audit,setAudit]=useState<Audit[]>([]);const [requests,setRequests]=useState<BillingRequest[]>([]);const [replyDrafts,setReplyDrafts]=useState<Record<string,string>>({});const [requestBusy,setRequestBusy]=useState("");
  const [payments,setPayments]=useState<PaymentSubmission[]>([]);const [paymentNotes,setPaymentNotes]=useState<Record<string,string>>({});const [paymentBusy,setPaymentBusy]=useState("");const [paymentFilter,setPaymentFilter]=useState("pending");const [paymentQuery,setPaymentQuery]=useState("");
  const [billingSettings,setBillingSettings]=useState<BillingSettings>({whatsapp_number:"",qr_image_url:"",payment_instructions:"Pay using the QR code and submit your UTR/reference number below."});const [settingsSaving,setSettingsSaving]=useState(false);
+ const [qrUpload,setQrUpload]=useState<File|null>(null);const [qrImageFailed,setQrImageFailed]=useState(false);const [qrUploadPreview,setQrUploadPreview]=useState("");
+ useEffect(()=>()=>{if(qrUploadPreview.startsWith("blob:"))URL.revokeObjectURL(qrUploadPreview);},[qrUploadPreview]);
  const [query,setQuery]=useState("");const [tenantStatusFilter,setTenantStatusFilter]=useState("all");const [auditQuery,setAuditQuery]=useState("");
  const [subscriptionQuery,setSubscriptionQuery]=useState("");const [requestQuery,setRequestQuery]=useState("");const [requestFilter,setRequestFilter]=useState("open");const [planQuery,setPlanQuery]=useState("");const [planFilter,setPlanFilter]=useState("all");
  const [form,setForm]=useState(emptyForm);const [editor,setEditor]=useState(false);const [subscriptionEditor,setSubscriptionEditor]=useState<SubscriptionEditorState|null>(null);const [subscriptionBusy,setSubscriptionBusy]=useState(false);const [subscriptionStatusFilter,setSubscriptionStatusFilter]=useState("all");
@@ -128,8 +130,23 @@ export default function PlatformPage(){
   setSubscriptionEditor(null);setNotice(current.restaurantName+" subscription updated to "+current.status+". The action was recorded in the platform audit trail.");await load();
  }
  async function saveBillingSettings(){const supabase=getSupabaseBrowserClient();if(!supabase)return;setSettingsSaving(true);setError("");setNotice("");
-  const {data:saved,error:e}=await supabase.from("platform_billing_settings").update({...billingSettings,updated_at:new Date().toISOString()}).eq("id",true).select("id").maybeSingle();
-  setSettingsSaving(false);if(e){setError(e.message);return;}if(!saved){setError("Billing settings were not updated. Check admin permission and try again.");return;}setNotice("WhatsApp and QR payment settings saved.");await load();
+  let nextQrUrl=billingSettings.qr_image_url.trim();const previousQrUrl=billingSettings.qr_image_url;let uploadedQrPath="";
+  if(qrUpload){
+   const mimeToExtension:Record<string,string>={"image/jpeg":"jpg","image/png":"png","image/webp":"webp"};
+   const extension=mimeToExtension[qrUpload.type];
+   if(!extension||qrUpload.size>2*1024*1024){setSettingsSaving(false);setError("QR image must be JPG, PNG or WebP and no larger than 2 MB.");return;}
+   const objectPath="platform/payment-qr-"+crypto.randomUUID()+"."+extension;
+   const {error:uploadError}=await supabase.storage.from("tapmenu-platform-assets").upload(objectPath,qrUpload,{upsert:false,contentType:qrUpload.type,cacheControl:"3600"});
+   if(uploadError){setSettingsSaving(false);setError("QR upload failed: "+uploadError.message);return;}
+   uploadedQrPath=objectPath;nextQrUrl=supabase.storage.from("tapmenu-platform-assets").getPublicUrl(objectPath).data.publicUrl;
+  }
+  if(nextQrUrl&&!nextQrUrl.toLowerCase().startsWith("https://")){setSettingsSaving(false);setError("QR image URL must use HTTPS, or upload the QR image directly.");return;}
+  const {data:saved,error:e}=await supabase.from("platform_billing_settings").update({...billingSettings,qr_image_url:nextQrUrl,updated_at:new Date().toISOString()}).eq("id",true).select("id").maybeSingle();
+  setSettingsSaving(false);if(e){if(uploadedQrPath)await supabase.storage.from("tapmenu-platform-assets").remove([uploadedQrPath]);setError(e.message);return;}if(!saved){if(uploadedQrPath)await supabase.storage.from("tapmenu-platform-assets").remove([uploadedQrPath]);setError("Billing settings were not updated. Check admin permission and try again.");return;}
+  const storageMarker="/storage/v1/object/public/tapmenu-platform-assets/";
+  const oldStoredPath=previousQrUrl.includes(storageMarker)?decodeURIComponent(previousQrUrl.split(storageMarker)[1].split("?")[0]):"";
+  if(qrUpload&&oldStoredPath.startsWith("platform/"))await supabase.storage.from("tapmenu-platform-assets").remove([oldStoredPath]);
+  setQrUpload(null);setQrUploadPreview("");setQrImageFailed(false);setNotice("Payment QR and WhatsApp settings saved. Owner billing now uses the published QR image.");await load();
  }
  async function reviewPayment(payment:PaymentSubmission,decision:"approve"|"reject"){const supabase=getSupabaseBrowserClient();if(!supabase)return;
   const note=(paymentNotes[payment.id]??payment.admin_note??"").trim();
@@ -188,6 +205,9 @@ export default function PlatformPage(){
  return <main className="saas-page"><header className="saas-topbar"><div className="saas-brand"><span className="saas-brand-mark">t.</span>tapmenu<span className="period">.</span><span style={{fontSize:8,letterSpacing:1.2,color:"#d9b5c0",marginLeft:5}}>CONTROL CENTRE</span></div><div className="saas-top-actions"><button onClick={()=>void load()}><RefreshCw size={13}/> Refresh</button><button onClick={async()=>{await getSupabaseBrowserClient()?.auth.signOut();router.replace("/login");}}><LogOut size={13}/> Sign out</button></div></header>
  <div className="saas-wrap" id="overview"><div className="saas-eyebrow">PLATFORM OPERATIONS / SUPER ADMIN</div><h1 className="saas-title">Your SaaS business, <span style={{color:"#a62d49"}}>at a glance.</span></h1><p className="saas-subtitle">Manage restaurant tenants, subscription catalogue and platform activity from one secure console.</p>
  {error&&<div className="saas-alert error">{error}</div>}{notice&&<div className="saas-alert success">{notice}</div>}
+ <nav className="platform-quick-actions" aria-label="Super Admin quick actions">
+  <a href="#tenants"><Store size={15}/> Restaurants</a><a href="#plans"><CreditCard size={15}/> Add / edit plans</a><a href="#subscriptions"><Activity size={15}/> Subscriptions</a><a href="#payment-setup"><QrCode size={15}/> Payment QR</a><a href="#payments"><ShieldCheck size={15}/> Verify payments</a><a href="#admins"><Users size={15}/> Admin access</a><a href="#audit"><ArrowDownToLine size={15}/> Audit & export</a>
+ </nav>
  <div className="platform-kpis">
   <article className="platform-kpi"><span>TOTAL RESTAURANTS</span><strong>{restaurants.length}</strong><small>Registered tenant workspaces</small></article>
   <article className="platform-kpi"><span>ACTIVE SUBSCRIPTIONS</span><strong>{activeSubs.length}</strong><small>Paid subscriptions in good standing</small></article>
@@ -274,15 +294,15 @@ export default function PlatformPage(){
 
  <section className="platform-panel" id="payment-setup" style={{marginTop:16}}><div className="platform-panel-head"><div><h2><QrCode size={16} style={{verticalAlign:"-3px",marginRight:7}}/>Manual payment setup</h2><p>Configure the QR code and WhatsApp contact shown to restaurant owners</p></div><span className="saas-pill">UPI / QR</span></div>
   <div style={{display:"grid",gridTemplateColumns:"minmax(180px,240px) 1fr",gap:18,alignItems:"start"}}>
-   <div style={{background:"#fbf8f7",border:"1px dashed #e7dce0",borderRadius:12,minHeight:190,padding:12,display:"grid",placeItems:"center"}}>{billingSettings.qr_image_url?<img src={billingSettings.qr_image_url} alt="Configured TapMenu payment QR" style={{width:"100%",maxWidth:210,aspectRatio:"1",objectFit:"contain"}}/>:<div style={{textAlign:"center",color:"#9a8c92",fontSize:10}}><QrCode size={28}/><p>QR preview appears here</p></div>}</div>
+   <div style={{background:"#fbf8f7",border:"1px dashed #e7dce0",borderRadius:12,minHeight:190,padding:12,display:"grid",placeItems:"center"}}>{qrUploadPreview||billingSettings.qr_image_url?(!qrImageFailed?<img src={qrUploadPreview||billingSettings.qr_image_url} alt="Configured TapMenu payment QR" onError={()=>setQrImageFailed(true)} onLoad={()=>setQrImageFailed(false)} style={{width:"100%",maxWidth:210,aspectRatio:"1",objectFit:"contain"}}/>:<div style={{textAlign:"center",color:"#a62d49",fontSize:10}}><QrCode size={28}/><p>QR image could not load. Upload a fresh image.</p></div>):<div style={{textAlign:"center",color:"#9a8c92",fontSize:10}}><QrCode size={28}/><p>Upload your payment QR to preview it here</p></div>}</div>
    <div className="saas-form">
     <label>WhatsApp number (with country code)<input value={billingSettings.whatsapp_number} onChange={e=>setBillingSettings(v=>({...v,whatsapp_number:e.target.value}))} placeholder="91XXXXXXXXXX"/></label>
-    <label>Payment QR image URL<input type="url" value={billingSettings.qr_image_url} onChange={e=>setBillingSettings(v=>({...v,qr_image_url:e.target.value}))} placeholder="https://…"/></label>
+    <label>Upload QR image (recommended)<input type="file" accept="image/png,image/jpeg,image/webp" onChange={e=>{const file=e.target.files?.[0]??null;setQrUpload(file);setQrImageFailed(false);setQrUploadPreview(file?URL.createObjectURL(file):"");}}/><small style={{fontSize:9,color:"#8d7b81"}}>JPG, PNG or WebP · max 2 MB · uploads securely to TapMenu platform storage</small></label><label>Or use an HTTPS QR image URL<input type="url" value={billingSettings.qr_image_url} onChange={e=>{setBillingSettings(v=>({...v,qr_image_url:e.target.value}));setQrUpload(null);setQrUploadPreview("");setQrImageFailed(false);}} placeholder="https://…"/></label>
     <label>Instructions for customers<textarea value={billingSettings.payment_instructions} onChange={e=>setBillingSettings(v=>({...v,payment_instructions:e.target.value}))} placeholder="Scan QR, pay and submit UTR"/></label>
     <div><button className="saas-button" disabled={settingsSaving} onClick={()=>void saveBillingSettings()}>{settingsSaving?<><LoaderCircle size={13}/> Saving…</>:<><Check size={13}/> Save payment settings</>}</button></div>
    </div>
   </div>
-  <p className="saas-note" style={{marginTop:12}}>Use a secure HTTPS image URL for your QR code. The configured QR and WhatsApp contact are visible to signed-in restaurant workspaces.</p>
+  <p className="saas-note" style={{marginTop:12}}>Recommended: upload the QR image directly from your phone. It is stored in a dedicated public-read bucket; only Super Admin can upload, replace or delete it. Owners see the same saved QR in Billing.</p>
  </section>
  <section className="platform-panel" id="payments" style={{marginTop:16}}><div className="platform-panel-head"><div><h2><ShieldCheck size={16} style={{verticalAlign:"-3px",marginRight:7}}/>Payment verification queue</h2><p>Verify UTRs before activating a restaurant subscription</p></div><div style={{display:"flex",gap:8,alignItems:"center",flexWrap:"wrap"}}><span className="saas-pill trialing">{payments.filter(p=>p.status==="pending").length} pending</span><button className="saas-button secondary" onClick={exportPaymentQueue} disabled={!filteredPayments.length}><ArrowDownToLine size={13}/> Export CSV</button></div></div>
   <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(145px,1fr))",gap:9,marginBottom:12}}>
@@ -314,6 +334,7 @@ export default function PlatformPage(){
   <div className="saas-form-row"><label>Max tables<input type="number" min="0" value={form.maxTables} onChange={e=>setForm({...form,maxTables:e.target.value})}/></label><label>Max branches<input type="number" min="0" value={form.maxBranches} onChange={e=>setForm({...form,maxBranches:e.target.value})}/></label></div>
   <div className="saas-form-row"><label>Max employees<input type="number" min="0" value={form.maxEmployees} onChange={e=>setForm({...form,maxEmployees:e.target.value})}/></label><label>Max menu items<input type="number" min="0" value={form.maxMenuItems} onChange={e=>setForm({...form,maxMenuItems:e.target.value})}/></label></div>
   <label>Feature keys (comma separated)<input value={form.features} onChange={e=>setForm({...form,features:e.target.value})}/></label>
+  <div className="platform-feature-presets"><small>Quick add features</small>{["multi_branch","staff_roles","advanced_analytics","inventory_management","table_qr","online_payments","loyalty_rewards","custom_branding","priority_support","export_reports"].map(feature=><button type="button" key={feature} onClick={()=>setForm(current=>({...current,features:[...new Set([...current.features.split(",").map(value=>value.trim()).filter(Boolean),feature])].join(", ")}))}>＋ {feature.replaceAll("_"," ")}</button>)}</div>
   <label style={{display:"flex",alignItems:"center",gap:8}}><input type="checkbox" checked={form.active} onChange={e=>setForm({...form,active:e.target.checked})} style={{width:15,height:15}}/> Show this plan publicly</label>
   <div className="saas-form-actions"><button className="saas-button" disabled={saving}>{saving?<><LoaderCircle size={14}/> Saving…</>:<><Check size={14}/> Save plan</>}</button><button type="button" className="saas-button secondary" onClick={()=>setEditor(false)}>Cancel</button></div>
   </form></section></div>}

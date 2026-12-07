@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "verify:pwa": "node scripts/verify-pwa.mjs"
+    "verify:pwa": "node scripts/verify-pwa.mjs",
+    "verify:seat-layout": "node scripts/verify-seat-layout.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.6.1",

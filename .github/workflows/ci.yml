@@ -24,5 +24,7 @@ jobs:
         run: npm run lint
       - name: Verify PWA installability and cache safety
         run: npm run verify:pwa
+      - name: Verify dining table seat layouts
+        run: npm run verify:seat-layout
       - name: Build Next.js app
         run: npm run build
