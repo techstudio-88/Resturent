@@ -163,7 +163,7 @@ declare
   v_actor uuid := (select auth.uid());
   v_rows integer;
 begin
-  if v_actor is null;
+  if v_actor is null then
     raise exception 'Authentication required';
   end if;
 
