@@ -106,9 +106,9 @@ export default function LandingPage() {
       <div className="tm-section-heading centered"><span className="tm-eyebrow">GOOD TO KNOW</span><h2>Questions, <em>answered.</em></h2><p>A few details to help you decide if TapMenu is right for your restaurant.</p></div>
       <div className="tm-faq-list">
         <details><summary>Is TapMenu only a QR menu?</summary><p>No. TapMenu connects guest ordering with restaurant operations, including menu management, tables, order workflows, Kitchen Display, cashier and billing tools, team workspaces and available business insights.</p></details>
-        <details><summary>Do guests need to install an app?</summary><p>No. Guests can open the restaurant menu in their mobile browser by scanning the restaurant's QR code or tapping a supported NFC card.</p></details>
+        <details><summary>Do guests need to install an app?</summary><p>No. Guests can open the restaurant menu in their mobile browser by scanning the restaurant’s QR code or tapping a supported NFC card.</p></details>
         <details><summary>Can I explore before choosing a paid plan?</summary><p>New verified accounts can explore the available 3-day trial. Review the current plan details and included limits on the pricing page.</p></details>
-        <details><summary>Does choosing a plan activate it immediately?</summary><p>No. Paid subscriptions are activated after the restaurant's payment is reviewed and confirmed in its billing workspace.</p></details>
+        <details><summary>Does choosing a plan activate it immediately?</summary><p>No. Paid subscriptions are activated after the restaurant’s payment is reviewed and confirmed in its billing workspace.</p></details>
         <details><summary>Can my team use different workspaces?</summary><p>TapMenu provides role-based workspaces so restaurant owners, managers, waiters, kitchen staff and cashiers can access the tools intended for their role.</p></details>
       </div>
     </section>
