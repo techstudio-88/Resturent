@@ -86,10 +86,13 @@ async function activateVerifiedSubmission(submission: Record<string, any>, payme
     }, { onConflict: "restaurant_id" });
     if (subscriptionError) throw new Error("Payment is verified, but subscription activation needs a retry.");
 
-    const { error: restaurantError } = await admin.from("restaurants")
-      .update({ plan_id: submission.plan_id }).eq("id", submission.restaurant_id);
-    if (restaurantError) throw new Error("Payment is verified, but workspace plan sync needs a retry.");
   }
+
+  // Keep this sync outside the idempotency branch so a retry can repair a
+  // partial failure after the subscription row was already written.
+  const { error: restaurantError } = await admin.from("restaurants")
+    .update({ plan_id: submission.plan_id }).eq("id", submission.restaurant_id);
+  if (restaurantError) throw new Error("Payment is verified, but workspace plan sync needs a retry.");
 
   const { error: paymentUpdateError } = await admin.from("billing_payment_submissions")
     .update({
