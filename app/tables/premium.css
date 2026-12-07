@@ -1,0 +1,57 @@
+
+/* Phase 3 — table floor status hierarchy and mobile touch polish. No workflow changes. */
+.floor-page{background:radial-gradient(ellipse at 92% 0%,#f3e6e9 0%,transparent 34%),#fbf8f6}
+.floor-content{animation:floor-page-in .42s cubic-bezier(.2,.75,.25,1) both}
+.floor-topbar{border-color:#eadde1}
+.floor-heading h1{letter-spacing:-1.9px}
+.floor-stats article{position:relative;overflow:hidden;border-radius:17px;box-shadow:0 9px 26px #40152209}
+.floor-stats article:after{content:"";position:absolute;left:0;right:0;bottom:0;height:3px;background:linear-gradient(90deg,#6d1f35,#d3ad7d);opacity:.5}
+.floor-panel{border-radius:20px;box-shadow:0 12px 32px #40152208}
+.floor-map-heading{border-color:#eadde1;border-radius:16px;box-shadow:0 6px 20px #40152206}
+.floor-map-heading h3{letter-spacing:-.4px}
+.floor-map-legend{gap:12px}
+.floor-map-legend span{font-size:9px}
+.floor-map-card{min-height:330px;border-radius:18px;border-color:#eee2e5;background:linear-gradient(155deg,#fff 0%,#fdfaf9 100%);box-shadow:0 8px 22px #40152208}
+.floor-map-card:before{width:5px;transition:background .2s}
+.floor-map-card:hover{transform:translateY(-4px);box-shadow:0 16px 34px #40152214}
+.floor-map-card.status-free{background:linear-gradient(145deg,#fff 0%,#f5fbf7 100%);border-color:#dcebe1}
+.floor-map-card.status-awaiting,.floor-map-card.status-placed{background:linear-gradient(145deg,#fffaf1,#fff 72%);border-color:#ecd7b7}
+.floor-map-card.status-accepted,.floor-map-card.status-preparing{background:linear-gradient(145deg,#f5f8ff,#fff 72%);border-color:#d7e1f2}
+.floor-map-card.status-ready,.floor-map-card.status-served{background:linear-gradient(145deg,#f2faf5,#fff 72%);border-color:#d3e8db}
+.floor-map-card.status-cleaning{background:linear-gradient(145deg,#faf6ff,#fff 72%);border-color:#e3d7f0}
+.floor-map-card.status-paused{background:linear-gradient(145deg,#f5f2f4,#fff 72%);border-color:#e5dfe3}
+.floor-map-card.status-free:before{background:#329b73}
+.floor-map-card.status-awaiting:before,.floor-map-card.status-placed:before{background:#d49a55}
+.floor-map-card.status-accepted:before,.floor-map-card.status-preparing:before{background:#6d8ec4}
+.floor-map-card.status-ready:before,.floor-map-card.status-served:before{background:#329b73}
+.floor-map-card.status-cleaning:before{background:#9879b4}
+.floor-map-card.status-paused:before{background:#a69ba1}
+.floor-map-card.age-warm:not(.status-ready):not(.status-served){background:linear-gradient(145deg,#fff8e9,#fff 75%);border-color:#e8c58f}
+.floor-map-card.age-late:not(.status-ready):not(.status-served){background:linear-gradient(145deg,#fff0e8,#fff 75%);border-color:#e3a68b;box-shadow:0 8px 24px #c65c3b12}
+.floor-map-card.age-critical:not(.status-ready):not(.status-served){background:linear-gradient(145deg,#ffecef,#fff5f6 78%);border-color:#d77b89;box-shadow:0 10px 28px #a62d4920}
+.floor-map-card.age-late:not(.status-ready):not(.status-served):before,.floor-map-card.age-critical:not(.status-ready):not(.status-served):before{background:#c8475b}
+.floor-map-card.age-critical .floor-table-overdue{background:#6d1f35;color:#fff;padding:6px 9px}
+.floor-map-status{font-size:10px;letter-spacing:.01em}
+.floor-map-live-dot{box-shadow:0 0 0 4px #329b7318}
+.floor-map-live-dot.awaiting,.floor-map-live-dot.placed{box-shadow:0 0 0 4px #d49a551c}
+.floor-map-live-dot.accepted,.floor-map-live-dot.preparing{box-shadow:0 0 0 4px #6d8ec41c}
+.floor-map-live-dot.ready,.floor-map-live-dot.served{box-shadow:0 0 0 4px #329b731c}
+.floor-table-stage{min-height:150px}
+.floor-seat-ring{border-color:#e6d9dd;background:radial-gradient(circle,transparent 55%,#fff7f8 100%)}
+.floor-table-surface{box-shadow:0 10px 24px #241c2015,inset 0 1px 0 #fff;border-width:3px}
+.floor-map-card.status-awaiting .floor-table-surface,.floor-map-card.status-placed .floor-table-surface{background:#fff8ed}
+.floor-map-card.status-accepted .floor-table-surface,.floor-map-card.status-preparing .floor-table-surface{background:#f2f6ff}
+.floor-map-card.status-ready .floor-table-surface,.floor-map-card.status-served .floor-table-surface{background:#f0faf4}
+.floor-map-card.status-cleaning .floor-table-surface{background:#f7f1fc}
+.floor-map-card-title{padding-top:13px}
+.floor-map-card-title h3{font-size:14px;letter-spacing:-.2px}
+.floor-map-card-title>span{font-size:9px;font-weight:700}
+.floor-map-actions .floor-toggle,.floor-map-more .floor-toggle{min-height:35px;border-radius:9px;font-size:9px;font-weight:850;transition:transform .16s,border-color .16s,background .16s}
+.floor-map-actions .floor-toggle:hover:not(:disabled),.floor-map-more .floor-toggle:hover:not(:disabled){transform:translateY(-1px);border-color:#cdaab5;background:#fff8fa}
+.floor-map-card button:focus-visible,.floor-refresh:focus-visible,.floor-actions button:focus-visible,.floor-filters button:focus-visible{outline:3px solid #c58b9b;outline-offset:3px}
+.floor-detail-sheet,.floor-qr-modal,.floor-qr-sheet{border-radius:22px;box-shadow:0 28px 90px #1b0b1450}
+.floor-detail-head{border-bottom-color:#eee2e5}
+@keyframes floor-page-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+@media(max-width:760px){.floor-map-card{min-height:320px}.floor-map-card:hover{transform:none}.floor-table-stage{min-height:132px}.floor-map-actions .floor-toggle,.floor-map-more .floor-toggle{min-height:37px}}
+@media(max-width:420px){.floor-map-card{min-height:305px}.floor-map-card-title h3{font-size:12px}.floor-map-card-title>span{font-size:8px}.floor-map-status{font-size:9px}.floor-map-actions .floor-toggle,.floor-map-more .floor-toggle{font-size:8px}}
+@media(prefers-reduced-motion:reduce){.floor-content{animation:none!important}.floor-map-card,.floor-map-actions .floor-toggle,.floor-map-more .floor-toggle{transition:none!important}.floor-map-card:hover,.floor-map-actions .floor-toggle:hover,.floor-map-more .floor-toggle:hover{transform:none!important}}
