@@ -7,6 +7,7 @@ import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { QRCodeSVG } from "qrcode.react";
 import type { Tables } from "@/types/database";
 import { PortalMobileNav } from "@/components/portal-navigation";
+import { getSeatLayout } from "@/lib/seat-layout.mjs";
 
 type Membership = { restaurant_id: string; name: string; role: string; slug?: string };
 type Branch = Tables<"branches">;
@@ -17,13 +18,6 @@ type FloorMenuItem = { id: string; name: string; base_price_paise: number };
 type NfcCard = Tables<"nfc_cards">;
 const terminal = ["completed", "cancelled", "rejected"];
 
-function getSeatLayout(count: number) {
- const total=Math.max(1,Math.min(30,count));
- if(total===3)return Array.from({length:total},(_,i)=>{const a=(-90+i*120)*Math.PI/180;return{x:Math.round(Math.cos(a)*47),y:Math.round(Math.sin(a)*47)}});
- if(total===4)return[{x:-48,y:-31},{x:48,y:-31},{x:48,y:31},{x:-48,y:31}];
- const w=58,h=34,p=2*(w+h);
- return Array.from({length:total},(_,i)=>{let d=i/total*p;if(d<=2*w)return{x:Math.round(-w+d),y:-h};d-=2*w;if(d<=2*h)return{x:w,y:Math.round(-h+d)};d-=2*h;if(d<=2*w)return{x:Math.round(w-d),y:h};d-=2*w;return{x:-w,y:Math.round(h-d)}});
-}
 const money = (paise: number) => new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 2 }).format(paise / 100);
 
 export default function TablesPage() {
