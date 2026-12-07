@@ -37,19 +37,8 @@ begin
     raise exception 'Order not found or access denied';
   end if;
 
-  if v_role not in ('owner','manager','waiter','kitchen') then
-    raise exception 'This staff role cannot change order status';
-  end if;
-
-  if v_role = 'kitchen' and p_to_status = 'ready' and exists (
-    select 1 from public.order_items oi
-    where oi.order_id = p_order_id
-      and (
-        not exists (select 1 from public.kitchen_order_items koi where koi.order_item_id = oi.id)
-        or exists (select 1 from public.kitchen_order_items koi where koi.order_item_id = oi.id and koi.status <> 'ready')
-      )
-  ) then
-    raise exception 'All kitchen items must be ready before the order can be marked ready';
+  if v_role not in ('owner','manager','waiter') then
+    raise exception 'Kitchen staff must use the station-scoped Kitchen workflow';
   end if;
 
   select *
@@ -241,6 +230,10 @@ begin
   if p_to_status = 'preparing' then
     update public.orders set status = 'preparing', updated_at = now()
     where id = p_order_id and status = 'accepted';
+    if found then
+      insert into public.order_status_history(order_id,restaurant_id,from_status,to_status,actor_name,note)
+      values(p_order_id,v_restaurant_id,'accepted','preparing',v_role,'Kitchen started preparation');
+    end if;
   elsif not exists (
     select 1 from public.order_items oi
     where oi.order_id = p_order_id
@@ -251,6 +244,10 @@ begin
   ) then
     update public.orders set status = 'ready', updated_at = now()
     where id = p_order_id and status = 'preparing';
+    if found then
+      insert into public.order_status_history(order_id,restaurant_id,from_status,to_status,actor_name,note)
+      values(p_order_id,v_restaurant_id,'preparing','ready',v_role,'All Kitchen items are ready');
+    end if;
   end if;
 
   return jsonb_build_object('ok',true,'updated_items',v_rows,'status',p_to_status);
@@ -376,6 +373,10 @@ begin
   if p_to_status = 'preparing' then
     update public.orders set status = 'preparing', updated_at = now()
     where id = v_order_id and status = 'accepted';
+    if found then
+      insert into public.order_status_history(order_id,restaurant_id,from_status,to_status,actor_name,note)
+      values(v_order_id,v_restaurant_id,'accepted','preparing',v_role,'Kitchen started dish preparation');
+    end if;
   elsif not exists (
     select 1 from public.order_items oi
     where oi.order_id = v_order_id
@@ -386,6 +387,10 @@ begin
   ) then
     update public.orders set status = 'ready', updated_at = now()
     where id = v_order_id and status = 'preparing';
+    if found then
+      insert into public.order_status_history(order_id,restaurant_id,from_status,to_status,actor_name,note)
+      values(v_order_id,v_restaurant_id,'preparing','ready',v_role,'All Kitchen dishes are ready');
+    end if;
   end if;
 
   return jsonb_build_object('ok',true,'station_id',v_station_id,'status',p_to_status);
