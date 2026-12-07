@@ -148,9 +148,10 @@ async function activateVerifiedSubmission(submission: Record<string, any>, payme
         && existingNote.includes(providerRef));
     if (!samePaymentAlreadyApplied) {
       const currentEnd = current?.current_period_end ? new Date(current.current_period_end) : null;
-      const extendExistingPeriod = ["active", "trialing", "past_due"].includes(String(current?.status ?? ""))
-        && currentEnd && currentEnd.getTime() > paidAt.getTime();
-      const base = extendExistingPeriod ? currentEnd : paidAt;
+      const extendExistingPeriod = Boolean(currentEnd
+        && ["active", "trialing", "past_due"].includes(String(current?.status ?? ""))
+        && currentEnd.getTime() > paidAt.getTime());
+      const base = extendExistingPeriod && currentEnd ? currentEnd : paidAt;
       const nextEnd = new Date(base);
       if (plan.billing_interval === "yearly") nextEnd.setUTCFullYear(nextEnd.getUTCFullYear() + 1);
       else nextEnd.setUTCMonth(nextEnd.getUTCMonth() + 1);
