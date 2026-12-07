@@ -1,6 +1,6 @@
 # TapMenu subscription payments — Razorpay integration
 
-This branch adds a Razorpay Standard Checkout flow for TapMenu plan purchases.
+This branch adds a Razorpay fixed-amount single-use UPI QR flow when the merchant account has the QR Codes API enabled, with Standard Checkout as a fallback.
 
 ## Customer experience
 
@@ -31,13 +31,13 @@ Configure the Razorpay webhook URL:
 
 `https://xzagpzpnwiqsqlzziiak.supabase.co/functions/v1/tapmenu-payment-gateway`
 
-Subscribe to the `payment.captured` event and use the same webhook secret in Supabase.
+Subscribe to both `payment.captured` and `qr_code.credited` events and use the same webhook secret in Supabase. The dedicated `upi_qr` API is an on-demand Razorpay feature; request it from Razorpay before expecting a standalone fixed-amount QR. If it is not enabled, Standard Checkout remains the fallback.
 
 ## Release checklist
 
 1. Set Razorpay Test Mode keys only in Supabase secrets.
 2. Deploy the Edge Function to a non-production/test environment first.
-3. Test plan amount immutability, successful capture, failed/cancelled payment, invalid checkout signature, invalid webhook signature, wrong amount/currency, duplicate webhook, browser-close recovery and tenant isolation.
+3. Test fixed-amount single-use QR creation, QR expiry, QR credited webhook, QR payment-list verification, Standard Checkout fallback, plan amount immutability, failed/cancelled payment, invalid checkout signature, invalid webhook signature, wrong amount/currency, duplicate webhook, browser-close recovery and tenant isolation.
 4. Confirm only captured provider payments activate the matching restaurant plan.
 5. Confirm manual QR and Android notification submissions still require Super Admin review.
 6. Review the Vercel Preview for the exact commit and complete authenticated Owner/Super Admin QA.
@@ -46,7 +46,7 @@ Subscribe to the `payment.captured` event and use the same webhook secret in Sup
 ## Important limitations
 
 - This implementation does not create or supply a Razorpay merchant account, keys, KYC, or payment acceptance approval.
-- Razorpay account capabilities and enabled methods determine which payment choices are available. This PR creates a fixed-amount Razorpay Order and opens Standard Checkout; it does not yet call the separate QR Codes API. Razorpay's dedicated single-use fixed-amount UPI QR API is an on-demand account feature and must be enabled by Razorpay before a guaranteed standalone QR image can be generated.
-- A specific UPI app cannot be forced on every device. The checkout offers available UPI methods; QR scans are completed in the payer's chosen supported UPI app.
+- Razorpay account capabilities and enabled methods determine which payment choices are available. The standalone fixed-amount UPI QR API is an on-demand account feature and must be enabled by Razorpay; until then the integration uses Standard Checkout.
+- A specific UPI app cannot be forced on every device. A fixed-amount QR opens in whichever supported UPI app the payer chooses; Standard Checkout offers the methods enabled for the merchant and device.
 - This is not a recurring auto-debit mandate. Monthly/yearly plans are charged as a one-time renewal when the owner chooses to pay.
 - No production deployment or real-money payment test is implied by this source branch.
