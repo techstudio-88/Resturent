@@ -1,6 +1,9 @@
 package com.tapmenu.companion
 
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.view.View
@@ -35,6 +38,11 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         buildUi()
+        if (Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1001)
+        }
         val saved = store.read()
         if (saved != null) {
             session = saved
@@ -55,26 +63,22 @@ class MainActivity : ComponentActivity() {
             setBackgroundColor(0xFFFFFAF8.toInt())
         }
         setContentView(ScrollView(this).apply { addView(root) })
-
         root.addView(text("tapmenu.", 30, 0xFF6E2038.toInt(), true))
         root.addView(text("PLATFORM PAYMENT COMPANION", 12, 0xFF9B7A82.toInt(), true))
         root.addView(text(
-            "Sign in with the authorized TapMenu Super Admin account on the phone that receives credits for the platform UPI ID. Select the matching restaurant payment request; notifications are unverified review signals and never activate subscriptions.",
+            "Sign in with the authorized TapMenu Super Admin account on the phone that receives credits for the platform UPI ID. The app automatically checks recent pending requests for one exact-amount match. Phone notifications are unverified alerts only; they never approve payments or activate subscriptions.",
             15, 0xFF46373D.toInt(), false
         ).apply { setPadding(0, 18, 0, 18) })
-
         email = EditText(this).apply { hint = "Super Admin email"; inputType = 33 }
         password = EditText(this).apply { hint = "TapMenu password"; inputType = 129 }
         root.addView(email)
         root.addView(password)
         loginButton = button("Sign in with TapMenu Super Admin") { signIn() }
         root.addView(loginButton)
-
         status = text("Sign in to load pending platform payment requests.", 14, 0xFF67555C.toInt(), false)
         status.setPadding(0, 18, 0, 18)
         root.addView(status)
-
-        root.addView(text("Restaurant payment request to match", 14, 0xFF6E2038.toInt(), true))
+        root.addView(text("Recent pending payment requests · automatic matching", 14, 0xFF6E2038.toInt(), true))
         requestSpinner = Spinner(this)
         root.addView(requestSpinner)
         refreshButton = button("Refresh pending requests") { loadPaymentRequests() }
@@ -88,9 +92,8 @@ class MainActivity : ComponentActivity() {
         })
         logoutButton = button("Sign out") { signOut() }
         root.addView(logoutButton)
-
         root.addView(text(
-            "Privacy: notification text is inspected on this phone only. The app does not request SMS inbox access and does not upload notification text, bank balances, account numbers or OTPs. It sends only the selected payment request ID, amount, source app package, timestamp and a one-way event fingerprint. A phone alert is not proof of payment and can be spoofed. If more than one open request has the same amount, TapMenu will not guess which restaurant paid; Super Admin must match the bank credit manually.",
+            "Privacy: notification text is inspected on this phone only and is never uploaded. The app does not request SMS inbox, contacts, call logs, accessibility or device-admin access. It sends only a candidate payment request ID, amount, source app package, timestamp and one-way event fingerprint. A phone alert can be spoofed. TapMenu records it for review; an authorized adult Super Admin must independently verify the bank credit and approve it in the dashboard.",
             12, 0xFF796970.toInt(), false
         ).apply { setPadding(0, 22, 0, 0) })
     }
@@ -125,7 +128,7 @@ class MainActivity : ComponentActivity() {
         email.visibility = View.GONE
         password.visibility = View.GONE
         loginButton.visibility = View.GONE
-        requestSpinner.isEnabled = true
+        requestSpinner.isEnabled = false
         refreshButton.isEnabled = true
         accessButton.isEnabled = true
         logoutButton.isEnabled = true
@@ -175,27 +178,15 @@ class MainActivity : ComponentActivity() {
                     api.loadPaymentRequests(fresh)
                 }
                 paymentRequests = result
-                val prefs = getSharedPreferences("tapmenu_companion_preferences", MODE_PRIVATE)
-                requestSpinner.adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, paymentRequests)
-                val previousId = prefs.getString("selected_request_id", null)
-                val previousIndex = paymentRequests.indexOfFirst { it.submissionId == previousId }
-                if (previousIndex >= 0) requestSpinner.setSelection(previousIndex)
-                requestSpinner.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
-                    override fun onNothingSelected(parent: android.widget.AdapterView<*>?) = Unit
-                    override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: View?, position: Int, id: Long) {
-                        paymentRequests.getOrNull(position)?.let { selected ->
-                            prefs.edit()
-                                .putString("selected_request_id", selected.submissionId)
-                                .putLong("selected_amount_paise", selected.pricePaise)
-                                .apply()
-                            status.text = "Ready to match: " + selected.restaurantName + " · " + selected.planName + " · ₹" + (selected.pricePaise / 100) + ". Keep this request selected while the platform UPI credit notification arrives."
-                        }
-                    }
-                }
+                requestSpinner.adapter = ArrayAdapter(
+                    this@MainActivity,
+                    android.R.layout.simple_spinner_dropdown_item,
+                    paymentRequests
+                )
                 status.text = if (paymentRequests.isEmpty()) {
-                    "No pending UPI checkout requests. Create one from a restaurant's Owner Billing page, then refresh."
+                    "No pending UPI checkout requests. Create one from a restaurant's Owner Billing page, then refresh. New requests will be matched automatically when a recent incoming alert has the exact amount."
                 } else {
-                    "Loaded " + paymentRequests.size + " pending request(s). Select the exact restaurant and plan that is being paid."
+                    "Loaded ${paymentRequests.size} pending request(s). Matching runs automatically for exact amounts within 30 minutes before the notification. If more than one request matches, no restaurant is selected."
                 }
                 updateAccessStatus()
             } catch (error: Exception) {
@@ -210,8 +201,6 @@ class MainActivity : ComponentActivity() {
         store.clear()
         session = null
         paymentRequests = emptyList()
-        getSharedPreferences("tapmenu_companion_preferences", MODE_PRIVATE).edit()
-            .remove("selected_request_id").remove("selected_amount_paise").apply()
         requestSpinner.adapter = null
         status.text = "Signed out. Notification access can be disabled in Android Settings."
         showSignedOut()
