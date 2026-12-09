@@ -2921,3 +2921,20 @@ button:not(:disabled):active{transform:scale(.985)}
 .owner-branch-list article>b{font:800 12px Manrope;color:#6d1f35;white-space:nowrap}
 .owner-branch-empty{padding:20px;border:1px dashed #e7dadd;border-radius:13px;color:#98868d;text-align:center;font-size:10px}
 @media(max-width:520px){.owner-branch-panel{padding:16px;border-radius:17px}.owner-branch-list article{padding:9px}.owner-branch-list article>b{font-size:10px}}
+
+
+/* TapMenu subscription checkout — one clear plan-first payment path */
+.tm-payment-intro{display:flex;gap:13px;align-items:flex-start;margin:18px 0 22px;padding:16px;border:1px solid #eadde1;border-radius:16px;background:linear-gradient(135deg,#fff9f7,#fff);box-shadow:0 8px 24px #3515220a}
+.tm-payment-intro-icon{width:40px;height:40px;flex:0 0 40px;display:grid;place-items:center;border-radius:13px;background:#f7e9ed;color:#852c48}
+.tm-payment-intro strong{display:block;color:#351522;font:800 14px Manrope,sans-serif}
+.tm-payment-intro p{margin:5px 0 0;color:#76666d;font-size:12px;line-height:1.65}
+.tm-payment-details{display:grid;gap:8px;margin-top:13px;padding:12px;border:1px solid #eee2e5;border-radius:13px;background:#fff}
+.tm-payment-details>div{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.tm-payment-details span{font-size:10px;color:#84757b;font-weight:700}
+.tm-payment-details strong{font-size:12px;color:#32151e;text-align:right;overflow-wrap:anywhere}
+.tm-payment-details .tm-payment-reference{padding-top:9px;border-top:1px dashed #e7dce0;display:grid;gap:5px}
+.tm-payment-details .tm-payment-reference strong{font:800 13px ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.04em;color:#8b2c49;text-align:left}
+.tm-payment-safety{display:flex;align-items:flex-start;gap:10px;margin-top:13px;padding:13px;border:1px solid #e9dcb9;border-radius:13px;background:#fffaf0;color:#7a5a25}
+.tm-payment-safety svg{flex:0 0 17px;margin-top:1px}
+.tm-payment-safety p{margin:0;font-size:11px;line-height:1.65}
+@media(max-width:600px){.tm-payment-intro{margin:14px 0 18px;padding:13px}.tm-payment-details{padding:10px}.tm-payment-details>div:not(.tm-payment-reference){align-items:flex-start}}
