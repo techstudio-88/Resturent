@@ -1,0 +1,65 @@
+-- Restore the restaurant-owner UPI profile RPC and refresh PostgREST's schema cache.
+-- This is idempotent and preserves the owner-only authorization check.
+create or replace function public.owner_save_restaurant_payment_profile(
+  p_restaurant_id uuid,
+  p_upi_id text,
+  p_qr_image_url text,
+  p_payment_instructions text
+) returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  caller uuid := (select auth.uid());
+  clean_upi text := nullif(trim(coalesce(p_upi_id, '')), '');
+  clean_qr text := nullif(trim(coalesce(p_qr_image_url, '')), '');
+begin
+  if caller is null then
+    raise exception 'Sign in is required.';
+  end if;
+
+  if not exists (
+    select 1
+    from public.restaurant_members
+    where restaurant_id = p_restaurant_id
+      and user_id = caller
+      and role = 'owner'
+      and is_active
+  ) then
+    raise exception 'Only the active restaurant owner can configure payment details.';
+  end if;
+
+  if clean_upi is not null
+    and clean_upi !~ '^[A-Za-z0-9._-]{2,100}@[A-Za-z0-9]{2,40}$' then
+    raise exception 'Enter a valid UPI ID, for example name@bank.';
+  end if;
+
+  if clean_qr is not null and clean_qr !~ '^https://' then
+    raise exception 'QR image must use HTTPS.';
+  end if;
+
+  insert into public.restaurant_payment_profiles(
+    restaurant_id, upi_id, qr_image_url, payment_instructions, updated_at
+  )
+  values (
+    p_restaurant_id,
+    clean_upi,
+    clean_qr,
+    left(trim(coalesce(p_payment_instructions, '')), 500),
+    now()
+  )
+  on conflict (restaurant_id) do update
+    set upi_id = excluded.upi_id,
+        qr_image_url = excluded.qr_image_url,
+        payment_instructions = excluded.payment_instructions,
+        updated_at = now();
+
+  return jsonb_build_object('ok', true);
+end;
+$$;
+
+revoke all on function public.owner_save_restaurant_payment_profile(uuid, text, text, text) from public, anon;
+grant execute on function public.owner_save_restaurant_payment_profile(uuid, text, text, text) to authenticated;
+
+notify pgrst, 'reload schema';
