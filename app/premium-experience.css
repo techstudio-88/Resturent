@@ -129,3 +129,37 @@
 @media(max-width:760px){.floor-map-card{min-height:320px}.floor-map-card:hover{transform:none}.floor-table-stage{min-height:132px}.floor-map-actions .floor-toggle,.floor-map-more .floor-toggle{min-height:37px}}
 @media(max-width:420px){.floor-map-card{min-height:305px}.floor-map-card-title h3{font-size:12px}.floor-map-card-title>span{font-size:8px}.floor-map-status{font-size:9px}.floor-map-actions .floor-toggle,.floor-map-more .floor-toggle{font-size:8px}}
 @media(prefers-reduced-motion:reduce){.floor-content{animation:none!important}.floor-map-card,.floor-map-actions .floor-toggle,.floor-map-more .floor-toggle{transition:none!important}.floor-map-card:hover,.floor-map-actions .floor-toggle:hover,.floor-map-more .floor-toggle:hover{transform:none!important}}
+
+
+/* Guest dish customisation — high-contrast dark surface */
+.guest-dish-modal,.guest-dish-modal.guest-water-modal{background:#171315!important;color:#f8f1f3!important;border:1px solid #49353c!important;box-shadow:0 25px 90px #0008!important}
+.guest-dish-modal .guest-dish-content{background:#171315!important;color:#f8f1f3!important}
+.guest-dish-modal .guest-dish-content h2,.guest-dish-modal .guest-modal-head h2{color:#fff!important}
+.guest-dish-modal .guest-dish-content>p,.guest-dish-modal .guest-modal-desc,.guest-dish-modal .guest-dish-prep{color:#c7b8be!important}
+.guest-dish-modal .guest-choice-group{border-color:#493940!important}
+.guest-dish-modal .guest-choice-heading h3{color:#fff!important}
+.guest-dish-modal .guest-choice-heading small{color:#d9cbd0!important}
+.guest-dish-modal .guest-choice-heading .guest-required{color:#ffb4c1!important}
+.guest-dish-modal .guest-choice-heading .guest-optional{color:#cbb9c0!important}
+.guest-dish-modal .guest-choice-group label{min-height:54px;margin:8px 0;padding:12px 14px!important;border:1px solid #55434a!important;border-radius:14px!important;background:#242024!important;color:#f7eff2!important;box-shadow:0 4px 12px #0002}
+.guest-dish-modal .guest-choice-group label:has(input:checked){border-color:#d28a9c!important;background:#38232c!important;box-shadow:0 0 0 2px #a62d4930}
+.guest-dish-modal .guest-choice-group label span{color:#fff!important;font-size:13px;font-weight:700}
+.guest-dish-modal .guest-choice-group label b{color:#e7b77f!important;font-size:12px}
+.guest-dish-modal .guest-choice-group input{width:18px;height:18px;accent-color:#d58a9b;flex:0 0 18px}
+.guest-dish-modal .guest-label{color:#e8dce0!important}
+.guest-dish-modal .guest-label input,.guest-dish-modal .guest-label textarea,.guest-dish-modal .guest-label select{border:1px solid #55434a!important;background:#242024!important;color:#fff!important;border-radius:12px!important;padding:13px!important;font-size:14px!important}
+.guest-dish-modal .guest-label input::placeholder,.guest-dish-modal .guest-label textarea::placeholder{color:#aa9aa1!important}
+.guest-dish-modal .guest-dish-sticky{background:#171315!important;border-top:1px solid #493940!important}
+.guest-dish-modal .guest-quantity-stepper button{background:#292329!important;border-color:#59454e!important;color:#fff!important}
+.guest-dish-modal .guest-quantity-stepper b{color:#fff!important}
+.guest-dish-modal .guest-modal-add{background:linear-gradient(120deg,#8c2947,#b13b5b)!important;color:#fff!important;box-shadow:0 10px 26px #0005!important}
+.guest-dish-modal .guest-error{background:#48232b!important;color:#ffd6dc!important;border:1px solid #85404e!important}
+.guest-cart-edit{display:grid;gap:4px;flex:1;min-width:0;text-align:left;border:0;background:transparent;padding:5px 4px;border-radius:9px}
+.guest-cart-edit strong{font-size:12px;color:#3b202c}
+.guest-cart-edit small{font-size:10px;color:#8d7c83}
+.guest-cart-edit b{font-size:11px;color:#6d1f35}
+.guest-cart-edit span{font-size:10px;font-weight:800;color:#92334f;text-decoration:underline;text-underline-offset:3px}
+.guest-cart-edit:focus-visible{outline:2px solid #a62d49;outline-offset:2px}
+.guest-cart-line{align-items:center}
+@media(max-width:600px){.guest-dish-modal{border-radius:24px 24px 0 0!important;max-height:94dvh!important}.guest-dish-modal .guest-choice-group label{min-height:56px}.guest-dish-modal .guest-dish-sticky{padding-bottom:max(12px,env(safe-area-inset-bottom))!important}}
+@media(prefers-reduced-motion:reduce){.guest-dish-modal,.guest-dish-backdrop{animation:none!important}}
