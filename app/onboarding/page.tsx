@@ -10,6 +10,18 @@ type BillingContext = {
   is_platform_admin?: boolean;
 };
 
+// PostgREST errors are plain objects, not always native Error instances.
+function readableRpcError(cause: unknown, fallback: string) {
+  if (cause && typeof cause === "object") {
+    const value = cause as { message?: unknown; code?: unknown };
+    const message = typeof value.message === "string" ? value.message.trim() : "";
+    const code = typeof value.code === "string" ? value.code.trim() : "";
+    if (message) return code ? `${message} (Code: ${code})` : message;
+  }
+  if (cause instanceof Error && cause.message) return cause.message;
+  return fallback;
+}
+
 export default function OnboardingPage() {
   const router = useRouter();
   const [restaurant, setRestaurant] = useState("");
@@ -98,18 +110,29 @@ export default function OnboardingPage() {
       );
       if (rpcError) throw rpcError;
 
-      const result = (data ?? {}) as { ok?: boolean };
+      const result = (data ?? {}) as {
+        ok?: boolean;
+        message?: string;
+        error?: string;
+        code?: string;
+      };
       if (!result.ok) {
-        throw new Error("Workspace could not be created. Please try again.");
+        const reason = result.message || result.error;
+        throw new Error(
+          reason
+            ? `${reason}${result.code ? ` (Code: ${result.code})` : ""}`
+            : "The workspace service returned an unsuccessful response. Please try again or contact TapMenu support."
+        );
       }
 
       router.replace("/workspace");
       router.refresh();
     } catch (cause) {
       setError(
-        cause instanceof Error
-          ? cause.message
-          : "Workspace could not be created. Please try again."
+        readableRpcError(
+          cause,
+          "Workspace could not be created. Please try again. If this continues, contact TapMenu support with the time of the attempt."
+        )
       );
     } finally {
       setSaving(false);
