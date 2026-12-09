@@ -1,14 +1,14 @@
 "use client";
 import { useCallback,useEffect,useMemo,useRef,useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft,CheckCircle2,Clock3,CreditCard,LoaderCircle,RefreshCw,MessageCircle,ShieldCheck,Upload,Wallet } from "lucide-react";
+import { ArrowLeft,CheckCircle2,Clock3,CreditCard,LoaderCircle,RefreshCw,ShieldCheck,Upload,Wallet } from "lucide-react";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { PortalMobileNav } from "@/components/portal-navigation";
 import { QRCodeSVG } from "qrcode.react";
 type Membership={restaurant_id:string;name:string;role:string;status?:string;subscription_active?:boolean};
 type Plan={id:string;code:string;name:string;description:string;price_paise:number;billing_interval:string;features:string[];limits:Record<string,number>};
 type Subscription={id:string;status:string;starts_at:string;current_period_end:string|null;subscription_plans:Plan|null};
-type BillingSettings={whatsapp_number:string;qr_image_url:string;payment_instructions:string;upi_id:string};
+type BillingSettings={payment_instructions:string;upi_id:string};
 type PaymentSubmission={id:string;plan_id:string;amount_paise:number;utr_reference:string;status:string;proof_url:string;customer_note:string;admin_note:string;created_at:string;subscription_plans:Pick<Plan,"name"|"billing_interval">|null};
 const money=(n:number)=>new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR",maximumFractionDigits:0}).format(n/100);
 const date=(v:string|null)=>v?new Date(v).toLocaleDateString("en-IN",{day:"2-digit",month:"long",year:"numeric"}):"—";
@@ -16,7 +16,7 @@ export default function BillingPage(){
  const router=useRouter();
  const [membership,setMembership]=useState<Membership|null>(null);const [subscription,setSubscription]=useState<Subscription|null>(null);
  const [plans,setPlans]=useState<Plan[]>([]);const [settings,setSettings]=useState<BillingSettings|null>(null);const [payments,setPayments]=useState<PaymentSubmission[]>([]);
- const [loading,setLoading]=useState(true);const [busy,setBusy]=useState(false);const [error,setError]=useState("");const [notice,setNotice]=useState("");const [qrLoadFailed,setQrLoadFailed]=useState(false);const [paymentFilter,setPaymentFilter]=useState("all");const [paymentQuery,setPaymentQuery]=useState("");
+ const [loading,setLoading]=useState(true);const [busy,setBusy]=useState(false);const [error,setError]=useState("");const [notice,setNotice]=useState("");const [paymentFilter,setPaymentFilter]=useState("all");const [paymentQuery,setPaymentQuery]=useState("");
  const [selectedPlan,setSelectedPlan]=useState<Plan|null>(null);const [activationCelebration,setActivationCelebration]=useState(false);const previousPaymentStatuses=useRef<Record<string,string>|null>(null);const [paymentRef,setPaymentRef]=useState("");const [paymentRequestId,setPaymentRequestId]=useState("");const [paymentStartedAt,setPaymentStartedAt]=useState("");
  const load=useCallback(async()=>{
   const s=getSupabaseBrowserClient();if(!s){router.replace("/login");return;}const {data:auth}=await s.auth.getSession();if(!auth.session){router.replace("/login");return;}setLoading(true);setError("");
@@ -26,7 +26,7 @@ export default function BillingPage(){
   const [sub,plan,config,history]=await Promise.all([
    s.from("subscriptions").select("id,status,starts_at,current_period_end,subscription_plans(id,code,name,description,price_paise,billing_interval,features,limits)").eq("restaurant_id",m.restaurant_id).maybeSingle(),
    s.from("subscription_plans").select("id,code,name,description,price_paise,billing_interval,features,limits").eq("is_active",true).in("billing_interval",["monthly","yearly"]).neq("code","trial").order("price_paise"),
-   s.from("platform_billing_settings").select("whatsapp_number,qr_image_url,payment_instructions,upi_id").eq("id",true).maybeSingle(),
+   s.from("platform_billing_settings").select("payment_instructions,upi_id").eq("id",true).maybeSingle(),
    s.from("billing_payment_submissions").select("id,plan_id,amount_paise,utr_reference,status,proof_url,customer_note,admin_note,created_at,subscription_plans(name,billing_interval)").eq("restaurant_id",m.restaurant_id).order("created_at",{ascending:false}).limit(10)
   ]);
   const failure=sub.error||plan.error||config.error||history.error;if(failure){setError(failure.message);setLoading(false);return;}
@@ -78,7 +78,6 @@ export default function BillingPage(){
  const isActive=currentPeriodActive||isGracePeriod;
  const subscriptionLabel=isReadOnly?"Read-only":isGracePeriod?"Grace period":currentPeriodActive?"Active":subscription?.status??"No subscription";
 
- const whatsapp=settings?.whatsapp_number?.replace(/[^0-9]/g,"")??"";
  if(loading)return <main className="auth-loading"><div className="auth-loading-mark">t.</div><span>Loading subscription…</span></main>;
  return <main className="saas-page"><header className="saas-topbar"><button onClick={()=>router.push("/")} style={{background:"transparent",border:0,color:"#f2e6e9",display:"flex",alignItems:"center",gap:8,fontSize:11}}><ArrowLeft size={15}/> Workspace</button><div className="saas-brand">tapmenu<span className="period">.</span></div><button onClick={()=>void load()} style={{background:"transparent",border:0,color:"#f2e6e9"}}><RefreshCw size={15}/></button></header>
  <div className="saas-wrap"><div className="saas-eyebrow">ACCOUNT / SUBSCRIPTION & BILLING</div><h1 className="saas-title">Your plan, <span style={{color:"#a62d49"}}>your pace.</span></h1><p className="saas-subtitle">Manage your TapMenu subscription for {membership?.name}.</p>
@@ -97,16 +96,9 @@ export default function BillingPage(){
   <article className="platform-panel" style={{padding:15}}><span className="saas-eyebrow">NEEDS ATTENTION</span><div style={{font:"800 20px Manrope",marginTop:8}}>{recentRejected.length}</div><small style={{color:"#95898e",fontSize:10}}>Rejected in recent submissions</small></article>
  </section>
  {recentPending.length>0&&<div className="saas-alert" style={{marginTop:12,border:"1px solid #ead9b6",background:"#fffaf0",color:"#8a6425"}}><Clock3 size={14} style={{verticalAlign:"-3px",marginRight:6}}/>{recentPending.length} payment submission(s) are awaiting manual verification. Phone notifications are unverified alerts only and never activate a subscription. Super Admin must independently verify the bank credit.</div>}
- <section className="platform-panel" style={{marginTop:16}}><div className="platform-panel-head"><div><h2><Wallet size={16} style={{verticalAlign:"-3px",marginRight:7}}/>Pay by QR / UPI</h2><p>Choose a plan below for a prefilled amount QR and direct UPI-app link</p></div><span className="saas-pill">Manual verification</span></div>
- <div style={{fontSize:10,color:"#8a7c82",marginBottom:10}}>The QR image below is a static backup. For an exact prefilled amount, select a plan and use its plan-specific QR in checkout.</div>
- <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(180px,1fr))",gap:20,alignItems:"center"}}>
-  <div style={{background:"#fbf8f7",border:"1px dashed #e7dce0",borderRadius:13,minHeight:180,display:"grid",placeItems:"center",padding:12}}>{settings?.qr_image_url&&!qrLoadFailed?<img src={settings.qr_image_url} alt="TapMenu payment QR code" onLoad={()=>setQrLoadFailed(false)} onError={()=>setQrLoadFailed(true)} style={{width:"100%",maxWidth:230,aspectRatio:"1",objectFit:"contain",borderRadius:8}}/>:<div style={{textAlign:"center",color:qrLoadFailed?"#a62d49":"#998b91",fontSize:10}}><CreditCard size={28}/><p>{qrLoadFailed?"Payment QR could not be loaded. Please contact TapMenu support.":"Payment QR will appear here once configured by TapMenu."}</p></div>}</div>
-  <div><p style={{fontSize:11,color:"#6f6066",lineHeight:1.7,whiteSpace:"pre-wrap"}}>{settings?.payment_instructions||"Choose a plan below, pay using the QR code and submit your UTR/reference number."}</p>{settings?.whatsapp_number&&<a className="saas-button" href={whatsapp?"https://wa.me/"+whatsapp+"?text="+encodeURIComponent("Hello TapMenu team, I need help with my subscription payment for "+(membership?.name??"my restaurant")+"."):undefined} target="_blank" rel="noreferrer" style={{display:"inline-flex",alignItems:"center",gap:7,textDecoration:"none",marginTop:7}}><MessageCircle size={14}/> Contact us on WhatsApp</a>}</div>
- </div></section>
- <section className="platform-panel" style={{marginTop:16,border:"1px solid #ead9b6",background:"#fffdf8"}}>
-  <div className="platform-panel-head"><div><h2>Android payment notification companion</h2><p>Optional phone alerts from UPI apps, banks and SMS notifications</p></div><span className="saas-pill trialing">Beta</span></div>
-  <p className="saas-note">Choose the same plan in the companion app. When it detects a possible incoming-credit notification, the companion records an unverified alert for Super Admin review. It never activates a plan. Super Admin must independently verify the bank credit before approval. Phone notifications can be spoofed and are not proof of payment.</p>
-  <a className="saas-button secondary" href="https://github.com/techstudio-88/Resturent/blob/feat/payment-notification-companion/android/payment-companion/README.md" target="_blank" rel="noreferrer" style={{display:"inline-flex",alignItems:"center",textDecoration:"none",marginTop:8}}>Android setup guide</a>
+ <section className="tm-payment-intro" aria-label="UPI checkout information">
+  <div className="tm-payment-intro-icon"><ShieldCheck size={20}/></div>
+  <div><strong>Simple, secure UPI checkout</strong><p>Select a monthly or yearly plan below. TapMenu creates a payment QR with the exact amount and a unique reference for that request. Your subscription activates after the payment is verified.</p></div>
  </section>
  {subscription?.subscription_plans&&<section className="platform-panel" style={{marginTop:16}}><div className="platform-panel-head"><div><h2>What your plan includes</h2><p>Features and capacity configured for this subscription</p></div><span className="saas-pill">{subscription.subscription_plans.name}</span></div><div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(150px,1fr))",gap:10}}>{Object.entries(subscription.subscription_plans.limits??{}).map(([key,value])=><div key={key} style={{padding:13,border:"1px solid #eee5e8",borderRadius:10,background:"#fff"}}><span className="saas-eyebrow">{key.replace(/([A-Z])/g," $1").replaceAll("_"," ")}</span><div style={{font:"800 20px Manrope",marginTop:6}}>{String(value)}</div><small style={{color:"#95898e",fontSize:10}}>Plan limit</small></div>)}</div><div style={{display:"flex",flexWrap:"wrap",gap:8,marginTop:13}}>{(subscription.subscription_plans.features??[]).map(feature=><span key={feature} className="saas-pill active">{feature.replaceAll("_"," ")}</span>)}</div></section>}
  <div style={{display:"flex",justifyContent:"space-between",alignItems:"end",marginTop:28,gap:12}}><div><div className="saas-eyebrow">UPGRADE YOUR WORKSPACE</div><h2 style={{font:"800 21px Manrope",margin:"7px 0 0"}}>Choose a subscription</h2></div></div>
@@ -130,21 +122,16 @@ export default function BillingPage(){
        {upiUri?<QRCodeSVG value={upiUri} size={176} level="M" includeMargin/>:<div style={{fontSize:10,color:"#927c7b",textAlign:"center"}}><CreditCard size={24}/><p>UPI ID is not configured. Contact TapMenu support.</p></div>}
       </div>
       <div>
-       <strong style={{fontSize:12,color:"#32151e"}}>Scan to pay TapMenu</strong>
+       <strong style={{fontSize:14,color:"#32151e"}}>TapMenu subscription payment</strong><p className="saas-note" style={{marginTop:5}}>Scan this QR in your UPI app</p>
        <p className="saas-note" style={{marginTop:6}}>Payee UPI ID: <strong>{settings?.upi_id||"Not configured"}</strong></p>
        <p className="saas-note">Amount prefilled: <strong>{money(selectedPlan.price_paise)}</strong></p>
        <p className="saas-note">Payment reference: {paymentRef}</p>
-       <p className="saas-note" style={{marginTop:6,whiteSpace:"pre-wrap"}}>{settings?.payment_instructions||"Scan the QR or open your UPI app to pay the exact plan amount."}</p>
+       <div className="tm-payment-details"><div><span>Payee UPI ID</span><strong>{settings?.upi_id||"Not configured"}</strong></div><div><span>Amount</span><strong>{money(selectedPlan.price_paise)}</strong></div><div className="tm-payment-reference"><span>Payment reference</span><strong>{paymentRef}</strong></div></div><p className="saas-note" style={{marginTop:9,whiteSpace:"pre-wrap"}}>{settings?.payment_instructions||"Pay the exact amount to the TapMenu UPI ID. Keep this payment reference for support."}</p>
        {upiUri&&<a className="saas-button" href={upiUri} style={{display:"inline-flex",alignItems:"center",textDecoration:"none",marginTop:8}}>Open UPI app <Wallet size={13}/></a>}
       </div>
      </div>
-     <div className="saas-alert" style={{marginTop:10,border:"1px solid #ead9b6",background:"#fffaf0",color:"#805d20"}}>
-      The TapMenu companion can record a possible incoming-credit notification for Super Admin review. Your plan remains inactive until the bank credit is independently verified and approved. UPI apps may allow the amount to be edited; verify the payee and amount before paying.
-     </div>
-     <div className="saas-alert" style={{marginTop:10,border:"1px solid #ead9b6",background:"#fffaf0",color:"#805d20"}}>
-      Your payment request is saved and remains pending until it is reviewed; it will not auto-close after 24 hours. The companion must be signed in with the authorized TapMenu Super Admin account on the phone receiving credits for this platform UPI ID. It only auto-activates when exactly one open request matches the incoming amount. If multiple restaurants have the same amount pending, no tenant is guessed; Super Admin must match the bank credit manually.
-     </div>
-     <p className="saas-note">You can close this window after paying. The request remains in Payment history while the platform notification companion waits for the matching credit.</p>
+     <div className="tm-payment-safety"><ShieldCheck size={17}/><p>Before paying, verify the TapMenu payee UPI ID and exact amount in your UPI app. Keep the reference above. Phone notifications are not proof of payment; access is enabled only after trusted payment verification.</p></div>
+     <p className="saas-note">You can close this window after paying. Your request remains in Payment history until it is reviewed.</p>
      <div className="saas-form-actions"><button type="button" className="saas-button secondary" onClick={()=>setSelectedPlan(null)}>Done</button></div>
     </div>
    </section>
