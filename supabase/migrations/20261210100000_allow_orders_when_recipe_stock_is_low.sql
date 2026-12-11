@@ -1,6 +1,7 @@
--- Never block order preparation because a recipe ingredient is low or out of stock.
--- Consume only the quantity physically available, clamp inventory at zero, and keep
--- the movement ledger accurate so cancellation restores only what was deducted.
+-- Low stock is an operational warning, never a reason to block kitchen preparation.
+-- Deduct only available stock; the existing inventory stock trigger emits staff alerts.
+-- The consumption marker and movement ledger keep this operation idempotent and
+-- ensure cancellation restores only quantities actually deducted.
 create or replace function tapmenu_private.consume_order_recipe_stock(p_order_id uuid)
 returns void
 language plpgsql
@@ -19,7 +20,7 @@ begin
   where id = p_order_id
   for update;
 
-  if order_row.id is null or order_row.status in ('cancelled','rejected','expired') then
+  if order_row.id is null or order_row.status in ('cancelled','rejected') then
     return;
   end if;
 
@@ -30,14 +31,16 @@ begin
   if inserted_count = 0 then return; end if;
 
   for ingredient in
-    select s.inventory_item_id,
-           sum(s.quantity_per_item * oi.quantity)::numeric as required_quantity
-    from public.order_item_recipe_snapshots s
-    join public.order_items oi on oi.id = s.order_item_id
-    where s.order_id = order_row.id
-      and s.restaurant_id = order_row.restaurant_id
-    group by s.inventory_item_id
-    order by s.inventory_item_id
+    select r.inventory_item_id,
+           sum(r.quantity_per_item * oi.quantity)::numeric as required_quantity
+    from public.order_items oi
+    join public.menu_item_recipes r
+      on r.menu_item_id = oi.menu_item_id
+     and r.restaurant_id = oi.restaurant_id
+    where oi.order_id = order_row.id
+      and oi.restaurant_id = order_row.restaurant_id
+    group by r.inventory_item_id
+    order by r.inventory_item_id
   loop
     select ii.stock into current_stock
     from public.inventory_items ii
@@ -46,39 +49,39 @@ begin
       and ii.active = true
     for update;
 
-    -- Deleted/paused recipe ingredients must not prevent the kitchen from working.
+    -- Missing/inactive ingredients are reported through inventory management,
+    -- but never block an order or kitchen ticket.
     if not found then
       continue;
     end if;
 
     deducted_quantity := least(greatest(coalesce(current_stock,0),0), ingredient.required_quantity);
-
-    if deducted_quantity > 0 then
-      update public.inventory_items
-      set stock = greatest(0, stock - deducted_quantity),
-          updated_at = now()
-      where id = ingredient.inventory_item_id
-        and restaurant_id = order_row.restaurant_id;
-
-      insert into public.inventory_movements(
-        restaurant_id, inventory_item_id, delta, reason, actor_user_id, order_id, movement_type
-      )
-      values(
-        order_row.restaurant_id,
-        ingredient.inventory_item_id,
-        -deducted_quantity,
-        'Consumed for order #' || order_row.order_no ||
-          case when deducted_quantity < ingredient.required_quantity
-            then ' (partial: stock shortage)' else '' end,
-        (select auth.uid()),
-        order_row.id,
-        'consumption'
-      );
+    if deducted_quantity <= 0 then
+      continue;
     end if;
-    -- inventory_items stock-level trigger sends the existing staff low-stock alert
-    -- when stock crosses the configured threshold, including when it reaches zero.
+
+    update public.inventory_items
+    set stock = greatest(0, stock - deducted_quantity),
+        updated_at = now()
+    where id = ingredient.inventory_item_id
+      and restaurant_id = order_row.restaurant_id;
+
+    insert into public.inventory_movements(
+      restaurant_id,inventory_item_id,delta,reason,actor_user_id,order_id,movement_type
+    )
+    values(
+      order_row.restaurant_id,
+      ingredient.inventory_item_id,
+      -deducted_quantity,
+      'Consumed for order #' || order_row.order_no ||
+        case when deducted_quantity < ingredient.required_quantity
+          then ' (partial: stock shortage)' else '' end,
+      (select auth.uid()),
+      order_row.id,
+      'consumption'
+    );
   end loop;
 end;
 $function$;
 
-revoke all on function tapmenu_private.consume_order_recipe_stock(uuid) from public, anon, authenticated;
+revoke all on function tapmenu_private.consume_order_recipe_stock(uuid) from public,anon,authenticated;
